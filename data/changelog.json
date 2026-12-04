@@ -160,7 +160,7 @@
     "version": "1.5.3",
     "title": "Server Rules Panel",
     "changes": [
-      "**Rules message:** a clean, numbered rules panel is kept in <#100000000000027000>, with clickable ticket and vouch channels",
+      "**Rules message:** a clean, numbered rules panel is kept in <#100000000000030000>, with clickable ticket and vouch channels",
       "**Readable layout:** two matching embeds hold all twelve rules and the reminder without exceeding Discord's limits",
       "**Groovix branding:** bot avatar and `Groovix | Rules` footer, refreshed automatically when the avatar changes",
       "**Admin control:** `/rules panel` replaces the rules message with a fresh copy",
@@ -178,7 +178,7 @@
       "**Ping:** `/ping` now ends with the bot avatar and `Groovix | Ping Status`, with the date kept",
       "**Rules:** admins can now change the rules message from Discord with `/rules edit`, `/rules add`, `/rules remove` and `/rules text`; `/rules reset` puts the original wording back",
       "**Embed creator:** `/embedcreator` now follows the same access as `/webhook`",
-      "**Backups:** the saved-data backup in <#100000000000061000> is now posted through a webhook named **Groovix Backup**",
+      "**Backups:** the saved-data backup in <#100000000000100000> is now posted through a webhook named **Groovix Backup**",
       "**Health check:** `/healthcheck` also checks the log channels",
       "**Environment example:** every setting is filled in; only the bot token needs pasting"
     ]
@@ -202,12 +202,12 @@
       "**Giveaways:** `/giveaway start` posts a blurple giveaway with one **Enter** button; pressing it again withdraws. When it ends the message turns dark slate, the button switches off and the winners are pinged",
       "**Giveaway tools:** `/giveaway edit` (prize, time, winners, role), `/giveaway end`, `/giveaway reroll`, `/giveaway cancel` and `/giveaway list`; giveaways keep their entries and still end on time after a restart",
       "**Giveaway footer:** shows the avatar and display name of whoever started it, then `| Giveaways` and the date",
-      "**Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000043000> role can use `/giveaway`",
-      "**Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000076000> with the Giveaway ID",
+      "**Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000049000> role can use `/giveaway`",
+      "**Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000115000> with the Giveaway ID",
       "**Ticket names:** channels are now `oldgen-user-0001`, `nextgen-user-0001` and `support-user-0001`; open tickets are renamed on start and the numbers carry on",
       "**Claims:** a hoster can unclaim their own ticket; only the Owner, Co-Owner, Admins and Moderators can unclaim someone else's",
       "**Transfer:** `/transfer` hands your claimed ticket to another hoster, with the reason saved in the ticket logs",
-      "**Ticket logs:** now posted in <#100000000000072000>",
+      "**Ticket logs:** now posted in <#100000000000111000>",
       "**Say:** `/say` shows custom emojis typed as `:name:`",
       "**Polls:** the colour option has a list to pick from and still takes your own hex code; a poll picture no longer appears twice after a vote",
       "**Status:** 50 rotating status lines",
@@ -245,6 +245,23 @@
       "**Status:** every line now stays in the bubble over the avatar. Discord's own Watching activity is gone, so the status no longer disappears every few turns",
       "**Bio:** Groovix no longer writes its bio; it stays exactly as typed in the Developer Portal",
       "**Health check:** `/healthcheck` reports how many messages are remembered and which channels it can't read back"
+    ]
+  },
+  {
+    "version": "1.5.9",
+    "title": "Levels, Roadmap & Self Roles",
+    "changes": [
+      "**Levels:** every message earns XP (text, photos, emojis, stickers and GIFs), once a minute. XP, levels and the leaderboard are saved and backed up, so nothing resets",
+      "**Name colours to Level 100:** a new colour every 5 levels, from Slate to Prismatic. New tiers: Solar Flare (80), Crimson Laser (85), Aurora (90), Nebula (95) and Prismatic (100)",
+      "**Boosters:** server boosters earn x1.5 XP on weekdays and x2.5 XP at weekends",
+      "**Level-ups:** announced in the levels channel, and the new name colour is given automatically",
+      "**`/rank` and `/levelslb`:** your level, XP and rank, and leaderboards for overall XP, this week, this month and messages",
+      "**Roadmap:** a new banner showing the XP needed for every colour, with an Opt-Out button underneath. `/xp optout` and `/xp optin` do the same",
+      "**Arcane import:** `/levels import` reads the level roles and the old level-up messages, so everyone carries on from where they were",
+      "**Set-up by itself:** Groovix creates any level role and badge emoji that is missing and puts each badge on its role as the role icon, without moving anyone in or out of a role",
+      "**Self roles:** four messages with buttons for region, platform, pings and XP opt-out. `/selfroles post`, `set` and `reset`",
+      "**Message log:** a deleted Discord notice such as \"pinned a message\" is now logged as what it was",
+      "**Health check:** `/healthcheck` now covers the level channels, level roles and self roles"
     ]
   }
 ]

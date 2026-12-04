@@ -48,9 +48,9 @@ function checkRoles(guild) {
   const top = me.roles.highest;
   const out = [];
   const need = [
-    ['Member', env('MEMBER_ROLE_ID', '100000000000023000'), 'MEMBER_ROLE_ID'],
-    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000033000'), 'UNVERIFIED_ROLE_ID'],
-    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000038000'), 'TICKET_BLACKLIST_ROLE_ID'],
+    ['Member', env('MEMBER_ROLE_ID', '100000000000026000'), 'MEMBER_ROLE_ID'],
+    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000037000'), 'UNVERIFIED_ROLE_ID'],
+    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000043000'), 'TICKET_BLACKLIST_ROLE_ID'],
   ];
   for (const [label, id, key] of need) {
     const role = guild.roles.cache.get(id);
@@ -77,10 +77,10 @@ const canSee = (channel, role) => !!channel.permissionsFor(role)?.has(P.ViewChan
 function checkVerification(guild) {
   const out = [];
   const me = guild.members.me;
-  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000032000'));
-  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000034000'));
-  const member = guild.roles.cache.get(env('MEMBER_ROLE_ID', '100000000000023000'));
-  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000033000'));
+  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000036000'));
+  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000038000'));
+  const member = guild.roles.cache.get(env('MEMBER_ROLE_ID', '100000000000026000'));
+  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000037000'));
 
   if (!category || category.type !== ChannelType.GuildCategory) out.push(item('fail', 'The verification category was not found. Check VERIFY_CATEGORY_ID.'));
   else out.push(item('ok', `Verification category: **${category.name}**.`));
@@ -114,19 +114,25 @@ function channelList() {
   const send = [P.ViewChannel, P.SendMessages, P.EmbedLinks];
   const T = require('./tickets').CFG;
   return [
-    ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000022000'), 'WELCOME_CHANNEL_ID', send, true],
-    ['Exit', env('EXIT_CHANNEL_ID', '100000000000028000'), 'EXIT_CHANNEL_ID', send, true],
-    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000052000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
+    ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000025000'), 'WELCOME_CHANNEL_ID', send, true],
+    ['Exit', env('EXIT_CHANNEL_ID', '100000000000031000'), 'EXIT_CHANNEL_ID', send, true],
+    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000059000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
     ['Vouches', T.vouch(), 'VOUCH_CHANNEL_ID', [...send, P.ReadMessageHistory, P.ManageMessages], true],
     ['Ticket category', T.category(), 'TICKET_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Ticket transcripts', T.transcript(), 'TICKET_TRANSCRIPT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory], true],
     ['Ticket log', T.log(), 'TICKET_LOG_CHANNEL_ID', send, false],
     ['Giveaway log', require('./giveaways').logChannelId(), 'GIVEAWAY_LOG_CHANNEL_ID', send, false],
-    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000035000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
+    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000039000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Server boosts', require('./boosts').channelId(), 'BOOSTER_CHANNEL_ID', send, false],
     ['Server invite', require('./invite').channelId(), 'INVITE_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
     ['Server rules', require('./rules').channelId(), 'RULES_CHANNEL_ID', [...send, P.ReadMessageHistory], true],
     ['Groovix updates', require('./updates').channelId(), 'UPDATES_CHANNEL_ID', [P.ViewChannel, P.ManageWebhooks], false],
+    ...(require('./levels').enabled() ? [
+      ['Level-up messages', require('./levels').channelId(), 'LEVELS_CHANNEL_ID', [P.ViewChannel, P.SendMessages], false],
+      ['Level roadmap', require('./levels').roadmapChannelId(), 'LEVELS_ROADMAP_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory], false],
+      ['Leaderboard', require('./levels').leaderboardChannelId(), 'LEVELS_LEADERBOARD_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
+    ] : []),
+    ['Self roles', require('./selfroles').channelId(), 'SELF_ROLES_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
   ];
 }
 const FLAG_NAMES = Object.fromEntries(Object.entries(P).map(([name, flag]) => [String(flag), name.replace(/([a-z])([A-Z])/g, '$1 $2')]));
@@ -245,6 +251,33 @@ function checkProfile() {
   return out;
 }
 
+// Levels: the name-colour roles must exist and sit below the bot's own role, or it can't hand them out.
+function checkLevels(guild) {
+  const L = require('./levels');
+  if (!L.enabled()) return [item('warn', 'Levels are switched off (LEVELS=off in .env).')];
+  const out = [];
+  const found = L.TIERS.filter(t => L.roleFor(t, guild));
+  const missing = L.TIERS.filter(t => !L.roleFor(t, guild));
+  const stuck = found.filter(t => !L.canGive(guild, L.roleFor(t, guild)));
+  if (!missing.length) out.push(item('ok', `All ${L.TIERS.length} level roles exist (levels ${L.TIERS[0].level} to ${L.TIERS.at(-1).level}).`));
+  else out.push(item('warn', `Level role(s) missing for level ${missing.map(t => t.level).join(', ')}. I create them on start; run \`/levels setup\` if they are still missing (I need Manage Roles).`));
+  if (stuck.length) out.push(item('fail', `My role is below ${stuck.length} level role(s) (${stuck.slice(0, 4).map(t => L.roleFor(t, guild).name).join(', ')}${stuck.length > 4 ? '…' : ''}), so I can't give them. Drag my role above the level roles in Server Settings ➔ Roles.`));
+  else if (found.length) out.push(item('ok', 'My role is above every level role.'));
+  const noEmoji = L.TIERS.filter(t => !L.emojiFor(t, guild));
+  if (noEmoji.length) out.push(item('warn', `No badge emoji yet for level ${noEmoji.map(t => t.level).join(', ')}. Run \`/levels setup\` and I add them.`));
+  else out.push(item('ok', 'Every level has its badge emoji.'));
+  const exempt = L.exemptRole(guild);
+  if (exempt && !L.canGive(guild, exempt)) out.push(item('warn', `I can't give or remove **${exempt.name}** (it is above my role), so opting out is remembered by me but the role is not changed.`));
+  out.push(item('ok', `Levels remembered for ${L.size().toLocaleString('en-US')} member(s); they are part of the backup.`));
+  const S = require('./selfroles');
+  const lost = S.OPTIONS.filter(o => !S.roleOf(o, guild));
+  const risky = S.OPTIONS.map(o => S.roleOf(o, guild)).filter(r => r && S.unsafe(guild, r));
+  if (lost.length) out.push(item('warn', `Self roles not found: ${lost.map(o => o.role).join(', ')}. Their buttons are left out until you run \`/selfroles post create-missing:True\` or \`/selfroles set\`.`));
+  if (risky.length) out.push(item('warn', `Self role(s) I refuse to hand out: ${risky.map(r => `**${r.name}** (${S.unsafe(guild, r)})`).join(', ')}.`));
+  if (!lost.length && !risky.length) out.push(item('ok', 'Every self role exists and is safe to hand out.'));
+  return out;
+}
+
 // Runs every check. Returns { sections: [{ title, items }], ok, warn, fail }.
 function run(guild) {
   const safe = (title, job) => {
@@ -257,6 +290,7 @@ function run(guild) {
     safe('Verification', () => checkVerification(guild)),
     safe('Channels', () => checkChannels(guild)),
     safe('Server logs', () => checkLogs(guild)),
+    safe('Levels and self roles', () => checkLevels(guild)),
     safe('Saved data', () => checkStorage(guild)),
     safe('Profile', () => checkProfile()),
   ];
@@ -315,4 +349,4 @@ async function reportOnStart(guild) {
   return `Health check: ${verdict(result)}${result.fail || result.warn ? ' Run /healthcheck in Discord for the list.' : ''}`;
 }
 
-module.exports = { run, toEmbed, toText, verdict, reportOnStart, checkStorage, checkPermissions, checkRoles, checkVerification, checkChannels, checkLogs, checkProfile };
+module.exports = { run, toEmbed, toText, verdict, reportOnStart, checkStorage, checkPermissions, checkRoles, checkVerification, checkChannels, checkLogs, checkLevels, checkProfile };

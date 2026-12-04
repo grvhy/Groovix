@@ -1,0 +1,400 @@
+// Levels (replaces Arcane). Every message a member sends earns XP, at most once a minute; XP becomes levels,
+// and every 5 levels (5 to 100) unlocks the next name-colour role from data/level-tiers.json.
+//  - Saved in storage/levels.json through utils/store.js, so nothing resets on a restart or an update, and it
+//    is part of the Discord backup.
+//  - Server boosters earn more: x1.5 on weekdays and x2.5 at weekends.
+//  - A member can opt out (button under the roadmap, /xp optout, or the "XP & Level Exempt" role): no XP, no
+//    level-up messages, and they are left off the leaderboard. What they earned before is kept.
+//  - /levels import reads the level roles members already hold and the old Arcane level-up messages, so nobody
+//    starts again from zero. It only ever raises a member, never lowers.
+//  - Roles, badge emojis and role icons a server does not have yet are made by the bot. Starting the level
+//    system never adds anyone to a level role or removes anyone from one.
+const path = require('path');
+const { PermissionsBitField } = require('discord.js');
+const store = require('./store');
+
+const P = PermissionsBitField.Flags;
+const TIERS = require('../data/level-tiers.json').tiers;
+const STORE = 'levels';
+const MAX_LEVEL = 100;
+const HOLO = { primaryColor: 11127295, secondaryColor: 16759788, tertiaryColor: 16761760 }; // Discord's fixed holographic style
+
+const env = (key, fallback = '') => (process.env[key] || fallback).trim();
+const number = (key, fallback) => { const typed = env(key); const n = Number(typed); return typed !== '' && Number.isFinite(n) && n >= 0 ? n : fallback; };
+const ids = text => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
+const enabled = () => env('LEVELS', 'on').toLowerCase() !== 'off';
+const channelId = () => env('LEVELS_CHANNEL_ID', '100000000000118000');
+const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000120000');
+const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000119000');
+const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000060000');
+const xpMin = () => Math.max(1, Math.round(number('LEVEL_XP_MIN', 15)));
+const xpMax = () => Math.max(xpMin(), Math.round(number('LEVEL_XP_MAX', 25)));
+const cooldownMs = () => number('LEVEL_XP_COOLDOWN_SECONDS', 60) * 1000;
+const boostWeekday = () => Math.max(1, number('LEVEL_BOOST_WEEKDAY', 1.5));
+const boostWeekend = () => Math.max(1, number('LEVEL_BOOST_WEEKEND', 2.5));
+const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000045000>');
+const SIREN = () => env('LEVEL_UP_END_EMOJI', '<a:siren:100000000000042000>');
+// Channels where writing earns nothing: the spam trap, the verify channel and anything listed in .env.
+const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000059000'), env('VERIFY_CHANNEL_ID', '100000000000038000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
+
+// ---- the maths: level L needs 50 x L x L XP in total (level 5 = 1,250, level 100 = 500,000) ----
+const xpFor = level => 50 * level * level;
+function levelOf(xp) {
+  let level = Math.floor(Math.sqrt(Math.max(0, Number(xp) || 0) / 50));
+  while (xpFor(level + 1) <= xp) level++;
+  while (level > 0 && xpFor(level) > xp) level--;
+  return Math.min(MAX_LEVEL, level);
+}
+const tierFor = level => [...TIERS].reverse().find(t => t.level <= level) || null;
+const nextTier = level => TIERS.find(t => t.level > level) || null;
+const roleName = tier => `${tier.name} | Level ${tier.level}`;
+
+// ---- saved data ----
+let data = null;
+let saveTimer = null;
+let boardDirty = false;
+function load() {
+  if (!data) {
+    const saved = store.read(STORE, () => ({}));
+    data = saved && typeof saved === 'object' ? saved : {};
+    if (!data.users || typeof data.users !== 'object') data.users = {};
+    if (!data.roles || typeof data.roles !== 'object') data.roles = {};
+  }
+  return data;
+}
+function flush() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+  if (!data || !data.unsaved) return;
+  delete data.unsaved;
+  try { store.write(STORE, data); } catch (error) { data.unsaved = true; try { require('./logger').xeonLog('WARN', `Levels could not be saved: ${error.message}`); } catch { /* no logger */ } }
+}
+// Chat can be busy, so XP is written to disk a few seconds after it changes (and always when the bot stops).
+function save({ now = false } = {}) {
+  load().unsaved = true;
+  boardDirty = true;
+  if (now) return flush();
+  if (!saveTimer) { saveTimer = setTimeout(flush, 5000); if (saveTimer.unref) saveTimer.unref(); }
+  return undefined;
+}
+const takeBoardDirty = () => { const was = boardDirty; boardDirty = false; return was; };
+
+// Weekly and monthly boards: XP earned since Monday, and since the 1st (UTC).
+function periodKeys(now = Date.now()) {
+  const d = new Date(now);
+  const monday = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - ((d.getUTCDay() + 6) % 7)));
+  return { week: monday.toISOString().slice(0, 10), month: d.toISOString().slice(0, 7) };
+}
+function record(userId, { create = false } = {}) {
+  const users = load().users;
+  if (!users[userId] && create) users[userId] = { xp: 0, msgs: 0 };
+  return users[userId] || null;
+}
+const profile = (userId) => {
+  const r = record(userId) || { xp: 0, msgs: 0 };
+  const level = levelOf(r.xp);
+  return { xp: r.xp || 0, msgs: r.msgs || 0, level, out: !!r.out, into: (r.xp || 0) - xpFor(level), need: xpFor(level + 1) - xpFor(level), tier: tierFor(level), next: nextTier(level) };
+};
+
+// Adds XP to a member's total. Returns the level before and after.
+function addXp(userId, amount, { message = false, now = Date.now() } = {}) {
+  const r = record(userId, { create: true });
+  const before = levelOf(r.xp);
+  const gain = Math.max(0, Math.round(amount));
+  r.xp = Math.min(xpFor(MAX_LEVEL) * 4, (r.xp || 0) + gain);
+  if (message) r.msgs = (r.msgs || 0) + 1;
+  const keys = periodKeys(now);
+  if (r.wk !== keys.week) { r.wk = keys.week; r.wxp = 0; }
+  if (r.mo !== keys.month) { r.mo = keys.month; r.mxp = 0; }
+  r.wxp = (r.wxp || 0) + gain; r.mxp = (r.mxp || 0) + gain;
+  save();
+  return { gain, xp: r.xp, before, after: levelOf(r.xp) };
+}
+// Puts a member exactly on a level (admin command), or at least on it (import: never lowers anyone).
+function setLevel(userId, level, { atLeast = false } = {}) {
+  const target = Math.max(0, Math.min(MAX_LEVEL, Math.floor(level)));
+  const r = record(userId, { create: true });
+  const before = levelOf(r.xp);
+  if (atLeast && r.xp >= xpFor(target)) return { before, after: before, changed: false };
+  r.xp = xpFor(target);
+  save();
+  return { before, after: target, changed: before !== target };
+}
+function reset(userId) {
+  const users = load().users;
+  if (!users[userId]) return false;
+  delete users[userId];
+  save({ now: true });
+  return true;
+}
+
+// ---- boosters ----
+function isWeekend(now = Date.now()) {
+  const day = zone => new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'short' }).format(new Date(now));
+  let name;
+  try { name = day(env('FOOTER_TIMEZONE') || 'Europe/London'); } catch { name = day('Europe/London'); }
+  return name === 'Sat' || name === 'Sun';
+}
+const isBooster = member => !!(member && (member.premiumSinceTimestamp || member.premiumSince));
+const multiplier = (member, now = Date.now()) => (isBooster(member) ? (isWeekend(now) ? boostWeekend() : boostWeekday()) : 1);
+
+// ---- opting out ----
+function exemptRole(guild) {
+  const id = env('LEVEL_EXEMPT_ROLE_ID');
+  if (id) return guild.roles.cache.get(id) || null;
+  return guild.roles.cache.find(r => /^xp\s*(&|and)\s*level\s*exempt$/i.test(r.name)) || null;
+}
+function isOut(member) {
+  if (!member) return false;
+  if ((record(member.id) || {}).out) return true;
+  const role = member.guild ? exemptRole(member.guild) : null;
+  return !!(role && member.roles?.cache?.has(role.id));
+}
+// Switches a member's XP off or on. The saved choice is what counts; the exempt role is kept in step when it exists.
+async function setOut(member, out) {
+  const r = record(member.id, { create: true });
+  if (out) r.out = true; else delete r.out;
+  save({ now: true });
+  const role = exemptRole(member.guild);
+  if (role && role.editable !== false && !role.managed) {
+    try {
+      if (out && !member.roles.cache.has(role.id)) await member.roles.add(role.id, 'Opted out of XP and levels');
+      if (!out && member.roles.cache.has(role.id)) await member.roles.remove(role.id, 'Opted back in to XP and levels');
+    } catch { /* the saved choice still applies */ }
+  }
+  return out;
+}
+
+// ---- roles, emojis and role icons ----
+function roleFor(tier, guild) {
+  const saved = load().roles[tier.level];
+  return (saved && guild.roles.cache.get(saved)) || (tier.roleId && guild.roles.cache.get(tier.roleId))
+    || guild.roles.cache.find(r => r.name.toLowerCase() === roleName(tier).toLowerCase()) || null;
+}
+const canGive = (guild, role) => !!role && !role.managed && !!guild.members.me && guild.members.me.roles.highest.comparePositionTo(role) > 0;
+const appEmojiName = tier => `gx_lvl${tier.level}`;
+function emojiFor(tier, guild) {
+  const want = tier.emoji && /:(\d+)>$/.exec(tier.emoji);
+  const inGuild = (want && guild.emojis?.cache?.get(want[1])) || guild.emojis?.cache?.find?.(e => e.name === tier.emojiName && e.available !== false);
+  const own = inGuild || guild.client?.application?.emojis?.cache?.find?.(e => e.name === appEmojiName(tier));
+  return own ? `<${own.animated ? 'a' : ''}:${own.name}:${own.id}>` : '';
+}
+// A button can only carry an emoji the bot can use; anything else falls back to a plain one.
+function usableEmoji(guild, markup, fallback) {
+  const m = /^<(a?):(\w+):(\d+)>$/.exec(String(markup || ''));
+  if (!m) return markup || fallback;
+  const pools = [guild.emojis?.cache, guild.client?.emojis?.cache, guild.client?.application?.emojis?.cache].filter(Boolean);
+  return pools.some(pool => pool.get?.(m[3])) ? markup : fallback;
+}
+
+let emojisListed = false;
+const badgeFile = tier => path.join(__dirname, '..', 'assets', 'levels', `lvl${String(tier.level).padStart(2, '0')}.png`);
+// Static emoji slots by boost level (animated emojis have their own).
+const emojiSlots = guild => [50, 100, 150, 250][guild.premiumTier] || 50;
+// Makes the badge emoji of every tier that has none: uploaded to the server when the bot may and a slot is
+// free, otherwise copied into the bot's own emoji collection (which takes no server slot). Once each.
+async function ensureEmojis(guild) {
+  const added = []; const failed = []; const own = [];
+  const missing = TIERS.filter((tier) => {
+    const want = tier.emoji && /:(\d+)>$/.exec(tier.emoji);
+    return !((want && guild.emojis.cache.get(want[1])) || guild.emojis.cache.find(e => e.name === tier.emojiName));
+  });
+  if (!missing.length) return { added, own, failed };
+  const manager = guild.client?.application?.emojis;
+  const mayUpload = typeof guild.emojis.create === 'function' && !!guild.members.me?.permissions?.has(P.ManageGuildExpressions);
+  if (manager && typeof manager.fetch === 'function' && !emojisListed) { try { await manager.fetch(); emojisListed = true; } catch { /* use what is in memory */ } }
+  for (const tier of missing) {
+    if (manager?.cache?.some(e => e.name === appEmojiName(tier))) continue;
+    if (mayUpload && guild.emojis.cache.filter(e => !e.animated).size < emojiSlots(guild)) {
+      try { await guild.emojis.create({ attachment: badgeFile(tier), name: tier.emojiName, reason: 'Groovix level badge' }); added.push(tier.level); continue; } catch { /* fall back to the bot's own collection */ }
+    }
+    if (!manager || typeof manager.create !== 'function') { failed.push(`${tier.level}: no emoji slot and no emoji collection`); continue; }
+    try { await manager.create({ attachment: badgeFile(tier), name: appEmojiName(tier) }); own.push(tier.level); } catch (error) { failed.push(`${tier.level}: ${error.message}`); }
+  }
+  return { added, own, failed };
+}
+// Puts the badge picture on each level role as its role icon (servers with role icons: boost Level 2 and up).
+// Only the icon is touched: nobody is added to or removed from a role. With all = false, roles that already
+// have an icon are left as they are.
+async function ensureIcons(guild, { all = false } = {}) {
+  const set = []; const failed = [];
+  if (!guild.features?.includes?.('ROLE_ICONS')) return { set, failed, unsupported: true };
+  for (const tier of TIERS) {
+    const role = roleFor(tier, guild);
+    if (!role || !canGive(guild, role) || typeof role.setIcon !== 'function') continue;
+    if (!all && (role.icon || role.unicodeEmoji)) continue;
+    try { await role.setIcon(badgeFile(tier), 'Groovix level badge'); set.push(tier.level); } catch (error) { failed.push(`Level ${tier.level}: ${error.message}`); }
+  }
+  return { set, failed };
+}
+function colorsFor(tier, guild) {
+  const primaryColor = parseInt(tier.color.slice(1), 16);
+  const fancy = guild.features?.includes?.('ENHANCED_ROLE_COLORS');
+  if (fancy && tier.gradient?.holographic) return { ...HOLO };
+  if (fancy && tier.gradient?.secondary) return { primaryColor, secondaryColor: parseInt(tier.gradient.secondary.slice(1), 16) };
+  return { primaryColor };
+}
+// Makes the name-colour roles this server does not have yet. Roles that exist are never touched.
+async function ensureRoles(guild) {
+  const created = []; const failed = [];
+  const me = guild.members.me;
+  if (!me?.permissions?.has(P.ManageRoles)) return { created, failed: ['I need the Manage Roles permission to create the level roles.'] };
+  for (const tier of TIERS) {
+    if (roleFor(tier, guild)) continue;
+    try {
+      const role = await guild.roles.create({ name: roleName(tier), colors: colorsFor(tier, guild), permissions: [], hoist: false, mentionable: false, reason: 'Groovix level role' });
+      load().roles[tier.level] = role.id;
+      created.push(tier.level);
+    } catch (error) { failed.push(`Level ${tier.level}: ${error.message}`); }
+  }
+  if (created.length) save({ now: true });
+  return { created, failed };
+}
+// A member wears one level role: the one for their level. Returns what changed.
+async function syncRoles(member, level) {
+  const guild = member.guild;
+  const want = tierFor(level);
+  const wanted = want ? roleFor(want, guild) : null;
+  const out = { added: null, removed: [] };
+  // LEVEL_ROLES_STACK=on keeps the earlier colours on the member as well (the highest role in the role list is the one shown).
+  const stack = env('LEVEL_ROLES_STACK', 'off').toLowerCase() === 'on';
+  for (const tier of TIERS) {
+    const role = roleFor(tier, guild);
+    if (stack && want && tier.level < want.level) continue;
+    if (!role || (wanted && role.id === wanted.id) || !member.roles.cache.has(role.id) || !canGive(guild, role)) continue;
+    try { await member.roles.remove(role.id, 'Groovix levels: moved to a new level role'); out.removed.push(role.id); } catch { /* keep going */ }
+  }
+  if (wanted && !member.roles.cache.has(wanted.id) && canGive(guild, wanted)) {
+    try { await member.roles.add(wanted.id, `Groovix levels: reached level ${want.level}`); out.added = wanted.id; } catch { /* reported by the health check */ }
+  }
+  return out;
+}
+
+// ---- level-up message ----
+async function announce(guild, member, level, tierChanged) {
+  const ch = guild.channels.cache.get(channelId());
+  if (!ch || !ch.isTextBased?.()) return false;
+  const tier = tierFor(level);
+  let text = `${LOGO()} | <@${member.id}> is climbing the leaderboard — **Level ${level}** unlocked! ${SIREN()}`;
+  if (tierChanged && tier) {
+    const role = roleFor(tier, guild);
+    text += `\n${emojiFor(tier, guild) || '🎨'} New name colour: ${role ? `<@&${role.id}>` : `**${tier.name}**`}`;
+  }
+  try { text = (await require('./emojis').resolveForSend(text, guild)).text; } catch { /* post it as written */ }
+  return ch.send({ content: text, allowedMentions: { users: [member.id] } }).then(() => true).catch(() => false);
+}
+
+// ---- a message was sent ----
+const lastGain = new Map();
+async function onMessage(message, { now = Date.now(), random = Math.random } = {}) {
+  if (!enabled() || !message.guild || !message.author || message.author.bot || message.webhookId || message.system) return null;
+  if (ignoredChannels().has(message.channelId)) return null;
+  const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
+  if (!member || isOut(member)) return null;
+  const key = `${message.guild.id}:${member.id}`;
+  if (now - (lastGain.get(key) || 0) < cooldownMs()) return null;
+  lastGain.set(key, now);
+  if (lastGain.size > 20000) for (const [k, at] of lastGain) if (now - at > cooldownMs()) lastGain.delete(k);
+  const base = xpMin() + Math.floor(random() * (xpMax() - xpMin() + 1));
+  const result = addXp(member.id, base * multiplier(member, now), { message: true, now });
+  if (result.after > result.before) await levelUp(member, result.before, result.after);
+  return result;
+}
+async function levelUp(member, before, after, { quiet = false } = {}) {
+  const tierChanged = (tierFor(after) || {}).level !== (tierFor(before) || {}).level;
+  try { if (tierChanged) await syncRoles(member, after); } catch { /* the message is still posted */ }
+  if (!quiet) await announce(member.guild, member, after, tierChanged && !!tierFor(after));
+}
+
+// ---- leaderboards ----
+const BOARDS = { xp: 'Overall XP', week: 'Weekly XP', month: 'Monthly XP', msgs: 'Messages' };
+function board(type = 'xp', { guild = null, now = Date.now() } = {}) {
+  const keys = periodKeys(now);
+  const exempt = guild ? exemptRole(guild) : null;
+  const rows = [];
+  for (const [id, r] of Object.entries(load().users)) {
+    if (r.out) continue;
+    if (exempt && guild.members.cache?.get?.(id)?.roles.cache.has(exempt.id)) continue;
+    const value = type === 'week' ? (r.wk === keys.week ? r.wxp || 0 : 0) : type === 'month' ? (r.mo === keys.month ? r.mxp || 0 : 0) : type === 'msgs' ? r.msgs || 0 : r.xp || 0;
+    if (value > 0) rows.push({ id, value, xp: r.xp || 0, level: levelOf(r.xp || 0) });
+  }
+  return rows.sort((a, b) => b.value - a.value || b.xp - a.xp || (a.id < b.id ? -1 : 1));
+}
+function rankOf(userId, guild = null) {
+  const index = board('xp', { guild }).findIndex(r => r.id === userId);
+  return index === -1 ? null : index + 1;
+}
+
+// ---- bringing levels over from Arcane ----
+// Arcane's level-up messages read "@member is climbing the leaderboard — Level 14 unlocked!" (or "has reached level 14").
+function parseLevelUps(message) {
+  const texts = [message.content || '', ...(message.embeds || []).map(e => `${e.description || ''}\n${e.title || ''}`)];
+  const found = [];
+  for (const text of texts) {
+    for (const m of text.matchAll(/<@!?(\d{17,20})>[^\n]{0,160}?level\s*\**\s*(\d{1,3})\b/gi)) {
+      const level = Number(m[2]);
+      if (level >= 1 && level <= MAX_LEVEL) found.push({ id: m[1], level });
+    }
+  }
+  return found;
+}
+async function importLevels(guild, { maxMessages = 20000 } = {}) {
+  const best = new Map();
+  const raise = (id, level) => { if (level > (best.get(id) || 0)) best.set(id, level); };
+  const report = { members: 0, fromRoles: 0, messages: 0, fromHistory: 0, raised: 0, channel: null };
+  // 1. the level roles members already wear
+  const members = await guild.members.fetch().catch(() => guild.members.cache);
+  for (const member of members.values()) {
+    if (member.user?.bot) continue;
+    report.members++;
+    const held = TIERS.filter((tier) => { const role = roleFor(tier, guild); return role && member.roles.cache.has(role.id); });
+    if (held.length) { raise(member.id, Math.max(...held.map(t => t.level))); report.fromRoles++; }
+  }
+  // 2. the old level-up messages
+  const ch = guild.channels.cache.get(importChannelId());
+  if (ch && ch.isTextBased?.() && ch.permissionsFor(guild.members.me)?.has([P.ViewChannel, P.ReadMessageHistory])) {
+    report.channel = ch.id;
+    const seen = new Set();
+    let before;
+    while (report.messages < maxMessages) {
+      const page = await ch.messages.fetch({ limit: 100, ...(before ? { before } : {}) }).catch(() => null);
+      if (!page || !page.size) break;
+      for (const message of page.values()) {
+        report.messages++;
+        if (!message.author?.bot) continue;
+        for (const hit of parseLevelUps(message)) { raise(hit.id, hit.level); seen.add(hit.id); }
+      }
+      before = page.last().id;
+      if (page.size < 100) break;
+    }
+    report.fromHistory = seen.size;
+  }
+  for (const [id, level] of best) if (setLevel(id, level, { atLeast: true }).changed) report.raised++;
+  load().imported = { at: Date.now(), members: report.members, raised: report.raised };
+  save({ now: true });
+  report.profiles = best.size;
+  return report;
+}
+
+// Gives every member who has XP the role for their level (only when an admin asks: /levels sync).
+async function syncAll(guild) {
+  let changed = 0; let checked = 0;
+  for (const [id, r] of Object.entries(load().users)) {
+    const member = guild.members.cache.get(id) || await guild.members.fetch(id).catch(() => null);
+    if (!member) continue;
+    checked++;
+    const result = await syncRoles(member, levelOf(r.xp || 0));
+    if (result.added || result.removed.length) changed++;
+  }
+  return { checked, changed };
+}
+
+const size = () => Object.keys(load().users).length;
+// For tests: forget who earned XP in the last minute.
+const clearCooldowns = () => lastGain.clear();
+
+module.exports = {
+  TIERS, MAX_LEVEL, BOARDS, enabled, channelId, roadmapChannelId, leaderboardChannelId, importChannelId, xpMin, xpMax, cooldownMs, boostWeekday, boostWeekend,
+  xpFor, levelOf, tierFor, nextTier, roleName, profile, addXp, setLevel, reset, flush, takeBoardDirty, periodKeys,
+  isWeekend, isBooster, multiplier, exemptRole, isOut, setOut, roleFor, emojiFor, usableEmoji, ensureEmojis, ensureIcons, ensureRoles, colorsFor, canGive, syncRoles, syncAll,
+  announce, onMessage, levelUp, board, rankOf, parseLevelUps, importLevels, size, clearCooldowns,
+};

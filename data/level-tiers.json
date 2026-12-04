@@ -1,0 +1,184 @@
+{
+  "_about": "Name-colour roles, one every 5 levels. roleId and emoji are the ones already in the Old Gen / Next Gen Services server; a tier without them (or on another server) gets its role and emoji made by the bot. XP needed for a level is 50 x level x level.",
+  "tiers": [
+    {
+      "level": 5,
+      "name": "Slate",
+      "emojiName": "Slate",
+      "color": "#6B6F76",
+      "phrase": "a slate",
+      "roleId": "100000000000061000",
+      "emoji": "<:Slate:100000000000080000>"
+    },
+    {
+      "level": 10,
+      "name": "Ash",
+      "emojiName": "Ash",
+      "color": "#8C9096",
+      "phrase": "an ash",
+      "roleId": "100000000000062000",
+      "emoji": "<:Ash:100000000000081000>"
+    },
+    {
+      "level": 15,
+      "name": "Stone",
+      "emojiName": "Stone",
+      "color": "#A39382",
+      "phrase": "a stone",
+      "roleId": "100000000000063000",
+      "emoji": "<:Stone:100000000000082000>"
+    },
+    {
+      "level": 20,
+      "name": "Bronze",
+      "emojiName": "Bronze",
+      "color": "#A8733A",
+      "phrase": "a bronze",
+      "roleId": "100000000000064000",
+      "emoji": "<:Bronze:100000000000083000>"
+    },
+    {
+      "level": 25,
+      "name": "Copper",
+      "emojiName": "Copper",
+      "color": "#C9773A",
+      "phrase": "a copper",
+      "roleId": "100000000000065000",
+      "emoji": "<:Copper:100000000000084000>"
+    },
+    {
+      "level": 30,
+      "name": "Silver",
+      "emojiName": "Silver",
+      "color": "#C3CBD4",
+      "phrase": "a silver",
+      "roleId": "100000000000066000",
+      "emoji": "<:Silver:100000000000085000>"
+    },
+    {
+      "level": 35,
+      "name": "Jade",
+      "emojiName": "Jade",
+      "color": "#3E9E6E",
+      "phrase": "a jade",
+      "roleId": "100000000000067000",
+      "emoji": "<:Jade:100000000000086000>"
+    },
+    {
+      "level": 40,
+      "name": "Emerald",
+      "emojiName": "Emerald",
+      "color": "#22C46E",
+      "phrase": "an emerald",
+      "roleId": "100000000000068000",
+      "emoji": "<:Emerald:100000000000087000>"
+    },
+    {
+      "level": 45,
+      "name": "Gold",
+      "emojiName": "Gold",
+      "color": "#FFC21F",
+      "phrase": "a gold",
+      "roleId": "100000000000069000",
+      "emoji": "<:Gold:100000000000088000>"
+    },
+    {
+      "level": 50,
+      "name": "Sapphire",
+      "emojiName": "Sapphire",
+      "color": "#2E7BFF",
+      "phrase": "a sapphire",
+      "roleId": "100000000000070000",
+      "emoji": "<:Sapphire:100000000000089000>"
+    },
+    {
+      "level": 55,
+      "name": "Azure",
+      "emojiName": "Azure",
+      "color": "#33B5FF",
+      "phrase": "an azure",
+      "roleId": "100000000000071000",
+      "emoji": "<:Azure:100000000000090000>"
+    },
+    {
+      "level": 60,
+      "name": "Amethyst",
+      "emojiName": "Amethyst",
+      "color": "#8B5CFF",
+      "phrase": "an amethyst",
+      "roleId": "100000000000072000",
+      "emoji": "<:Amethyst:100000000000091000>"
+    },
+    {
+      "level": 65,
+      "name": "Violet",
+      "emojiName": "Violet",
+      "color": "#C24DFF",
+      "phrase": "a violet",
+      "roleId": "100000000000073000",
+      "emoji": "<:Violet:100000000000092000>"
+    },
+    {
+      "level": 70,
+      "name": "Neon Rose",
+      "emojiName": "Rose",
+      "color": "#FF45C8",
+      "phrase": "a neon rose",
+      "roleId": "100000000000074000",
+      "emoji": "<:Rose:100000000000093000>"
+    },
+    {
+      "level": 75,
+      "name": "Prism",
+      "emojiName": "Prism",
+      "color": "#5CFFF4",
+      "phrase": "a prism",
+      "roleId": "100000000000075000",
+      "emoji": "<:Prism:100000000000094000>"
+    },
+    {
+      "level": 80,
+      "name": "Solar Flare",
+      "emojiName": "SolarFlare",
+      "color": "#FF5900",
+      "phrase": "a solar flare"
+    },
+    {
+      "level": 85,
+      "name": "Crimson Laser",
+      "emojiName": "CrimsonLaser",
+      "color": "#FF003C",
+      "phrase": "a crimson laser"
+    },
+    {
+      "level": 90,
+      "name": "Aurora",
+      "emojiName": "Aurora",
+      "color": "#00FF9D",
+      "phrase": "an aurora gradient",
+      "gradient": {
+        "secondary": "#00E5FF"
+      }
+    },
+    {
+      "level": 95,
+      "name": "Nebula",
+      "emojiName": "Nebula",
+      "color": "#FF00A0",
+      "phrase": "a nebula gradient",
+      "gradient": {
+        "secondary": "#8A2BFF"
+      }
+    },
+    {
+      "level": 100,
+      "name": "Prismatic",
+      "emojiName": "Prismatic",
+      "color": "#00F0FF",
+      "phrase": "a prismatic gradient",
+      "gradient": {
+        "holographic": true
+      }
+    }
+  ]
+}

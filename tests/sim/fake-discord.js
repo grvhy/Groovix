@@ -14,22 +14,23 @@ let counter = 0n;
 const snow = () => String(((BigInt(Date.now()) - 1420070400000n) << 22n) + (counter++));
 const oldSnow = daysAgo => String(((BigInt(Date.now() - daysAgo * 86400000) - 1420070400000n) << 22n) + (counter++));
 
-const BOT_ID = env('CLIENT_ID', '100000000000053000');
-const GUILD_ID = '100000000000020000';
-const OWNER = env('OPERATOR', '100000000000002000');
-const IDS = { OWNER, MOD: '100000000000004000', HOSTER: '100000000000005000', MEMBER: '100000000000006000', TARGET: '100000000000007000', NEWBIE: '100000000000008000', SPAMMER: '100000000000009000', OUTSIDER: '100000000000013000' };
-const BOT_ROLE = '100000000000018000';
-const BOOSTER_ROLE = '100000000000019000';
-const GENERAL = '100000000000015000';
-const VOICE = '100000000000016000';
-const SHIELD_EMOJI = '100000000000046000';
-const GIVEAWAYS = '100000000000017000';
+const BOT_ID = env('CLIENT_ID', '100000000000076000');
+const GUILD_ID = '100000000000023000';
+const OWNER = env('OPERATOR', '100000000000003000');
+const IDS = { OWNER, MOD: '100000000000005000', HOSTER: '100000000000006000', MEMBER: '100000000000007000', TARGET: '100000000000008000', NEWBIE: '100000000000009000', SPAMMER: '100000000000010000', OUTSIDER: '100000000000015000' };
+const BOT_ROLE = '100000000000021000';
+const BOOSTER_ROLE = '100000000000022000';
+const GENERAL = '100000000000018000';
+const VOICE = '100000000000019000';
+const SHIELD_EMOJI = '100000000000052000';
+const GIVEAWAYS = '100000000000020000';
+const ARCANE = '100000000000014000';
 const PNG = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'groovix-shield.png'));
 
 const S = {
   IDS, GUILD_ID, BOT_ID, GENERAL, VOICE, SHIELD_EMOJI, GIVEAWAYS,
   users: new Map(), members: new Map(), roles: new Map(), channels: new Map(), messages: new Map(), hidden: new Map(),
-  bans: new Map(), webhooks: new Map(), interactions: new Map(), files: new Map(), appEmojis: new Map(),
+  bans: new Map(), webhooks: new Map(), interactions: new Map(), files: new Map(), appEmojis: new Map(), serverEmojis: new Map(),
   problems: [], calls: [], inFlight: 0, lastCall: 0, client: null, log: [], touched: [],
 };
 const problem = (text) => { S.problems.push({ where: S.context || 'startup', text }); };
@@ -57,17 +58,20 @@ function member(id, roles = [], extra = {}) {
 
 function build() {
   const staff = list('STAFF_ROLE_IDS');
-  const memberRole = env('MEMBER_ROLE_ID', '100000000000023000');
-  const unverified = env('UNVERIFIED_ROLE_ID', '100000000000033000');
+  const memberRole = env('MEMBER_ROLE_ID', '100000000000026000');
+  const unverified = env('UNVERIFIED_ROLE_ID', '100000000000037000');
   role(GUILD_ID, '@everyone', 0, String(1024n | 2048n | 65536n | 64n));
   let pos = 1;
   role(unverified, 'Unverified', pos++);
   role(memberRole, 'Member', pos++);
-  role(env('TICKET_BLACKLIST_ROLE_ID', '100000000000038000'), 'Ticket Blacklist', pos++);
+  role(env('TICKET_BLACKLIST_ROLE_ID', '100000000000043000'), 'Ticket Blacklist', pos++);
   for (const id of list('VOUCH_ROLE_IDS')) if (!S.roles.has(id)) role(id, `Vouch role ${pos}`, pos++);
   for (const id of [env('OLD_GEN_HOSTER_ROLE_ID'), env('NEXT_GEN_HOSTER_ROLE_ID'), ...list('HOSTER_ROLE_ID')].filter(Boolean)) if (!S.roles.has(id) && !staff.includes(id)) role(id, `Hoster ${pos}`, pos++);
   const modPerms = String((1n << 1n) | (1n << 2n) | (1n << 13n) | (1n << 40n) | (1n << 28n) | (1n << 4n));
   [...staff].reverse().forEach((id) => { if (!S.roles.has(id)) role(id, `Staff ${pos}`, pos++, modPerms); });
+  // Level roles the real server already has (5 to 75), and the self roles, found by name.
+  for (const tier of require('../../data/level-tiers.json').tiers) if (tier.roleId) role(tier.roleId, `${tier.name} | Level ${tier.level}`, pos++);
+  for (const [n, name] of ['UK', 'USA', 'Europe', 'The Rest of the World', 'XBOX', 'PC', 'PlayStation', 'Announcement Pings', 'Update Pings', 'XP & Level Exempt'].entries()) role(`100000000000001000${String(n).padStart(2, '0')}`, name, pos++);
   role(BOOSTER_ROLE, 'Server Booster', pos++, '0', { managed: true, tags: { premium_subscriber: null } });
   role(BOT_ROLE, 'Groovix', pos++, '8', { managed: true, tags: { bot_id: BOT_ID } });
 
@@ -77,7 +81,7 @@ function build() {
   member(BOT_ID, [BOT_ROLE]);
   member(IDS.OWNER, [staff[0], memberRole].filter(Boolean));
   member(IDS.MOD, [staff[3] || staff[0], memberRole].filter(Boolean));
-  member(IDS.HOSTER, [env('OLD_GEN_HOSTER_ROLE_ID', '100000000000024000'), memberRole]);
+  member(IDS.HOSTER, [env('OLD_GEN_HOSTER_ROLE_ID', '100000000000027000'), memberRole, '100000000000062000']); // already wears Ash | Level 10
   member(IDS.MEMBER, [memberRole]);
   member(IDS.TARGET, [memberRole]);
   member(IDS.SPAMMER, [memberRole]);
@@ -88,16 +92,26 @@ function build() {
   const logs = cat('SERVER_LOGS_CATEGORY_ID', 'Server Logs');
   const verify = cat('VERIFY_CATEGORY_ID', 'Verification');
   const activity = cat('MEMBER_ACTIVITY_CATEGORY_ID', 'Member Activity');
-  channel('100000000000014000', 'Community', 4);
-  channel(GENERAL, 'general', 0, '100000000000014000');
-  channel(VOICE, 'Lounge', 2, '100000000000014000');
+  channel('100000000000017000', 'Community', 4);
+  channel(GENERAL, 'general', 0, '100000000000017000');
+  channel(VOICE, 'Lounge', 2, '100000000000017000');
   txt('TICKET_PANEL_CHANNEL_ID', 'support', tickets); txt('TICKET_TRANSCRIPT_CHANNEL_ID', 'transcripts', logs); txt('TICKET_LOG_CHANNEL_ID', 'ticket-logs', logs);
-  txt('VOUCH_CHANNEL_ID', 'vouches', '100000000000014000'); txt('DETECT_LOG_CHANNEL_ID', 'detect-log', logs);
+  txt('VOUCH_CHANNEL_ID', 'vouches', '100000000000017000'); txt('DETECT_LOG_CHANNEL_ID', 'detect-log', logs);
   txt('VERIFY_CHANNEL_ID', 'verify', verify); txt('WELCOME_CHANNEL_ID', 'welcome', activity); txt('EXIT_CHANNEL_ID', 'exit', activity);
-  txt('HONEYPOT_CHANNEL_ID', 'spam-trap', '100000000000014000'); txt('BOOSTER_CHANNEL_ID', 'boosters', '100000000000014000');
-  txt('INVITE_CHANNEL_ID', 'server-invite', '100000000000014000'); txt('RULES_CHANNEL_ID', 'rules', '100000000000014000');
-  txt('UPDATES_CHANNEL_ID', 'groovix-updates', '100000000000014000');
-  txt('GIVEAWAY_LOG_CHANNEL_ID', 'giveaway-logs', logs); channel(GIVEAWAYS, 'giveaways', 0, '100000000000014000');
+  txt('HONEYPOT_CHANNEL_ID', 'spam-trap', '100000000000017000'); txt('BOOSTER_CHANNEL_ID', 'boosters', '100000000000017000');
+  txt('INVITE_CHANNEL_ID', 'server-invite', '100000000000017000'); txt('RULES_CHANNEL_ID', 'rules', '100000000000017000');
+  txt('UPDATES_CHANNEL_ID', 'groovix-updates', '100000000000017000');
+  txt('GIVEAWAY_LOG_CHANNEL_ID', 'giveaway-logs', logs); channel(GIVEAWAYS, 'giveaways', 0, '100000000000017000');
+  const xp = cat('LEVELS_CATEGORY_ID', 'XP Stats');
+  txt('LEVELS_CHANNEL_ID', 'groovix-levels', xp); txt('LEVELS_ROADMAP_CHANNEL_ID', 'groovix-roadmap', xp); txt('LEVELS_LEADERBOARD_CHANNEL_ID', 'groovix-leaderboard', xp);
+  txt('LEVELS_IMPORT_CHANNEL_ID', 'rankings', xp); txt('SELF_ROLES_CHANNEL_ID', 'roles', '100000000000017000');
+  // What Arcane left behind in its rankings channel.
+  if (env('LEVELS_IMPORT_CHANNEL_ID')) {
+    const arcane = user(ARCANE, 'Arcane', { bot: true });
+    for (const [id, level] of [[IDS.MOD, 3], [IDS.MEMBER, 7], [IDS.HOSTER, 11], [IDS.MOD, 4], [IDS.HOSTER, 12]]) {
+      S.messages.get(env('LEVELS_IMPORT_CHANNEL_ID')).push(mkMessage(env('LEVELS_IMPORT_CHANNEL_ID'), { content: `<:xbox:100000000000053000> | <@${id}> is climbing the leaderboard — **Level ${level}** unlocked! <a:siren:100000000000042000>` }, [], arcane));
+    }
+  }
   txt('SECURITY_LOG_CHANNEL_ID', 'security-log', logs); txt('BACKUP_CHANNEL_ID', 'groovix-backup', logs);
 }
 
@@ -112,10 +126,10 @@ const KNOWN_EMOJIS = new Map([[SHIELD_EMOJI, { name: 'Groovix_Shield', animated:
     for (const m of fs.readFileSync(full, 'utf8').matchAll(/<(a?):(\w{2,32}):(\d{17,20})>/g)) KNOWN_EMOJIS.set(m[3], { name: m[2], animated: m[1] === 'a' });
   }
 }(path.join(__dirname, '..', '..')));
-KNOWN_EMOJIS.set('100000000000079000', { name: 'CrowLove', animated: false }); // a plain server emoji no bot file mentions
+KNOWN_EMOJIS.set('100000000000123000', { name: 'CrowLove', animated: false }); // a plain server emoji no bot file mentions
 const EMOJIS = () => [...KNOWN_EMOJIS].map(([id, e]) => ({ id, name: e.name, animated: e.animated, available: true, roles: [], require_colons: true, managed: false }));
 const rawGuild = () => ({
-  id: GUILD_ID, name: 'Old Gen / Next Gen Services', icon: null, owner_id: OWNER, features: ['VANITY_URL'], vanity_url_code: 'xb360',
+  id: GUILD_ID, name: 'Old Gen / Next Gen Services', icon: null, owner_id: OWNER, features: ['VANITY_URL', 'ENHANCED_ROLE_COLORS', 'ROLE_ICONS'], vanity_url_code: 'xb360',
   roles: [...S.roles.values()], channels: [...S.channels.values()], members: [...S.members.values()], emojis: EMOJIS(), stickers: [],
   presences: [], voice_states: [], threads: [], stage_instances: [], guild_scheduled_events: [], soundboard_sounds: [],
   member_count: S.members.size, premium_tier: 3, premium_subscription_count: 14, preferred_locale: 'en-US', unavailable: false, large: false,
@@ -560,13 +574,49 @@ on('GET', `/users/${ID}`, (req, [id]) => {
   return { ...(S.users.get(id) || user(id, `user${id.slice(-4)}`)) };
 });
 on('GET', `/guilds/${ID}/roles`, () => [...S.roles.values()].map(r => ({ ...r })));
-on('POST', `/guilds/${ID}/roles`, (req) => { const id = snow(); role(id, req.body.name || 'new role', 1, String(req.body.permissions || 0)); later(() => act('GuildRoleCreate', { guild_id: GUILD_ID, role: { ...S.roles.get(id) } })); return { ...S.roles.get(id) }; });
+on('POST', `/guilds/${ID}/roles`, (req) => {
+  const id = snow(); const b = req.body || {};
+  if (b.name && b.name.length > 100) fail('Role name must be 1-100 characters');
+  if (S.roles.size >= 250) throw apiError(400, 30005, 'Maximum number of guild roles reached (250)', req);
+  const c = b.colors || { primary_color: b.color || 0, secondary_color: null, tertiary_color: null };
+  if (c.tertiary_color && !(c.primary_color === 11127295 && c.secondary_color === 16759788 && c.tertiary_color === 16761760)) fail('A role with three colours must use the holographic colours');
+  role(id, b.name || 'new role', 1, String(b.permissions || 0), { color: c.primary_color || 0, colors: { primary_color: c.primary_color || 0, secondary_color: c.secondary_color ?? null, tertiary_color: c.tertiary_color ?? null }, mentionable: !!b.mentionable, hoist: !!b.hoist });
+  S.rolesCreated = (S.rolesCreated || 0) + 1; later(() => act('GuildRoleCreate', { guild_id: GUILD_ID, role: { ...S.roles.get(id) } })); return { ...S.roles.get(id) };
+});
 on('GET', `/guilds/${ID}/channels`, () => [...S.channels.values()].map(c => ({ ...c })));
 on('GET', `/guilds/${ID}`, () => ({ ...rawGuild(), approximate_member_count: S.members.size, approximate_presence_count: 3, members: undefined, channels: undefined }));
 on('GET', `/guilds/${ID}/audit-logs`, () => ({ audit_log_entries: [], users: [], webhooks: [], integrations: [], threads: [], guild_scheduled_events: [], auto_moderation_rules: [], application_commands: [] }));
 on('GET', `/guilds/${ID}/invites`, () => []);
 on('GET', `/guilds/${ID}/vanity-url`, () => ({ code: 'xb360', uses: 1200 }));
 on('GET', `/guilds/${ID}/emojis`, () => EMOJIS());
+on('POST', `/guilds/${ID}/emojis`, (req) => {
+  const { name, image } = req.body || {};
+  if (!/^\w{2,32}$/.test(String(name || ''))) fail(`Emoji name "${name}" must be 2-32 letters, numbers or underscores`);
+  const m = /^data:image\/(png|gif|jpe?g|webp);base64,(.+)$/.exec(String(image || ''));
+  if (!m) fail('An emoji needs its picture as a data: URI');
+  const bytes = Buffer.from(m[2], 'base64');
+  if (bytes.length > 256 * 1024) fail('An emoji picture can be 256 KB at most');
+  if (bytes.subarray(1, 4).toString('latin1') !== 'PNG') fail('A still emoji picture must be a PNG');
+  if (KNOWN_EMOJIS.size >= 250) throw apiError(400, 30008, 'Maximum number of emojis reached (250)', req);
+  const id = snow();
+  KNOWN_EMOJIS.set(id, { name, animated: false }); S.serverEmojis.set(id, { name, animated: false }); S.serverEmojiUploads = (S.serverEmojiUploads || 0) + 1;
+  return EMOJIS().find(e => e.id === id);
+});
+on('PATCH', `/guilds/${ID}/roles/${ID}`, (req, [, rid]) => {
+  const ro = S.roles.get(rid);
+  if (!ro) throw apiError(404, 10011, 'Unknown Role', req);
+  if (ro.managed || ro.position >= botTop()) throw apiError(403, 50013, 'Missing Permissions', req);
+  const b = req.body || {};
+  if (b.icon !== undefined && b.icon !== null) {
+    const m = /^data:image\/(png|jpe?g|webp);base64,(.+)$/.exec(String(b.icon));
+    if (!m) fail('A role icon needs its picture as a data: URI');
+    if (Buffer.from(m[2], 'base64').length > 256 * 1024) fail('A role icon can be 256 KB at most');
+    ro.icon = `icon${rid.slice(-6)}`; S.roleIcons = (S.roleIcons || 0) + 1;
+  }
+  if (b.name !== undefined) ro.name = b.name;
+  later(() => act('GuildRoleUpdate', { guild_id: GUILD_ID, role: { ...ro } }));
+  return { ...ro };
+});
 on('GET', `/guilds/${ID}/emojis/${ID}`, (req, [, id]) => { const e = EMOJIS().find(x => x.id === id); if (!e) throw apiError(404, 10014, 'Unknown Emoji', req); return e; });
 // The bot's own emoji collection (application emojis): where it keeps copies of emojis from servers it is not in.
 const appEmoji = e => ({ id: e.id, name: e.name, animated: e.animated, available: true, roles: [], require_colons: true, managed: false, user: S.users.get(BOT_ID) });
@@ -694,16 +744,24 @@ const stateFile = process.env.SIM_STATE;
 function saveState() {
   if (!stateFile) return;
   const maps = {};
-  for (const key of ['users', 'members', 'roles', 'channels', 'messages', 'bans', 'webhooks', 'appEmojis']) maps[key] = [...S[key]];
+  for (const key of ['users', 'members', 'roles', 'channels', 'messages', 'bans', 'webhooks', 'appEmojis', 'serverEmojis']) maps[key] = [...S[key]];
   maps.files = [...S.files].map(([url, data]) => [url, Buffer.from(data).toString('base64')]);
   fs.writeFileSync(stateFile, JSON.stringify(maps));
 }
 if (stateFile && fs.existsSync(stateFile)) {
   const maps = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-  for (const key of ['users', 'members', 'roles', 'channels', 'messages', 'bans', 'webhooks', 'appEmojis']) S[key] = new Map(maps[key] || []);
+  for (const key of ['users', 'members', 'roles', 'channels', 'messages', 'bans', 'webhooks', 'appEmojis', 'serverEmojis']) S[key] = new Map(maps[key] || []);
   S.files = new Map(maps.files.map(([url, data]) => [url, Buffer.from(data, 'base64')]));
+  for (const [id, e] of S.serverEmojis) KNOWN_EMOJIS.set(id, e); // emojis the bot uploaded to the server earlier
 } else build();
 
+/** One of Discord's own notices, such as "X pinned a message to this channel" (type 6). */
+function systemMessage(channelId, authorId, type, about) {
+  const msg = mkMessage(channelId, {}, [], S.users.get(authorId), { type, ...(about ? { message_reference: { message_id: about, channel_id: channelId, guild_id: GUILD_ID } } : {}) });
+  S.messages.get(channelId).push(msg);
+  act('MessageCreate', { ...msg, guild_id: GUILD_ID, member: (({ user: _u, ...rest }) => rest)(S.members.get(authorId)) });
+  return msg;
+}
 /** A member starts boosting: Discord sets the date and gives them the Server Booster role. */
 function boost(id) {
   const m = S.members.get(id);
@@ -711,5 +769,5 @@ function boost(id) {
   if (!m.roles.includes(BOOSTER_ROLE)) m.roles.push(BOOSTER_ROLE);
   emitMemberUpdate(id);
 }
-Object.assign(S, { clone, act, boost, saveState, snow, oldSnow, user, member, join, restore, removeMember, userMessage, mkMessage, problem, emitMemberUpdate, shard });
+Object.assign(S, { ARCANE, systemMessage, clone, act, boost, saveState, snow, oldSnow, user, member, join, restore, removeMember, userMessage, mkMessage, problem, emitMemberUpdate, shard });
 module.exports = S;

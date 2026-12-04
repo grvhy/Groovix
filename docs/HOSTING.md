@@ -162,7 +162,7 @@ How it works:
   From then on they stay.
 
 **Groovix Shield spam trap**
-- Channel `100000000000052000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+- Channel `100000000000059000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
   with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
 - Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
   posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
@@ -233,7 +233,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000059000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000098000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -275,7 +275,7 @@ Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
 ## v1.5.3: server rules message
 
-- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000027000` from `.env.example` to your
+- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000030000` from `.env.example` to your
   existing `.env`; if you leave it out, the bot still uses that channel by default.
 - On start, Groovix keeps one clean rules message in the rules channel. It contains two matching embeds so all
   twelve rules and the reminder fit Discord's limits. Ticket and vouch channel names are clickable.
@@ -449,3 +449,41 @@ Groovix is in, or already in its collection, because a typed name carries no pic
 "Watching" activity removed that bubble while it was up, which looked like the status cutting out. The watching
 lines are still there, written as "👀 Watching ...". The purple LIVE mode (`STATUS_STREAM_URL`) is the one thing
 that still replaces the bubble, and only while its line is up.
+
+## v1.5.9: levels, roadmap and self roles
+
+**Levels (replaces Arcane).** Every message a member sends earns 15 to 25 XP, once a minute: text, photos, emojis, stickers
+and GIFs all count. Level `L` needs `50 x L x L` XP in total, so Level 5 is 1,250 XP and Level 100 is 500,000 XP.
+Server boosters earn x1.5 on weekdays and x2.5 at weekends. Levels are saved in `storage/levels.json` and in the backup,
+so a restart or an update never resets them.
+
+- Every 5 levels gives the next name colour, from Slate (5) to Prismatic (100). Levels 5 to 75 use the roles and emojis the
+  server already has. On start the bot creates the roles for 80, 85, 90, 95 and 100, and on any other server every role
+  that is missing. Aurora and Nebula are gradient colours and Prismatic is holographic where the server has enhanced role
+  colours (Level 3 boosts); otherwise they are single bright colours.
+- **The bot's role must sit above the level roles** in Server Settings > Roles, or it can't hand them out. `/healthcheck`
+  says so if it is not.
+- The bot uploads the badge emojis for 80 to 100 to the server by itself (`SolarFlare`, `CrimsonLaser`, `Aurora`, `Nebula`,
+  `Prismatic`) and puts each badge on its level role as the role icon. If it may not upload emojis it keeps copies in its
+  own emoji collection instead. The pictures are also in `emoji-pack/levels/`. Roles that already have an icon are left
+  alone; `/levels setup refresh-icons:True` sets all of them again.
+- Starting the level system never adds anyone to a level role or removes anyone from one. A member's colour only changes
+  when they reach the next colour, or when an admin runs `/levels sync`.
+- Level-up messages go to Groovix-Levels, the roadmap (banner, every colour, XP needed, Opt-Out button) is kept in
+  Groovix-Roadmap and the leaderboard in Groovix-Leaderboard. Arcane's own channels are left alone.
+
+Commands: `/rank`, `/levelslb` and `/xp optout|optin` for everyone; `/levels status|setup|import|set|addxp|reset|sync|panels`
+for admins.
+
+**Moving over from Arcane.** Run `/levels import` and press Import. The bot reads the level role each member wears and
+every old level-up message in the Arcane rankings channel, and puts each member on the highest level it finds. It only
+ever raises a member, so it is safe to run more than once. Then switch Arcane's levelling off so two bots don't announce
+the same level.
+
+**Self roles.** Four messages with buttons in the self roles channel: region, platform, pings and XP opt-out. They are
+posted by themselves the first time the bot starts. `/selfroles post` refreshes them, `create-missing:True` makes roles the
+server does not have, and `/selfroles set` points a button at another role or emoji. A button never hands out a role that
+carries staff permissions. Once you are happy with them, delete Sapphire's old messages.
+
+**Message log.** Deleting one of Discord's own notices (for example "pinned a message to this channel") is now logged as
+what it was.

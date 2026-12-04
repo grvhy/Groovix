@@ -1,5 +1,7 @@
 // On start-up, in this order: repair the counts from the server, shorten old ticket names, make sure the server log
 // channels exist, close polls and end giveaways that ran out while the bot was off, refresh the invite and rules messages,
+// make the level roles, badge emojis and role icons that are missing (nobody is moved in or out of a role), refresh
+// the roadmap, leaderboard and self role messages,
 // post any update that has not been posted yet, the bio (left alone unless BIO_AUTO=on), read the newest messages of every
 // channel into the message memory, then run the health check and report anything that needs fixing.
 const { Events } = require('discord.js');
@@ -35,6 +37,23 @@ module.exports = {
       await step('Invite message', () => (guild.channels.cache.has(require('../utils/invite').channelId()) ? require('../utils/invite').ensurePanel(guild) : null));
       await step('Rules message', () => (guild.channels.cache.has(require('../utils/rules').channelId()) ? require('../utils/rules').ensurePanel(guild) : null));
       await step('Updates feed', async () => (guild.channels.cache.has(require('../utils/updates').channelId()) ? (await require('../utils/updates').sync(guild)).note : null));
+      await step('Level roles and badges', async () => {
+        const Levels = require('../utils/levels');
+        if (!Levels.enabled()) return 'Levels are switched off (LEVELS=off).';
+        const roles = (process.env.LEVEL_ROLES_AUTO || 'on').trim().toLowerCase() === 'off' ? { created: [], failed: [] } : await Levels.ensureRoles(guild);
+        const emojis = await Levels.ensureEmojis(guild);
+        const icons = await Levels.ensureIcons(guild);
+        const notes = [];
+        if (roles.created.length) notes.push(`created the level role(s) for ${roles.created.join(', ')}`);
+        if (emojis.added.length) notes.push(`uploaded the badge emoji(s) for ${emojis.added.join(', ')} to the server`);
+        if (emojis.own.length) notes.push(`added the badge emoji(s) for ${emojis.own.join(', ')} to my own collection`);
+        if (icons.set.length) notes.push(`put the badge icon on the level role(s) for ${icons.set.join(', ')}`);
+        if (roles.failed.length || emojis.failed.length || icons.failed.length) notes.push(`could not make: ${[...roles.failed, ...emojis.failed, ...icons.failed].join('; ')}`);
+        return notes.length ? `Levels: ${notes.join('; ')}.` : null;
+      });
+      await step('Level roadmap', () => (require('../utils/levels').enabled() && guild.channels.cache.has(require('../utils/levels').roadmapChannelId()) ? require('../utils/levelPanels').ensureRoadmap(guild) : null));
+      await step('Leaderboard', () => (require('../utils/levels').enabled() && guild.channels.cache.has(require('../utils/levels').leaderboardChannelId()) ? require('../utils/levelPanels').ensureLeaderboard(guild) : null));
+      await step('Self roles', () => (guild.channels.cache.has(require('../utils/selfroles').channelId()) ? require('../utils/selfroles').ensureOnStart(guild) : null));
       await step('Webhook messages', async () => { await require('../utils/webhooks').refreshAll(guild, { onlyStale: true }); return null; });
       await step('Bio', () => require('../utils/bio').sync(client, guild));
       await step('Message memory', () => require('../utils/messageMemory').backfill(guild));

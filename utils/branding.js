@@ -1,6 +1,6 @@
 // One place for the bot's look. Every embed footer and the PDF report read the avatar from here at the moment
 // they are made, so a new avatar is picked up everywhere without touching the code. Messages the bot already
-// posted and keeps (verify panel, ticket panel, spam trap, invite, webhook messages, update posts, "How To Vouch" note) are redrawn when the avatar changes.
+// posted and keeps (verify panel, ticket panel, spam trap, invite, level roadmap, leaderboard, self roles, webhook messages, update posts, "How To Vouch" note) are redrawn when the avatar changes.
 const store = require('./store');
 
 const avatar = (client, size) => client.user.displayAvatarURL(size ? { size } : undefined);
@@ -53,6 +53,9 @@ async function refreshAll(client) {
     await run('rules message', () => require('./rules').ensurePanel(guild, { onlyIfPosted: true }));
     await run('open polls', () => require('./polls').refreshAll(guild));
     await run('running giveaways', () => require('./giveaways').refreshAll(guild));
+    await run('level roadmap', () => require('./levelPanels').ensureRoadmap(guild, { onlyIfPosted: true }));
+    await run('leaderboard', () => require('./levelPanels').ensureLeaderboard(guild, { onlyIfPosted: true }));
+    await run('self role messages', () => require('./selfroles').ensurePanels(guild, { onlyIfPosted: true }));
     await run('webhook messages', () => require('./webhooks').refreshAll(guild));
     await run('update posts', () => require('./updates').sync(guild, { redraw: true }));
     await run('vouch note', async () => {

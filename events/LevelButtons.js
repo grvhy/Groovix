@@ -1,0 +1,60 @@
+// Buttons and menus of the level system: Opt-Out / Opt-In and My Level under the roadmap, the leaderboard
+// menu and its pages, and Import / Cancel under /levels import.
+const { Events, MessageFlags, PermissionsBitField } = require('discord.js');
+const Levels = require('../utils/levels');
+const Panels = require('../utils/levelPanels');
+const { xeonLog } = require('../utils/logger');
+
+const eph = { flags: MessageFlags.Ephemeral };
+const isAdmin = interaction => interaction.user.id === interaction.guild.ownerId || interaction.user.id === process.env.OPERATOR
+  || !!interaction.member?.permissions?.has?.(PermissionsBitField.Flags.ManageGuild);
+const n = value => Number(value).toLocaleString('en-US');
+
+function importText(r) {
+  const lines = [
+    '✅ **Import complete.** Nobody was lowered; members only ever move up.',
+    `• ${n(r.members)} members checked, ${n(r.fromRoles)} already wearing a level role`,
+    r.channel ? `• ${n(r.messages)} messages read in <#${r.channel}>, level-ups found for ${n(r.fromHistory)} members` : '• The old rankings channel was not found (or I can\'t read it), so only the level roles were used. Check LEVELS_IMPORT_CHANNEL_ID.',
+    `• ${n(r.profiles)} level profiles in total, ${n(r.raised)} raised just now`,
+    'Nobody was added to or removed from a level role. Run `/levels sync` only if you want every name colour checked against its level.',
+  ];
+  return lines.join('\n');
+}
+
+module.exports = {
+  name: Events.InteractionCreate,
+  async execute(interaction) {
+    if (!(interaction.isButton() || interaction.isStringSelectMenu()) || !/^lvp?:/.test(interaction.customId) || !interaction.guild) return null;
+    try {
+      const [, action, ...rest] = interaction.customId.split(':');
+      const kept = interaction.customId.startsWith('lvp:');
+      if (!Levels.enabled()) return await interaction.reply({ content: 'Levels are switched off on this server.', ...eph });
+      if (action === 'opt') {
+        const out = !Levels.isOut(interaction.member);
+        await Levels.setOut(interaction.member, out);
+        return await interaction.reply({ content: out
+          ? '🚫 You opted out: you no longer earn XP or get level-up messages, and you are off the leaderboard. What you earned so far is kept. Press the button again to opt back in.'
+          : '✅ You opted back in: you earn XP and level up again, right where you left off.', ...eph });
+      }
+      if (action === 'rank') return await interaction.reply({ ...Panels.rankPayload(interaction.guild, interaction.member), ...eph });
+      if (action === 'board') {
+        const payload = Panels.leaderboardPayload(interaction.guild, { type: interaction.values[0] });
+        return kept ? await interaction.reply({ ...payload, ...eph }) : await interaction.update(payload);
+      }
+      if (action === 'pg') return await interaction.update(Panels.leaderboardPayload(interaction.guild, { type: rest[0], page: Number(rest[1]) || 0 }));
+      if (action === 'imp') {
+        if (!isAdmin(interaction)) return await interaction.reply({ content: '🚫 Only admins can import levels.', ...eph });
+        if (rest[0] !== 'go') return await interaction.update({ content: 'Import cancelled. Nothing was changed.', embeds: [], components: [] });
+        await interaction.update({ content: '⏳ Importing: reading the level roles and the old level-up messages. This can take a minute…', embeds: [], components: [] });
+        const report = await Levels.importLevels(interaction.guild);
+        await Panels.ensureLeaderboard(interaction.guild, { onlyIfPosted: true }).catch(() => {});
+        return await interaction.editReply({ content: importText(report) });
+      }
+      return null;
+    } catch (error) {
+      xeonLog('ERROR', `Levels button failed: ${error.message}`);
+      if (!interaction.replied && !interaction.deferred) await interaction.reply({ content: 'That did not work. Please try again.', ...eph }).catch(() => {});
+      return null;
+    }
+  },
+};

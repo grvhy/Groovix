@@ -28,6 +28,8 @@ Kicks all users in a specified role from the server.
 Finds bot and suspicious accounts (new, no profile picture, posted dodgy links). Pick accounts, then kick, ban, ban + wipe messages or wipe messages only. \`/detect user\` deals with one account straight away.
 ⛔ __**Verify**__
 \`/verify panel\` posts the verification message, \`/verify lock\` sets the channels so Unverified people only see the verify channel, \`/verify user\` verifies someone by hand, \`/verify emoji\` changes the emoji on the Verify button.
+⛔ __**Levels / Selfroles**__
+\`/levels\` sets up and manages levels (setup, import from Arcane, set, addxp, reset, sync). \`/selfroles\` posts the self role messages.
 ⛔ __**Antiraid**__
 \`/antiraid status\` shows raid mode and the limits. \`/antiraid on\` and \`/antiraid off\` switch raid mode by hand. \`/antiraid set\` changes the join limit, detection window, raid mode length, kick or ban, and minimum account age. \`/antiraid reset\` undoes those changes.
 ⛔ __**Antinuke**__
@@ -59,8 +61,6 @@ Sets a hoster's current vouch count, so the next vouch counts up from there.
 Counts every @mention vouch in the vouches channel history and shows a board per hoster. Use apply:true to save the totals.
 ⚠️ __**Ticket**__
 Posts the Create-A-Ticket menu in the current channel.
-⚠️ __**Transfer**__
-Hands your claimed ticket to another hoster. Only the hoster who claimed a ticket, or an Owner, Co-Owner, Admin or Moderator, can unclaim or move it.
 ⚠️ __**Giveaway**__
 \`/giveaway preview\` shows a giveaway privately first, with Publish and Discard. \`/giveaway start\` posts a giveaway with an Enter button. \`/giveaway edit\`, \`end\`, \`reroll\`, \`cancel\` and \`list\` manage it. For Owner, Co-Owner, Admins, Moderators and the Giveaways role.
 ⚠️ __**Kick**__
@@ -94,6 +94,8 @@ Shows information about the bot.
 Shows network and uptime information.
 ✅ __**Vouch**__
 Vouch for a hoster in the vouches channel.
+✅ __**Rank / Levelslb / Xp**__
+Your level, the leaderboards, and \`/xp optout\` or \`optin\`.
 ✅ __**Vouchlb**__
 Shows hosters ranked by their total vouches.
 ✅ __**Commands**__

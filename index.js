@@ -44,6 +44,10 @@ const client = new Client({
   partials: [Partials.Message, Partials.Channel],
 });
 
+// Each events/ file listens for itself, and several share one Discord event (start-up, buttons), so the usual
+// warning limit of 10 listeners per event is raised. It is a warning limit only.
+client.setMaxListeners(40);
+
 client.commands = new Collection();
 
 const commandsPath = path.join(__dirname, 'commands');
@@ -162,6 +166,7 @@ async function shutdown(signal) {
   xeonLog('INFO', `${signal} received. Saving data before stopping...`);
   flushIncidents();
   try { require('./utils/messageMemory').flush(); } catch { /* not fatal */ }
+  try { require('./utils/levels').flush(); } catch { /* not fatal */ }
   if (client.isReady()) await Promise.race([backup.upload(client), new Promise(resolve => setTimeout(resolve, 4000))]).catch(() => {});
   await client.destroy().catch(() => {});
   process.exit(0);

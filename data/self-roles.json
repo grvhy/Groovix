@@ -1,0 +1,107 @@
+{
+  "title": "Old Gen Services - Self Roles",
+  "groups": [
+    {
+      "key": "region",
+      "question": "What region are you from?",
+      "hint": "press a button below to choose:",
+      "options": [
+        {
+          "key": "uk",
+          "role": "UK",
+          "emoji": "🇬🇧"
+        },
+        {
+          "key": "usa",
+          "role": "USA",
+          "emoji": "🇺🇸"
+        },
+        {
+          "key": "europe",
+          "role": "Europe",
+          "emoji": "🇪🇺"
+        },
+        {
+          "key": "world",
+          "role": "The Rest of the World",
+          "emoji": "🌍"
+        }
+      ]
+    },
+    {
+      "key": "platform",
+      "question": "What platform do you play on?",
+      "hint": "press a button below to choose:",
+      "options": [
+        {
+          "key": "xbox",
+          "role": "XBOX",
+          "emoji": "🟢",
+          "emojiNames": [
+            "xbox",
+            "xbox_logo",
+            "XBOX"
+          ]
+        },
+        {
+          "key": "pc",
+          "role": "PC",
+          "emoji": "💻",
+          "emojiNames": [
+            "pc",
+            "windows",
+            "PC"
+          ]
+        },
+        {
+          "key": "playstation",
+          "role": "PlayStation",
+          "emoji": "🎮",
+          "emojiNames": [
+            "playstation",
+            "ps",
+            "PlayStation"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "pings",
+      "question": "What do you want to be notified for?",
+      "hint": "press a button below to choose:",
+      "options": [
+        {
+          "key": "announcements",
+          "role": "Announcement Pings",
+          "emoji": "📣",
+          "emojiNames": [
+            "announcement",
+            "announcements"
+          ]
+        },
+        {
+          "key": "updates",
+          "role": "Update Pings",
+          "emoji": "📢",
+          "emojiNames": [
+            "update",
+            "updates"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "levels",
+      "question": "Don't want to participate? Press the button below to disable XP and levels.",
+      "hint": "you can press it again at any time to resume earning XP and levelling up.",
+      "options": [
+        {
+          "key": "exempt",
+          "role": "XP & Level Exempt",
+          "emoji": "<:No_XP:100000000000095000>",
+          "exempt": true
+        }
+      ]
+    }
+  ]
+}

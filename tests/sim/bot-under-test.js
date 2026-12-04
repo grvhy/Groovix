@@ -15,8 +15,8 @@ process.env.BOT_TOKEN = 'simulated-token-never-sent-anywhere';
 
 const S = require('./fake-discord');
 const { IDS, GUILD_ID, BOT_ID, GENERAL, VOICE, GIVEAWAYS } = S;
-const HOSTER_TWO = '100000000000010000';
-const GIVEAWAY_HOST = '100000000000012000';
+const HOSTER_TWO = '100000000000011000';
+const GIVEAWAY_HOST = '100000000000013000';
 const noUser = (m) => { const { user, ...rest } = m; return rest; };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -174,6 +174,7 @@ const fixed = {
   'poll create.duration': '1d', 'poll create.question': 'Which service should we add next?', ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`poll create.option${i + 1}`, `Answer ${i + 1}`])),
   'inchannel.channel': VOICE, 'incidents view.id': 1, 'incidents undo.id': 1, 'vouchlb.show': 10, 'ticket add.user': IDS.MOD, 'ticket remove.user': IDS.MOD, 'ticket transfer.user': IDS.MOD,
   'giveaway start.duration': '1h', 'giveaway start.prize': 'Test Prize', 'giveaway preview.duration': '1h', 'giveaway preview.prize': 'Previewed Prize', 'giveaway edit.add-time': '30m', 'giveaway edit.prize': 'Better Test Prize',
+  'levels set.level': 6, 'levels addxp.amount': 40, 'selfroles post.fresh': false, 'selfroles post.create-missing': true, 'selfroles set.emoji': '🇬🇧',
 };
 async function optionValue(cmd, sub, o, siblings, userId, channelId) {
   const key = `${cmd.name}${sub ? ` ${sub}` : ''}.${o.name}`;
@@ -328,7 +329,25 @@ S.onReady = async (client) => {
         return `entries kept: ${before}, ended by itself, ${won ? `"${won.content}"` : 'no announcement'}`;
       });
     }
-    if (mode !== 'full') return finish();
+    if (mode !== 'full') {
+      await scenario(mode === 'restart' ? 'Levels after the restart: every level is still there, and no role, badge, icon or message was made twice' : mode === 'wiped' ? 'Levels came back from the Discord backup' : 'Without storage or backup: levels start again, but no role, badge, icon or message is made twice', async () => {
+        const Levels = require(path.join(ROOT, 'utils/levels.js'));
+        const levels = [IDS.HOSTER, IDS.MEMBER, IDS.MOD].map(id => Levels.profile(id).level);
+        if (mode !== 'nobackup' && levels.join(',') !== '12,7,9') S.problem(`The levels should still be 12, 7 and 9; they are ${levels.join(', ')}.`);
+        for (const name of ['Solar Flare | Level 80', 'Prismatic | Level 100']) { const n = [...S.roles.values()].filter(r => r.name === name).length; if (n !== 1) S.problem(`There are ${n} "${name}" roles; there must be one.`); }
+        if (S.rolesCreated) S.problem(`${S.rolesCreated} role(s) were created on this start; the level roles already exist.`);
+        if (S.appEmojiUploads || S.serverEmojiUploads) S.problem(`${(S.appEmojiUploads || 0) + (S.serverEmojiUploads || 0)} emoji(s) were uploaded on this start; the badges already exist.`);
+        if (S.roleIcons) S.problem(`${S.roleIcons} role icon(s) were set again on this start.`);
+        const count = key => (S.messages.get(process.env[key]) || []).filter(m => m.author.id === BOT_ID).length;
+        if (count('LEVELS_ROADMAP_CHANNEL_ID') !== 1) S.problem(`There are ${count('LEVELS_ROADMAP_CHANNEL_ID')} roadmap messages; there must be one.`);
+        if (count('LEVELS_LEADERBOARD_CHANNEL_ID') !== 1) S.problem(`There are ${count('LEVELS_LEADERBOARD_CHANNEL_ID')} leaderboard messages; there must be one.`);
+        if (count('SELF_ROLES_CHANNEL_ID') !== 4) S.problem(`There are ${count('SELF_ROLES_CHANNEL_ID')} self role messages; there must be four.`);
+        const map = (S.messages.get(process.env.LEVELS_ROADMAP_CHANNEL_ID) || []).find(m => m.author.id === BOT_ID);
+        if (map && map.attachments.filter(a => a.filename === 'groovix-level-roadmap.png').length !== 1) S.problem('After a restart the roadmap banner is not on the message exactly once.');
+        return `levels: ${levels.join(', ')}; roadmap ${count('LEVELS_ROADMAP_CHANNEL_ID')}, leaderboard ${count('LEVELS_LEADERBOARD_CHANNEL_ID')}, self roles ${count('SELF_ROLES_CHANNEL_ID')}`;
+      });
+      return finish();
+    }
 
     const guild = client.guilds.cache.get(GUILD_ID);
     const commands = [...client.commands.values()].map(c => ({ ...c.data.toJSON(), id: S.snow() })).sort((a, b) => a.name.localeCompare(b.name));
@@ -502,13 +521,170 @@ S.onReady = async (client) => {
       return `welcome: "${welcome.slice(0, 50)}" exit: "${bye.slice(0, 50)}"`;
     });
 
+    // --- levels and self roles ---
+    const Levels = require(path.join(ROOT, 'utils/levels.js'));
+    const levelMessages = () => messagesIn('LEVELS_CHANNEL_ID').filter(m => m.author.id === BOT_ID);
+    const roleNamed = name => [...S.roles.values()].filter(r => r.name === name);
+    const levelRolesOf = id => S.members.get(id).roles.filter(r => /Level \d+$/.test(S.roles.get(r).name));
+    await scenario('Levels on start: the missing level roles, badge emojis and role icons were made without moving anyone, the roadmap carries the banner and the Opt-Out button, the leaderboard is posted', async () => {
+      for (const [level, name] of [[80, 'Solar Flare'], [85, 'Crimson Laser'], [90, 'Aurora'], [95, 'Nebula'], [100, 'Prismatic']]) {
+        const made = roleNamed(`${name} | Level ${level}`);
+        if (made.length !== 1) S.problem(`There should be exactly one "${name} | Level ${level}" role, found ${made.length}.`);
+        else if (BigInt(made[0].permissions) !== 0n) S.problem(`The ${name} role was created with permissions.`);
+        if (![...S.serverEmojis.values()].some(e => e.name === name.replace(' ', ''))) S.problem(`No badge emoji was uploaded to the server for level ${level}.`);
+        if (made.length === 1 && !made[0].icon) S.problem(`The ${name} role has no badge icon.`);
+      }
+      if (S.rolesCreated !== 5) S.problem(`Only the 5 missing level roles should be created; ${S.rolesCreated} roles were created.`);
+      if (S.serverEmojiUploads !== 5 || [...S.appEmojis.values()].some(e => /^gx_lvl/.test(e.name))) S.problem(`Only the 5 missing badge emojis should be uploaded, to the server; ${S.serverEmojiUploads} went to the server.`);
+      if (S.roleIcons !== 20) S.problem(`All 20 level roles should get their badge icon; ${S.roleIcons} did.`);
+      if (levelRolesOf(IDS.HOSTER).join() !== '100000000000062000' || [IDS.MEMBER, IDS.MOD, IDS.TARGET].some(id => levelRolesOf(id).length)) S.problem('Setting the levels up changed who is in the level roles.');
+      const aurora = roleNamed('Aurora | Level 90')[0]; const top = roleNamed('Prismatic | Level 100')[0];
+      if (aurora && !aurora.colors.secondary_color) S.problem('Aurora (90) should be a gradient colour on a server with enhanced role colours.');
+      if (top && top.colors.tertiary_color !== 16761760) S.problem('Prismatic (100) should be holographic on a server with enhanced role colours.');
+      if (top && top.colors.primary_color === 0xffffff) S.problem('Level 100 is white.');
+      const maps = messagesIn('LEVELS_ROADMAP_CHANNEL_ID').filter(m => m.author.id === BOT_ID);
+      if (maps.length !== 1) { S.problem(`There should be exactly one roadmap message, found ${maps.length}.`); return ''; }
+      const map = maps[0]; const text = JSON.stringify(map.embeds);
+      if (map.embeds.length !== 2) S.problem(`The roadmap should be two embeds (colours, then how XP works), found ${map.embeds.length}.`);
+      if (map.embeds[0].image?.url !== 'attachment://groovix-level-roadmap.png' || map.attachments.filter(a => a.filename === 'groovix-level-roadmap.png').length !== 1) S.problem('The roadmap banner is not inside the embed exactly once.');
+      if (label(map.embeds.at(-1).footer) !== 'Groovix | XP & Level Roadmap' || !map.embeds.at(-1).footer.icon_url) S.problem(`The roadmap footer is "${(map.embeds.at(-1).footer || {}).text}".`);
+      for (const tier of Levels.TIERS) {
+        const role = tier.roleId || (roleNamed(`${tier.name} | Level ${tier.level}`)[0] || {}).id;
+        if (!text.includes(`<@&${role}>`)) S.problem(`The roadmap does not show the role for level ${tier.level}.`);
+        if (!new RegExp(`<:${tier.emojiName}:\\d+> <@&${role}>`).test(text)) S.problem(`The roadmap does not show the badge emoji for level ${tier.level}.`);
+      }
+      for (const required of ['1,250 XP', '500,000 XP', 'gives you a slate name colour.', 'no special permissions.', 'x1.5 XP', 'x2.5 XP', '**mute**', '**opt-out**']) if (!text.includes(required)) S.problem(`The roadmap is missing: ${required}`);
+      if ((text.match(/no special permissions\./g) || []).length !== 20) S.problem('The roadmap should list 20 colours.');
+      const opt = map.components[0].components.find(c => c.custom_id === 'lv:opt');
+      if (!opt || !opt.emoji || opt.emoji.id !== '100000000000095000') S.problem('The Opt-Out button with the No_XP emoji is missing under the roadmap.');
+      const boards = messagesIn('LEVELS_LEADERBOARD_CHANNEL_ID').filter(m => m.author.id === BOT_ID);
+      if (boards.length !== 1 || label(boards[0].embeds[0].footer) !== 'Groovix | Leaderboard') S.problem(`There should be one leaderboard message with the Groovix | Leaderboard footer, found ${boards.length}.`);
+      return `5 roles, 5 badge emojis and 20 role icons made, nobody moved; roadmap: ${map.embeds.length} embeds + banner + ${map.components[0].components.length} buttons; leaderboard posted`;
+    });
+    await scenario('Levels: a message earns XP once a minute, a booster earns more, nothing in the verify channel, and reaching Level 5 gives Slate and a level-up message', async () => {
+      const xp = id => Levels.profile(id).xp;
+      S.userMessage(GENERAL, IDS.MOD, 'first message of the day');
+      await idle(150);
+      const first = xp(IDS.MOD);
+      if (first < 15 || first > 25) S.problem(`One message should earn 15 to 25 XP; it earned ${first}.`);
+      S.userMessage(GENERAL, IDS.MOD, 'a second message straight after');
+      await idle(150);
+      if (xp(IDS.MOD) !== first) S.problem('A second message inside the same minute earned XP again.');
+      S.userMessage(process.env.VERIFY_CHANNEL_ID, IDS.HOSTER, 'hello from the verify channel');
+      await idle(150);
+      if (xp(IDS.HOSTER) !== 0) S.problem('Writing in the verify channel earned XP.');
+      // the booster (boosted earlier in this run), one message short of Level 5
+      const rate = Levels.multiplier(S.client.guilds.cache.get(GUILD_ID).members.cache.get(IDS.MEMBER));
+      if (rate !== 1.5 && rate !== 2.5) S.problem(`A booster should earn x1.5 or x2.5; the rate is x${rate}.`);
+      Levels.setLevel(IDS.MEMBER, 4); Levels.addXp(IDS.MEMBER, Levels.xpFor(5) - Levels.xpFor(4) - 5); Levels.clearCooldowns();
+      const before = xp(IDS.MEMBER);
+      S.userMessage(GENERAL, IDS.MEMBER, 'one more message 🎉');
+      await until(() => levelMessages().length > 0);
+      const gained = xp(IDS.MEMBER) - before;
+      if (gained < Math.round(15 * rate) || gained > Math.round(25 * rate)) S.problem(`A booster's message should earn ${Math.round(15 * rate)} to ${Math.round(25 * rate)} XP; it earned ${gained}.`);
+      const up = levelMessages().at(-1);
+      const want = `<a:OGServices_Logo:100000000000045000> | <@${IDS.MEMBER}> is climbing the leaderboard — **Level 5** unlocked! <a:siren:100000000000042000>`;
+      if (!up || up.content.split('\n')[0] !== want) S.problem(`The level-up message should start "${want}" but is "${up ? up.content : 'missing'}".`);
+      else if (!up.content.includes('<@&100000000000061000>')) S.problem('The level-up message does not name the new colour role.');
+      if (!S.members.get(IDS.MEMBER).roles.includes('100000000000061000')) S.problem('Reaching Level 5 did not give the Slate role.');
+      if (levelMessages().length !== 1) S.problem(`One level-up should post one message; ${levelMessages().length} were posted.`);
+      return `${first} XP for a message, booster rate x${rate} (+${gained} XP), "${up ? up.content.split('\n')[0].slice(0, 80) : '—'}"`;
+    });
+    await scenario('Opt-Out under the roadmap: no more XP, off the leaderboard and the exempt role; opting back in keeps what was earned', async (trail) => {
+      const map = messagesIn('LEVELS_ROADMAP_CHANNEL_ID').find(m => m.author.id === BOT_ID);
+      const exempt = [...S.roles.values()].find(r => r.name === 'XP & Level Exempt').id;
+      const press = async () => { const it = send(3, IDS.MEMBER, map.channel_id, { custom_id: 'lv:opt', component_type: 2 }, map); await settle(it, 'Roadmap ➜ Opt-Out'); await idle(200); trail.push(`  press Opt-Out / Opt-In → ${describe(it)}`); return it; };
+      const kept = Levels.profile(IDS.MEMBER).xp;
+      const out = await press();
+      if (!out.ephemeral) S.problem('The answer to Opt-Out should be private.');
+      if (!S.members.get(IDS.MEMBER).roles.includes(exempt)) S.problem('Opting out did not give the XP & Level Exempt role.');
+      Levels.clearCooldowns();
+      S.userMessage(GENERAL, IDS.MEMBER, 'do I still earn XP?');
+      await idle(200);
+      if (Levels.profile(IDS.MEMBER).xp !== kept) S.problem('An opted-out member still earned XP.');
+      if (Levels.board('xp').some(r => r.id === IDS.MEMBER)) S.problem('An opted-out member is still on the leaderboard.');
+      await press();
+      if (S.members.get(IDS.MEMBER).roles.includes(exempt)) S.problem('Opting back in did not remove the XP & Level Exempt role.');
+      if (Levels.profile(IDS.MEMBER).xp !== kept) S.problem(`Opting out and in changed the XP from ${kept} to ${Levels.profile(IDS.MEMBER).xp}.`);
+      if (!Levels.board('xp').some(r => r.id === IDS.MEMBER)) S.problem('After opting back in the member is not on the leaderboard.');
+      const mine = send(3, IDS.MEMBER, map.channel_id, { custom_id: 'lv:rank', component_type: 2 }, map);
+      await settle(mine, 'Roadmap ➜ My Level');
+      if (!/\*\*Level 5\*\*/.test(JSON.stringify((mine.reply || {}).embeds || []))) S.problem('My Level does not show Level 5.');
+      const board = messagesIn('LEVELS_LEADERBOARD_CHANNEL_ID').find(m => m.author.id === BOT_ID);
+      const weekly = send(3, IDS.MEMBER, board.channel_id, { custom_id: 'lvp:board', component_type: 3, values: ['week'] }, board);
+      await settle(weekly, 'Leaderboard ➜ Weekly XP');
+      if (!weekly.ephemeral || !/Weekly XP/.test(JSON.stringify((weekly.reply || {}).embeds || []))) S.problem('Picking Weekly XP on the kept leaderboard should answer privately with the weekly board.');
+      return `XP kept through opt-out and opt-in: ${kept}`;
+    });
+    await scenario('/levels import: levels come over from the level roles and the old Arcane messages, nobody is lowered or moved out of a role, and only admins may run it', async (trail) => {
+      const ask = async (userId) => { const it = send(2, userId, GENERAL, { id: S.snow(), name: 'levels', type: 1, options: [{ name: 'import', type: 1, options: [] }], resolved: {} }); await settle(it, '/levels import'); return it; };
+      const refused = await ask(IDS.MEMBER);
+      if (clickables(refused.reply || {}).length || !/Only admins/.test((refused.reply || {}).content || '')) S.problem('A normal member was offered the import.');
+      Levels.setLevel(IDS.MOD, 9); // already higher than Arcane's Level 4: must stay
+      const rolesBefore = [IDS.HOSTER, IDS.MEMBER, IDS.MOD].map(id => levelRolesOf(id).join()).join('|');
+      const it = await ask(IDS.OWNER);
+      const go = clickables(it.reply).find(c => c.data.custom_id === 'lv:imp:go');
+      if (!go) { S.problem('/levels import did not show an Import button.'); return ''; }
+      const done = send(3, IDS.OWNER, GENERAL, go.data, it.reply);
+      await settle(done, '/levels import ➜ Import'); await idle(400);
+      trail.push(`  press Import → ${describe(done)}`);
+      const level = id => Levels.profile(id).level;
+      if (level(IDS.HOSTER) !== 12) S.problem(`The hoster wears Ash (10) and Arcane said Level 12: expected 12, got ${level(IDS.HOSTER)}.`);
+      if (level(IDS.MEMBER) !== 7) S.problem(`Arcane said Level 7 for the customer: expected 7, got ${level(IDS.MEMBER)}.`);
+      if (level(IDS.MOD) !== 9) S.problem(`The moderator was on Level 9 and Arcane said 4: nobody may be lowered, got ${level(IDS.MOD)}.`);
+      if (!/Import complete/.test((done.reply || {}).content || '')) S.problem(`The import did not report back: ${(done.reply || {}).content}`);
+      if (levelMessages().length !== 1) S.problem('The import posted level-up messages; it should be silent.');
+      if ([IDS.HOSTER, IDS.MEMBER, IDS.MOD].map(id => levelRolesOf(id).join()).join('|') !== rolesBefore) S.problem('The import changed who is in the level roles.');
+      return `hoster ${level(IDS.HOSTER)}, customer ${level(IDS.MEMBER)}, moderator ${level(IDS.MOD)}; roles untouched`;
+    });
+    await scenario('Self roles: four separate messages, a button gives the role and takes it back, and a role with staff permissions is refused', async (trail) => {
+      const SelfRoles = require(path.join(ROOT, 'utils/selfroles.js'));
+      const posts = messagesIn('SELF_ROLES_CHANNEL_ID').filter(m => m.author.id === BOT_ID);
+      if (posts.length !== 4) { S.problem(`There should be four self role messages, found ${posts.length}.`); return ''; }
+      for (const m of posts) if (m.embeds[0].title !== 'Old Gen Services - Self Roles' || m.embeds[0].footer.text !== 'Groovix | Self Roles') S.problem(`A self role message has the title "${m.embeds[0].title}" and footer "${m.embeds[0].footer.text}".`);
+      const buttons = posts.map(m => m.components[0].components.length);
+      if (buttons.join(',') !== '4,3,2,1') S.problem(`The four messages should have 4, 3, 2 and 1 buttons; they have ${buttons.join(', ')}.`);
+      const uk = [...S.roles.values()].find(r => r.name === 'UK').id;
+      const press = async (m, id) => { const it = send(3, IDS.TARGET, m.channel_id, { custom_id: id, component_type: 2 }, m); await settle(it, `Self roles ➜ ${id}`); await idle(200); trail.push(`  press ${id} → ${describe(it)}`); return it; };
+      const add = await press(posts[0], 'sr:region:uk');
+      if (!add.ephemeral) S.problem('The answer to a self role button should be private.');
+      if (!S.members.get(IDS.TARGET).roles.includes(uk)) S.problem('Pressing UK did not give the UK role.');
+      await press(posts[0], 'sr:region:uk');
+      if (S.members.get(IDS.TARGET).roles.includes(uk)) S.problem('Pressing UK again did not take the role back.');
+      const exempt = [...S.roles.values()].find(r => r.name === 'XP & Level Exempt').id;
+      await press(posts[3], 'sr:levels:exempt');
+      if (!S.members.get(IDS.TARGET).roles.includes(exempt) || !Levels.isOut(S.client.guilds.cache.get(GUILD_ID).members.cache.get(IDS.TARGET))) S.problem('The XP & Level Exempt button did not switch XP off.');
+      await press(posts[3], 'sr:levels:exempt');
+      if (S.members.get(IDS.TARGET).roles.includes(exempt)) S.problem('Pressing XP & Level Exempt again did not switch XP back on.');
+      const staff = process.env.STAFF_ROLE_IDS.split(',')[3];
+      const bad = send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'selfroles', type: 1, options: [{ name: 'set', type: 1, options: [{ name: 'option', type: 3, value: 'uk' }, { name: 'role', type: 8, value: staff }] }], resolved: { roles: { [staff]: S.roles.get(staff) } } });
+      await settle(bad, '/selfroles set with a staff role'); await idle(200);
+      if (!/staff permissions/.test((bad.reply || {}).content || '')) S.problem(`A role with staff permissions was accepted as a self role: ${(bad.reply || {}).content}`);
+      if (SelfRoles.roleOf(SelfRoles.option('uk'), S.client.guilds.cache.get(GUILD_ID)).id !== uk) S.problem('The UK button no longer points at the UK role.');
+      return `messages: ${posts.length}, buttons: ${buttons.join('/')}, staff role refused`;
+    });
+    await scenario('A deleted "pinned a message" notice is logged as what it was', async () => {
+      const original = S.userMessage(GENERAL, IDS.OWNER, 'please read the rules');
+      const notice = S.systemMessage(GENERAL, IDS.OWNER, 6, original.id);
+      await idle(150);
+      S.messages.get(GENERAL).splice(S.messages.get(GENERAL).indexOf(notice), 1);
+      S.act('MessageDelete', { id: notice.id, channel_id: GENERAL, guild_id: GUILD_ID });
+      await sleep(900); await idle(300);
+      const logs = [...S.channels.values()].find(c => c.name === 'message-logs' && c.parent_id === process.env.SERVER_LOGS_CATEGORY_ID);
+      const entry = logs && [...S.messages.get(logs.id)].reverse().map(m => (m.embeds || [])[0]).find(e => e && e.title === '🗑️ Message deleted');
+      if (!entry || !/pinned a message to this channel/.test(entry.description || '')) S.problem(`The log does not say a pin notice was deleted: ${entry ? entry.description : 'no entry'}`);
+      else if (/No text \(picture/.test(entry.description)) S.problem('The pin notice is still logged as "No text (picture, file…)".');
+      if (entry && !JSON.stringify(entry.fields).includes(original.id)) S.problem('The entry does not link the message that was pinned.');
+      return entry ? `"${entry.description.split('\n')[0]}"` : '';
+    });
+
     await scenario('Server rules: one clean branded message with every rule', async () => {
       const panels = messagesIn('RULES_CHANNEL_ID').filter(m => m.author.id === BOT_ID && m.embeds.some(e => e.footer?.text === 'Groovix | Rules'));
       if (panels.length !== 1) { S.problem(`There should be exactly one rules message, found ${panels.length}.`); return ''; }
       const embeds = panels[0].embeds;
       if (embeds.length !== 2) S.problem(`The rules message should have two embeds, found ${embeds.length}.`);
       const text = JSON.stringify(embeds);
-      for (const required of ['1. Services With Old Gen', '10. Report Rule-Breakers', '12. Follow Discord', '🧠 Reminder', '<#100000000000025000>', '<#100000000000026000>']) {
+      for (const required of ['1. Services With Old Gen', '10. Report Rule-Breakers', '12. Follow Discord', '🧠 Reminder', '<#100000000000028000>', '<#100000000000029000>']) {
         if (!text.includes(required)) S.problem(`The rules message is missing: ${required}`);
       }
       const footer = embeds.at(-1)?.footer;
@@ -746,7 +922,7 @@ S.onReady = async (client) => {
       await settle(it, '/say');
       await idle(150);
       const posted = [...S.messages.get(GENERAL)].reverse().find(m => m.author.id === BOT_ID && /^Welcome /.test(m.content));
-      if (!posted || !posted.content.includes('<a:OGServices_Logo:100000000000039000>')) S.problem(`/say did not turn :OGServices_Logo: into the emoji. It posted: ${posted ? posted.content : 'nothing'}`);
+      if (!posted || !posted.content.includes('<a:OGServices_Logo:100000000000045000>')) S.problem(`/say did not turn :OGServices_Logo: into the emoji. It posted: ${posted ? posted.content : 'nothing'}`);
       if (!/not_a_real_emoji/.test(String(it.reply && it.reply.content))) S.problem('/say did not tell the sender which emoji it could not find.');
       return posted ? `posted: "${posted.content}"` : '';
     });
@@ -756,7 +932,7 @@ S.onReady = async (client) => {
       await settle(it, '/say');
       await idle(150);
       const posted = [...S.messages.get(GENERAL)].reverse().find(m => m.author.id === BOT_ID && /^TESTING /.test(m.content));
-      if (!posted || posted.content !== 'TESTING <:CrowLove:100000000000079000>\n<:CrowLove:100000000000079000>') S.problem(`/say did not use the server's CrowLove emoji. It posted: ${posted ? posted.content : 'nothing'}`);
+      if (!posted || posted.content !== 'TESTING <:CrowLove:100000000000123000>\n<:CrowLove:100000000000123000>') S.problem(`/say did not use the server's CrowLove emoji. It posted: ${posted ? posted.content : 'nothing'}`);
       return posted ? `posted: "${posted.content.replace(/\n/g, ' ')}"` : '';
     });
 
@@ -859,12 +1035,12 @@ S.onReady = async (client) => {
       const embed = () => message().embeds[0];
       const button = () => message().components[0].components[0];
       if (embed().color !== 0x5865f2) S.problem('A running giveaway is not blurple.');
-      if (embed().title !== '<a:DWC:100000000000054000> **Modded Account**') S.problem(`The giveaway title is wrong: ${embed().title}`);
-      for (const part of ['Click the button below to enter', '⏳ Ends: <t:', `<:pb_user:100000000000073000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000074000> Entries: 0', '<a:Trophy:100000000000055000> Winners: 1']) {
+      if (embed().title !== '<a:DWC:100000000000077000> **Modded Account**') S.problem(`The giveaway title is wrong: ${embed().title}`);
+      for (const part of ['Click the button below to enter', '⏳ Ends: <t:', `<:pb_user:100000000000112000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000113000> Entries: 0', '<a:Trophy:100000000000078000> Winners: 1']) {
         if (!embed().description.includes(part)) S.problem(`The giveaway message is missing "${part}".`);
       }
       if (/Verified giveaway|greentick|Role Required/.test(embed().description)) S.problem('A giveaway with no role should not show the green tick, Role Required or "Verified giveaway".');
-      if (!embed().description.endsWith('<a:Trophy:100000000000055000> Winners: 1')) S.problem('Winners should be the last line of the giveaway message.');
+      if (!embed().description.endsWith('<a:Trophy:100000000000078000> Winners: 1')) S.problem('Winners should be the last line of the giveaway message.');
       const foot = embed().footer || {};
       if (label(foot) !== 'Giveaway Gary | Giveaways') S.problem(`The giveaway footer should name the host ("Giveaway Gary | Giveaways") but says "${foot.text}".`);
       if (!String(foot.icon_url).includes(`/avatars/${GIVEAWAY_HOST}/`)) S.problem(`The giveaway footer should show the host's avatar, not ${foot.icon_url}.`);
@@ -887,7 +1063,7 @@ S.onReady = async (client) => {
       if (G.get(g.id).entries.length !== 2) S.problem(`Two people are entered but ${G.get(g.id).entries.length} entries are saved.`);
 
       await slash(IDS.MOD, 'edit', [['id', 3, g.id], ['prize', 3, 'Modded Account + DLC'], ['add-time', 3, '30m'], ['winners', 4, 1]], 'a moderator edits the prize and adds 30 minutes');
-      if (embed().title !== '<a:DWC:100000000000054000> **Modded Account + DLC**') S.problem('/giveaway edit did not change the prize on the giveaway message.');
+      if (embed().title !== '<a:DWC:100000000000077000> **Modded Account + DLC**') S.problem('/giveaway edit did not change the prize on the giveaway message.');
       const logs = () => messagesIn('GIVEAWAY_LOG_CHANNEL_ID').map(m => m.embeds[0]).filter(Boolean);
       for (const title of ['🎉 Giveaway started', '✏️ Giveaway edited']) {
         const hit = logs().find(e => e.title === title && e.fields.some(f => f.name === 'Giveaway ID' && f.value === `\`${g.id}\``));
@@ -901,8 +1077,8 @@ S.onReady = async (client) => {
       const done = G.get(g.id);
       if (!done.ended || done.winnerIds.length !== 1 || ![IDS.MEMBER, IDS.MOD].includes(done.winnerIds[0])) S.problem('The giveaway did not end with one winner drawn from the people who entered.');
       if (embed().color !== 0x2b2d31) S.problem('An ended giveaway is not dark slate (#2B2D31).');
-      if (embed().title !== '**GIVEAWAY ENDED** <a:DWC:100000000000054000>') S.problem(`The ended giveaway title is wrong: ${embed().title}`);
-      for (const part of ['Prize: Modded Account + DLC', `<a:Trophy:100000000000055000> Winner(s): <@${done.winnerIds[0]}>`, `<:pb_user:100000000000073000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000074000> Total Entries: 2', '<a:midnight_time:100000000000075000> Ended: <t:']) {
+      if (embed().title !== '**GIVEAWAY ENDED** <a:DWC:100000000000077000>') S.problem(`The ended giveaway title is wrong: ${embed().title}`);
+      for (const part of ['Prize: Modded Account + DLC', `<a:Trophy:100000000000078000> Winner(s): <@${done.winnerIds[0]}>`, `<:pb_user:100000000000112000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000113000> Total Entries: 2', '<a:midnight_time:100000000000114000> Ended: <t:']) {
         if (!embed().description.includes(part)) S.problem(`The ended giveaway is missing "${part}".`);
       }
       if (label(embed().footer) !== 'Giveaway Gary | Giveaways') S.problem('The ended giveaway lost the host footer.');
@@ -930,7 +1106,7 @@ S.onReady = async (client) => {
         if (!it.ephemeral) S.problem('/giveaway preview was not private.');
         if (posted() !== beforeMessages || count() !== beforeSaved || logs().length !== beforeLogs) S.problem('/giveaway preview posted, saved or logged something before Publish was pressed.');
         const d = ((shown.embeds || [])[0] || {}).description || '';
-        if (!d.endsWith(`<a:greentick:100000000000077000> Role Required: <@&${roleId}>\n<a:Trophy:100000000000055000> Winners: 2`)) S.problem(`The preview should end with the green tick + Role Required, then Winners. It reads: ${d.replace(/\n/g, ' / ')}`);
+        if (!d.endsWith(`<a:greentick:100000000000116000> Role Required: <@&${roleId}>\n<a:Trophy:100000000000078000> Winners: 2`)) S.problem(`The preview should end with the green tick + Role Required, then Winners. It reads: ${d.replace(/\n/g, ' / ')}`);
         if (/Verified giveaway/.test(d)) S.problem('The preview still says "Verified giveaway".');
         const rows = (shown.components || []).map(r => r.components);
         const enter = rows[0] && rows[0][0];

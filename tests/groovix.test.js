@@ -8,7 +8,7 @@ const path = require('path');
 const { Collection } = require('discord.js');
 
 const ROOT = path.join(__dirname, '..');
-const TRAP = '100000000000052000';
+const TRAP = '100000000000059000';
 
 // A clean copy of the bot's code pointed at an empty storage folder (like starting the bot on a fresh disk).
 function fresh(dir = fs.mkdtempSync(path.join(os.tmpdir(), 'groovix-'))) {
@@ -53,12 +53,12 @@ test('vouch counts survive a restart, an update and a damaged file', () => {
   let V = bot('utils/vouches.js');
   assert.strictEqual(V.addVouch('hoster1'), 1);
   assert.strictEqual(V.addVouch('hoster1'), 2);
-  V.setVouchCount('r100000000000042000', 40); // a role that collects vouches
+  V.setVouchCount('r100000000000048000', 40); // a role that collects vouches
 
   fresh(dir); // restart
   V = bot('utils/vouches.js');
   assert.strictEqual(V.addVouch('hoster1'), 3);
-  assert.deepStrictEqual(V.sortedCounts(), [['r100000000000042000', 40], ['hoster1', 3]]);
+  assert.deepStrictEqual(V.sortedCounts(), [['r100000000000048000', 40], ['hoster1', 3]]);
 
   fs.writeFileSync(path.join(dir, 'vouches.json'), '{"counts": {"hoster1": 3, "r14'); // power cut half-way through a save
   fresh(dir);
@@ -120,7 +120,7 @@ test('spam trap message: text, non-clickable "Trapped" button and footer', () =>
   let payload = H.panelPayload(client, 'guild1');
   const embed = payload.embeds[0].toJSON();
   assert.strictEqual(embed.title, undefined);
-  assert.ok(embed.description.startsWith('### Spam Trap! <a:exclaim:100000000000059000>\n'), 'the headline is the first line of the text');
+  assert.ok(embed.description.startsWith('### Spam Trap! <a:exclaim:100000000000098000>\n'), 'the headline is the first line of the text');
   assert.match(embed.description, /IMMEDIATELY AND AUTOMATICALLY BANNED/);
   assert.strictEqual(embed.footer.text, 'Groovix | Trapper');
   assert.strictEqual(embed.footer.icon_url, 'https://cdn.test/avatar.png');
@@ -335,12 +335,12 @@ const HOSTER = '222222222222222222';
 const HOSTER2 = '333333333333333333';
 const CUSTOMER = '444444444444444444';
 function vouchGuild() {
-  process.env.VOUCH_CHANNEL_ID = '100000000000003000';
+  process.env.VOUCH_CHANNEL_ID = '100000000000004000';
   process.env.HOSTER_ROLE_ID = '555555555555555555';
   const guild = fakeGuild();
   const member = id => ({ id, user: { id, bot: false }, guild, roles: { cache: new Collection([['555555555555555555', { id: '555555555555555555', name: 'Hoster' }]]) } });
   guild.members.fetch = async (arg) => { const id = typeof arg === 'string' ? arg : arg.user; return [HOSTER, HOSTER2].includes(id) ? member(id) : null; };
-  return { guild, channel: fakeTextChannel(guild, '100000000000003000', 'vouches') };
+  return { guild, channel: fakeTextChannel(guild, '100000000000004000', 'vouches') };
 }
 
 test('vouches posted while the bot was off are counted on the next start', async () => {
@@ -412,24 +412,24 @@ function healthGuild({ botPosition = 10, admin = false, missing = [] } = {}) {
   const guild = fakeGuild();
   const role = (id, name, position) => { const r = { id, name, position, managed: false }; guild.roles.cache.set(id, r); return r; };
   const botRole = role('botrole', 'Groovix', botPosition);
-  role('100000000000023000', 'Member', 5);
-  role('100000000000033000', 'Unverified', 4);
-  role('100000000000038000', 'Ticket Blacklist', 3);
-  role('100000000000043000', 'Giveaways', 2); // read by /giveaway
-  role('100000000000050000', 'Moderator', 6); // one of the roles that may unclaim anyone's ticket
+  role('100000000000026000', 'Member', 5);
+  role('100000000000037000', 'Unverified', 4);
+  role('100000000000043000', 'Ticket Blacklist', 3);
+  role('100000000000049000', 'Giveaways', 2); // read by /giveaway
+  role('100000000000057000', 'Moderator', 6); // one of the roles that may unclaim anyone's ticket
   const has = (flag) => {
     const flags = Array.isArray(flag) ? flag : [flag];
     if (admin) return true;
     return flags.every(f => f !== PermissionsBitField.Flags.Administrator && !missing.includes(f));
   };
   guild.members.me = { id: 'bot1', permissions: { has }, roles: { highest: botRole } };
-  const visible = { '100000000000034000': ['100000000000033000'] }; // verify channel: Unverified only
+  const visible = { '100000000000038000': ['100000000000037000'] }; // verify channel: Unverified only
   const add = (id, name, type, parentId = null) => guild.channels.cache.set(id, {
     id, name, type, parentId, isTextBased: () => type === 0,
     permissionsFor: who => ({ has: () => (who.id === 'bot1' ? true : (visible[id] || []).includes(who.id)) }),
   });
-  add('100000000000032000', 'Verification', 4);
-  add('100000000000034000', 'verify', 0, '100000000000032000');
+  add('100000000000036000', 'Verification', 4);
+  add('100000000000038000', 'verify', 0, '100000000000036000');
   return guild;
 }
 
@@ -443,9 +443,9 @@ test('health check: flags missing permissions, a bot role that is too low, and a
   assert.ok(H.checkRoles(good).every(i => i.level === 'ok'), JSON.stringify(H.checkRoles(good)));
   // v1.5.6: the roles /giveaway and ticket unclaiming depend on are reported when they are missing
   const noRoles = healthGuild({ admin: true });
-  noRoles.roles.cache.delete('100000000000043000'); noRoles.roles.cache.delete('100000000000050000');
+  noRoles.roles.cache.delete('100000000000049000'); noRoles.roles.cache.delete('100000000000057000');
   const notes = H.checkRoles(noRoles).filter(i => i.level === 'warn').map(i => i.text).join(' ');
-  assert.match(notes, /Giveaways\*\* role \(100000000000043000\) does not exist/);
+  assert.match(notes, /Giveaways\*\* role \(100000000000049000\) does not exist/);
   assert.match(notes, /TICKET_SENIOR_ROLE_IDS/);
   assert.ok(H.checkVerification(good).every(i => i.level === 'ok'), JSON.stringify(H.checkVerification(good)));
 
@@ -460,7 +460,7 @@ test('health check: flags missing permissions, a bot role that is too low, and a
 
   // Verified members who can still see the verify channel, and Unverified members who can't, are both reported.
   const open = healthGuild({ admin: true });
-  open.channels.cache.get('100000000000034000').permissionsFor = who => ({ has: () => who.id !== '100000000000033000' });
+  open.channels.cache.get('100000000000038000').permissionsFor = who => ({ has: () => who.id !== '100000000000037000' });
   const levels = H.checkVerification(open).map(i => i.level);
   assert.ok(levels.includes('fail') && levels.includes('warn'));
 
@@ -494,9 +494,9 @@ test('webhook message: colour, headline, custom emojis, button and the Groovix |
   assert.strictEqual(W.parseColor('sparkly'), null);
 
   const guild = fakeGuild();
-  guild.emojis = { cache: new Collection([['1', { id: '100000000000039000', name: 'OGServices_Logo', animated: true }]]) };
-  const text = W.resolveEmojis(':OGServices_Logo: hi <a:pin:100000000000058000> :unknown_one: 12:30:45', guild);
-  assert.strictEqual(text, '<a:OGServices_Logo:100000000000039000> hi <a:pin:100000000000058000> :unknown_one: 12:30:45');
+  guild.emojis = { cache: new Collection([['1', { id: '100000000000045000', name: 'OGServices_Logo', animated: true }]]) };
+  const text = W.resolveEmojis(':OGServices_Logo: hi <a:pin:100000000000097000> :unknown_one: 12:30:45', guild);
+  assert.strictEqual(text, '<a:OGServices_Logo:100000000000045000> hi <a:pin:100000000000097000> :unknown_one: 12:30:45');
 
   const payload = W.buildPayload(guild.client, { headline: 'Big news', text: 'Hello **there**', color: 0x7b61ff, buttonLabel: 'Open', buttonUrl: 'https://discord.gg/oldgenservices' });
   const embed = payload.embeds[0].toJSON();
@@ -505,7 +505,7 @@ test('webhook message: colour, headline, custom emojis, button and the Groovix |
   assert.deepStrictEqual(embed.footer, { text: 'Groovix | Webhooks', icon_url: 'https://cdn.test/avatar.png' });
   assert.strictEqual(payload.components[0].toJSON().components[0].url, 'https://discord.gg/oldgenservices');
   assert.strictEqual(W.buildPayload(guild.client, { text: 'x', buttonLabel: 'Bad', buttonUrl: 'not a link' }).components.length, 0);
-  assert.strictEqual(W.messageIdFrom('https://discord.com/channels/1/2/100000000000063000'), '100000000000063000');
+  assert.strictEqual(W.messageIdFrom('https://discord.com/channels/1/2/100000000000102000'), '100000000000102000');
 });
 
 // A channel with one bot-owned webhook that records what is sent and edited through it.
@@ -566,7 +566,7 @@ test('webhook messages are saved without the webhook token and redrawn when the 
   const dir = fresh();
   const W = bot('utils/webhooks.js');
   const guild = fakeGuild();
-  const { channel, hook } = hookChannel(guild, '100000000000011000', 'news');
+  const { channel, hook } = hookChannel(guild, '100000000000012000', 'news');
   const saved = await W.post(channel, { name: 'Old Gen News', headline: 'Hello', text: 'World', color: 0xed4245 }, { by: 'staff1' });
   assert.strictEqual(hook.posts[0].as, 'Old Gen News');
   assert.strictEqual(W.find('guild1', saved.messageId).headline, 'Hello');
@@ -586,7 +586,7 @@ test('boosts: one thank-you in the booster channel per boost', async () => {
   const B = bot('utils/boosts.js');
   const guild = fakeGuild();
   const channel = fakeTextChannel(guild, B.channelId(), 'server-boosts');
-  assert.strictEqual(B.channelId(), '100000000000062000');
+  assert.strictEqual(B.channelId(), '100000000000101000');
   const user = { id: 'u1', username: 'sam', bot: false, displayAvatarURL: () => 'https://cdn.test/u.png' };
   assert.strictEqual(B.startedBoosting({ premiumSinceTimestamp: null }, { premiumSinceTimestamp: 1 }), true);
   assert.strictEqual(B.startedBoosting({ premiumSinceTimestamp: 1 }, { premiumSinceTimestamp: 1 }), false);
@@ -603,13 +603,13 @@ test('invite message: the link, the logo, a copyable link, kept as one message',
   const I = bot('utils/invite.js');
   const guild = fakeGuild();
   const channel = fakeTextChannel(guild, I.channelId(), 'server-invite');
-  assert.strictEqual(I.channelId(), '100000000000049000');
+  assert.strictEqual(I.channelId(), '100000000000056000');
   await I.ensurePanel(guild);
   await I.ensurePanel(guild); // a restart edits the same message instead of posting another
   assert.strictEqual(channel.sent.length, 1);
   assert.strictEqual(channel.sent[0].edits, 1);
   const embed = channel.sent[0].embeds[0];
-  assert.strictEqual(embed.description, 'https://discord.gg/xb360 <a:OGServices_Logo:100000000000039000>\n\n`https://discord.gg/xb360`');
+  assert.strictEqual(embed.description, 'https://discord.gg/xb360 <a:OGServices_Logo:100000000000045000>\n\n`https://discord.gg/xb360`');
   assert.strictEqual(embed.footer.text, 'Groovix | Invite');
 });
 
@@ -638,9 +638,9 @@ test('webhook preview: nothing is posted until Publish is pressed, and Cancel po
   const W = bot('utils/webhooks.js');
   const handler = bot('events/Webhooks.js');
   const guild = fakeGuild();
-  guild.emojis = { cache: new Collection([['1', { id: '100000000000039000', name: 'OGServices_Logo', animated: true }]]) };
-  const { hook } = hookChannel(guild, '100000000000011000', 'news');
-  const chosen = { channelId: '100000000000011000', name: 'Old Gen News', color: 0xf1c40f, avatarUrl: null, imageUrl: null, pingRoleId: null };
+  guild.emojis = { cache: new Collection([['1', { id: '100000000000045000', name: 'OGServices_Logo', animated: true }]]) };
+  const { hook } = hookChannel(guild, '100000000000012000', 'news');
+  const chosen = { channelId: '100000000000012000', name: 'Old Gen News', color: 0xf1c40f, avatarUrl: null, imageUrl: null, pingRoleId: null };
   const fields = { headline: ':OGServices_Logo: Big news', text: 'Hello :not_here:', buttonLabel: '', buttonUrl: '' };
 
   let id = W.hold({ mode: 'create', chosen });
@@ -652,7 +652,7 @@ test('webhook preview: nothing is posted until Publish is pressed, and Cancel po
   assert.match(info.description, /#f1c40f/);
   assert.match(info.description, /couldn't find this emoji: `:not_here:`/);
   assert.strictEqual(message.color, 0xf1c40f);
-  assert.strictEqual(message.description, '## <a:OGServices_Logo:100000000000039000> Big news\nHello :not_here:');
+  assert.strictEqual(message.description, '## <a:OGServices_Logo:100000000000045000> Big news\nHello :not_here:');
   assert.deepStrictEqual(message.footer, { text: 'Groovix | Webhooks', icon_url: 'https://cdn.test/avatar.png' });
   assert.deepStrictEqual(buttonIds(form.shown), [`whp:publish:${id}`, `whp:edit:${id}`, `whp:cancel:${id}`]);
 
@@ -929,7 +929,7 @@ test('logging never stops the bot: a missing logs folder is created, an unusable
 test('rules panel contains all twelve rules, clickable channels and Groovix branding within Discord limits', () => {
   fresh();
   const R = bot('utils/rules.js');
-  assert.strictEqual(R.channelId(), '100000000000027000');
+  assert.strictEqual(R.channelId(), '100000000000030000');
   const payload = R.panelPayload(fakeGuild().client);
   const embeds = payload.embeds.map(embed => embed.toJSON());
   assert.strictEqual(embeds.length, 2);
@@ -939,8 +939,8 @@ test('rules panel contains all twelve rules, clickable channels and Groovix bran
   assert.strictEqual(fields.length, 13, 'twelve rules plus the reminder');
   assert.deepStrictEqual(fields.slice(0, 12).map(field => Number(field.name.match(/^\d+/)[0])), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
   const text = JSON.stringify(embeds);
-  assert.match(text, /<#100000000000025000>/);
-  assert.match(text, /<#100000000000026000>/);
+  assert.match(text, /<#100000000000028000>/);
+  assert.match(text, /<#100000000000029000>/);
   assert.match(text, /instant ban/);
   assert.match(text, /permanent ban/);
   let total = 0;
@@ -959,7 +959,7 @@ test('rules panel contains all twelve rules, clickable channels and Groovix bran
 
 test('environment example includes the rules channel without copying the uploaded private token', () => {
   const example = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
-  assert.match(example, /^RULES_CHANNEL_ID=100000000000027000$/m);
+  assert.match(example, /^RULES_CHANNEL_ID=100000000000030000$/m);
   assert.match(example, /^BOT_TOKEN=paste_your_bot_token_here$/m);
   assert.ok(!/BOT_TOKEN=\S*[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/.test(example), 'a real bot token must never ship in the example');
 });
@@ -1067,8 +1067,8 @@ test('backups: a message from the bot or from its own Groovix Backup webhook cou
 test('environment example: only the bot token is left to fill in', () => {
   const example = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
   assert.match(example, /^BOT_TOKEN=paste_your_bot_token_here$/m);
-  assert.match(example, /^SERVER_LOGS_CATEGORY_ID=100000000000035000$/m);
-  assert.match(example, /^BACKUP_CHANNEL_ID=100000000000061000$/m);
+  assert.match(example, /^SERVER_LOGS_CATEGORY_ID=100000000000039000$/m);
+  assert.match(example, /^BACKUP_CHANNEL_ID=100000000000100000$/m);
   assert.match(example, /^SERVER_LOGS=on$/m);
   for (const key of ['CLIENT_ID', 'OPERATOR', 'TICKET_CATEGORY_ID', 'VOUCH_CHANNEL_ID', 'VERIFY_CHANNEL_ID', 'MEMBER_ROLE_ID', 'UNVERIFIED_ROLE_ID', 'WELCOME_CHANNEL_ID', 'EXIT_CHANNEL_ID',
     'HONEYPOT_CHANNEL_ID', 'RULES_CHANNEL_ID', 'BOOSTER_CHANNEL_ID', 'INVITE_CHANNEL_ID', 'INVITE_URL', 'UPDATES_CHANNEL_ID', 'STAFF_ROLE_IDS']) {
@@ -1288,13 +1288,13 @@ test('welcome and exit lists: 50 each, every one names the member, none shows a 
 });
 
 // ---------------------------------------------------------------- v1.5.6
-const OWNER_ROLE = '100000000000037000';
-const CO_OWNER_ROLE = '100000000000045000';
-const ADMIN_ROLE = '100000000000030000';
-const MOD_ROLE = '100000000000050000';
-const TICKET_SUPPORT_ROLE = '100000000000031000';
-const OLD_GEN_HOSTER_ROLE = '100000000000024000';
-const GIVEAWAYS_ROLE = '100000000000043000';
+const OWNER_ROLE = '100000000000041000';
+const CO_OWNER_ROLE = '100000000000051000';
+const ADMIN_ROLE = '100000000000033000';
+const MOD_ROLE = '100000000000057000';
+const TICKET_SUPPORT_ROLE = '100000000000034000';
+const OLD_GEN_HOSTER_ROLE = '100000000000027000';
+const GIVEAWAYS_ROLE = '100000000000049000';
 function fakeMember(id, roleIds = [], { admin = false, name = id, guild = { ownerId: 'owner1' } } = {}) {
   return {
     id, guild, displayName: name, user: { id, username: name, bot: false },
@@ -1315,7 +1315,7 @@ function giveawayServer() {
     const channel = {
       id, sent, isTextBased: () => true,
       send: async (payload) => {
-        const message = { id: `${100000000000078000n + BigInt(++n)}`, channel, payload, content: payload.content || '', embeds: (payload.embeds || []).map(e => e.toJSON()), components: (payload.components || []).map(c => c.toJSON()), edits: 0 };
+        const message = { id: `${100000000000117000n + BigInt(++n)}`, channel, payload, content: payload.content || '', embeds: (payload.embeds || []).map(e => e.toJSON()), components: (payload.components || []).map(c => c.toJSON()), edits: 0 };
         message.edit = async (p) => { message.embeds = p.embeds.map(e => e.toJSON()); message.components = p.components.map(c => c.toJSON()); message.edits++; return message; };
         sent.push(message);
         return message;
@@ -1418,14 +1418,14 @@ test('/ticket transfer: a hoster hands over their own ticket, cannot take someon
 test('ticket logs go to the Ticket-Logs channel', () => {
   fresh();
   delete process.env.TICKET_LOG_CHANNEL_ID;
-  assert.strictEqual(bot('utils/tickets.js').CFG.log(), '100000000000072000');
+  assert.strictEqual(bot('utils/tickets.js').CFG.log(), '100000000000111000');
   // an .env kept from an older version still names the old channel: it is read as the new one, with no editing
-  process.env.TICKET_LOG_CHANNEL_ID = '100000000000036000';
-  assert.strictEqual(bot('utils/tickets.js').CFG.log(), '100000000000072000');
+  process.env.TICKET_LOG_CHANNEL_ID = '100000000000040000';
+  assert.strictEqual(bot('utils/tickets.js').CFG.log(), '100000000000111000');
   process.env.TICKET_LOG_CHANNEL_ID = '1234567890123456789'; // a channel picked by hand is respected
   assert.strictEqual(bot('utils/tickets.js').CFG.log(), '1234567890123456789');
   delete process.env.TICKET_LOG_CHANNEL_ID;
-  assert.match(fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8'), /^TICKET_LOG_CHANNEL_ID=100000000000072000$/m);
+  assert.match(fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8'), /^TICKET_LOG_CHANNEL_ID=100000000000111000$/m);
 });
 
 test('/giveaway: only Owner, Co-Owner, Admin, Moderator and the Giveaways role may use it', async () => {
@@ -1436,12 +1436,12 @@ test('/giveaway: only Owner, Co-Owner, Admin, Moderator and the Giveaways role m
   assert.strictEqual(G.canManage(fakeMember('owner1', [])), true, 'the server owner');
   assert.strictEqual(G.canManage(fakeMember('m', [OLD_GEN_HOSTER_ROLE])), false, 'a hoster without the Giveaways role');
   assert.strictEqual(G.canManage(fakeMember('m', [TICKET_SUPPORT_ROLE])), false, 'Ticket Support');
-  assert.strictEqual(G.canManage(fakeMember('m', ['100000000000023000'])), false, 'a normal member');
+  assert.strictEqual(G.canManage(fakeMember('m', ['100000000000026000'])), false, 'a normal member');
   // the command itself refuses, and nothing is posted
   const { channel, guild } = giveawayServer();
   const replies = [];
   await bot('commands/giveaway.js').execute({ member: fakeMember('m', [OLD_GEN_HOSTER_ROLE], { guild }), guild, channel, options: { getSubcommand: () => 'start' }, reply: async (p) => { replies.push(p); } });
-  assert.match(replies[0].content, /Only the Owner, Co-Owner, Admins, Moderators and members with the <@&100000000000043000> role/);
+  assert.match(replies[0].content, /Only the Owner, Co-Owner, Admins, Moderators and members with the <@&100000000000049000> role/);
   assert.strictEqual(replies[0].flags, 64, 'the refusal is private');
   assert.strictEqual(channel.sent.length, 0);
 });
@@ -1455,15 +1455,15 @@ test('giveaway message: blurple while running, the host\'s avatar and display na
   const embed = message.embeds[0];
   assert.strictEqual(g.id, message.id, 'the Giveaway ID is the message ID');
   assert.strictEqual(embed.color, 0x5865f2);
-  assert.strictEqual(embed.title, '<a:DWC:100000000000054000> **Modded Account**');
+  assert.strictEqual(embed.title, '<a:DWC:100000000000077000> **Modded Account**');
   const end = Math.floor(g.endsAt / 1000);
   assert.deepStrictEqual(embed.description.split('\n'), [
     'Click the button below to enter',
     `⏳ Ends: <t:${end}:R> (<t:${end}:f>)`,
-    '<:pb_user:100000000000073000> Hosted by: <@host1>',
-    '<:pb_users:100000000000074000> Entries: 0',
-    '<a:greentick:100000000000077000> Role Required: <@&role9>',
-    '<a:Trophy:100000000000055000> Winners: 2',
+    '<:pb_user:100000000000112000> Hosted by: <@host1>',
+    '<:pb_users:100000000000113000> Entries: 0',
+    '<a:greentick:100000000000116000> Role Required: <@&role9>',
+    '<a:Trophy:100000000000078000> Winners: 2',
   ]);
   assert.match(embed.footer.text, timed('Alpha | Giveaways'), 'the footer is the host, not Groovix, and carries the date after a |');
   assert.strictEqual(embed.footer.icon_url, 'https://cdn.test/avatars/host1.png');
@@ -1504,13 +1504,13 @@ test('giveaway end: dark slate, the button is switched off, winners are pinged, 
   const message = channel.sent[0];
   const embed = message.embeds[0];
   assert.strictEqual(embed.color, 0x2b2d31);
-  assert.strictEqual(embed.title, '**GIVEAWAY ENDED** <a:DWC:100000000000054000>');
+  assert.strictEqual(embed.title, '**GIVEAWAY ENDED** <a:DWC:100000000000077000>');
   const lines = embed.description.split('\n');
   assert.strictEqual(lines[0], 'Prize: Gold Bundle');
-  assert.strictEqual(lines[1], `<a:Trophy:100000000000055000> Winner(s): ${ended.winnerIds.map(id => `<@${id}>`).join(', ')}`);
-  assert.strictEqual(lines[2], '<:pb_user:100000000000073000> Hosted by: <@host1>');
-  assert.strictEqual(lines[3], '<:pb_users:100000000000074000> Total Entries: 4');
-  assert.match(lines[4], /^<a:midnight_time:100000000000075000> Ended: <t:\d+:R>$/);
+  assert.strictEqual(lines[1], `<a:Trophy:100000000000078000> Winner(s): ${ended.winnerIds.map(id => `<@${id}>`).join(', ')}`);
+  assert.strictEqual(lines[2], '<:pb_user:100000000000112000> Hosted by: <@host1>');
+  assert.strictEqual(lines[3], '<:pb_users:100000000000113000> Total Entries: 4');
+  assert.match(lines[4], /^<a:midnight_time:100000000000114000> Ended: <t:\d+:R>$/);
   assert.match(embed.footer.text, timed('Alpha | Giveaways'));
   const button = message.components[0].components[0];
   assert.strictEqual(button.label, 'Giveaway Ended');
@@ -1568,8 +1568,8 @@ test('/giveaway edit changes a running giveaway and logs it with the Giveaway ID
   assert.strictEqual(result.changes.length, 4);
   assert.deepStrictEqual([g.prize, g.endsAt, g.winners, g.roleId], ['New Prize', endsAt + 1800000, 3, 'role9']);
   const embed = channel.sent[0].embeds[0];
-  assert.strictEqual(embed.title, '<a:DWC:100000000000054000> **New Prize**');
-  assert.match(embed.description, /<a:greentick:100000000000077000> Role Required: <@&role9>\n<a:Trophy:100000000000055000> Winners: 3$/);
+  assert.strictEqual(embed.title, '<a:DWC:100000000000077000> **New Prize**');
+  assert.match(embed.description, /<a:greentick:100000000000116000> Role Required: <@&role9>\n<a:Trophy:100000000000078000> Winners: 3$/);
   const logged = logs.sent.at(-1).embeds[0];
   assert.strictEqual(logged.title, '✏️ Giveaway edited');
   assert.strictEqual(logged.fields[0].value, `\`${g.id}\``);
@@ -1580,7 +1580,7 @@ test('/giveaway edit changes a running giveaway and logs it with the Giveaway ID
 
   G.toggleEntry(g.id, join('u1'));
   await G.cancel(client, g.id, { id: 'mod1' }, 'Wrong prize');
-  assert.strictEqual(channel.sent[0].embeds[0].title, '**GIVEAWAY CANCELLED** <a:DWC:100000000000054000>');
+  assert.strictEqual(channel.sent[0].embeds[0].title, '**GIVEAWAY CANCELLED** <a:DWC:100000000000077000>');
   assert.strictEqual(channel.sent[0].components[0].components[0].disabled, true);
   assert.strictEqual(channel.sent.length, 1, 'no winner is announced');
   assert.strictEqual(logs.sent.at(-1).embeds[0].title, '🛑 Giveaway cancelled');
@@ -1604,12 +1604,12 @@ test('/say shows custom emojis typed as :name:, keeps full emoji codes, and repo
   const { resolveEmojis } = bot('utils/emojis.js');
   const list = items => ({ find: fn => items.find(fn) });
   const guild = {
-    emojis: { cache: list([{ id: '100000000000039000', name: 'OGServices_Logo', animated: true }, { id: '100000000000058000', name: 'pin', animated: false }]) },
-    client: { emojis: { cache: list([{ id: '100000000000047000', name: 'other_server', animated: false }, { id: '100000000000048000', name: 'locked', animated: false, available: false }]) } },
+    emojis: { cache: list([{ id: '100000000000045000', name: 'OGServices_Logo', animated: true }, { id: '100000000000097000', name: 'pin', animated: false }]) },
+    client: { emojis: { cache: list([{ id: '100000000000054000', name: 'other_server', animated: false }, { id: '100000000000055000', name: 'locked', animated: false, available: false }]) } },
   };
-  assert.deepStrictEqual(resolveEmojis('Welcome :OGServices_Logo: read :pin:', guild), { text: 'Welcome <a:OGServices_Logo:100000000000039000> read <:pin:100000000000058000>', missing: [] });
-  assert.strictEqual(resolveEmojis(':other_server:', guild).text, '<:other_server:100000000000047000>', 'an emoji from another server the bot is in');
-  assert.strictEqual(resolveEmojis('<a:OGServices_Logo:100000000000039000> stays', guild).text, '<a:OGServices_Logo:100000000000039000> stays');
+  assert.deepStrictEqual(resolveEmojis('Welcome :OGServices_Logo: read :pin:', guild), { text: 'Welcome <a:OGServices_Logo:100000000000045000> read <:pin:100000000000097000>', missing: [] });
+  assert.strictEqual(resolveEmojis(':other_server:', guild).text, '<:other_server:100000000000054000>', 'an emoji from another server the bot is in');
+  assert.strictEqual(resolveEmojis('<a:OGServices_Logo:100000000000045000> stays', guild).text, '<a:OGServices_Logo:100000000000045000> stays');
   assert.deepStrictEqual(resolveEmojis('Hi :nope: and :locked:', guild), { text: 'Hi :nope: and :locked:', missing: ['nope', 'locked'] });
   assert.strictEqual(resolveEmojis('Opens at 12:30:45 today', guild).text, 'Opens at 12:30:45 today', 'times are not emojis');
 });
@@ -1850,10 +1850,10 @@ test('/giveaway preview shows the message privately, posts nothing, and Publish 
   assert.strictEqual(shown.flags, 64, 'only the person who asked sees it');
   assert.match(shown.content, /Preview.*nothing has been posted yet/s);
   const embed = shown.embeds[0].toJSON();
-  assert.strictEqual(embed.title, '<a:DWC:100000000000054000> **Modded Account**');
+  assert.strictEqual(embed.title, '<a:DWC:100000000000077000> **Modded Account**');
   assert.deepStrictEqual(embed.description.split('\n').slice(2), [
-    '<:pb_user:100000000000073000> Hosted by: <@host1>', '<:pb_users:100000000000074000> Entries: 0',
-    '<a:greentick:100000000000077000> Role Required: <@&role9>', '<a:Trophy:100000000000055000> Winners: 2',
+    '<:pb_user:100000000000112000> Hosted by: <@host1>', '<:pb_users:100000000000113000> Entries: 0',
+    '<a:greentick:100000000000116000> Role Required: <@&role9>', '<a:Trophy:100000000000078000> Winners: 2',
   ]);
   assert.match(embed.footer.text, timed('Alpha | Giveaways'));
   const rows = shown.components.map(r => r.toJSON().components);
@@ -1898,7 +1898,7 @@ test('giveaway message: no role means no green tick line, and an ended giveaway 
   const g = await G.start({ guild, channel, prize: 'Open To All', durationMs: 3600000, winners: 1, host: join('host1', [GIVEAWAYS_ROLE], { name: 'Alpha' }) });
   const lines = channel.sent[0].embeds[0].description.split('\n');
   assert.strictEqual(lines.length, 5);
-  assert.strictEqual(lines.at(-1), '<a:Trophy:100000000000055000> Winners: 1');
+  assert.strictEqual(lines.at(-1), '<a:Trophy:100000000000078000> Winners: 1');
   assert.ok(!lines.some(l => /greentick|Role Required|Verified/.test(l)));
   await G.end(client, g.id);
   assert.ok(!/Verified giveaway|greentick/.test(channel.sent[0].embeds[0].description));
@@ -1914,11 +1914,11 @@ test('commands: /transfer is gone and /ticket transfer is still there', () => {
 test('environment example: giveaway, ticket, status, bio and message memory settings are filled in, the token is still the only blank', () => {
   const env = require('dotenv').parse(fs.readFileSync(path.join(ROOT, '.env.example')));
   assert.strictEqual(env.BOT_TOKEN, 'paste_your_bot_token_here');
-  assert.strictEqual(env.GIVEAWAY_LOG_CHANNEL_ID, '100000000000076000');
+  assert.strictEqual(env.GIVEAWAY_LOG_CHANNEL_ID, '100000000000115000');
   assert.strictEqual(env.GIVEAWAYS_ROLE_ID, GIVEAWAYS_ROLE);
   assert.deepStrictEqual(env.GIVEAWAY_ROLE_IDS.split(','), [OWNER_ROLE, CO_OWNER_ROLE, ADMIN_ROLE, MOD_ROLE, GIVEAWAYS_ROLE]);
   assert.deepStrictEqual(env.TICKET_SENIOR_ROLE_IDS.split(','), [OWNER_ROLE, CO_OWNER_ROLE, ADMIN_ROLE, MOD_ROLE]);
-  assert.strictEqual(env.TICKET_LOG_CHANNEL_ID, '100000000000072000');
+  assert.strictEqual(env.TICKET_LOG_CHANNEL_ID, '100000000000111000');
   assert.deepStrictEqual([env.STATUS_STREAM_URL, env.STATUS_TICKET_RUSH, env.BIO_AUTO, env.BIO_SYNC], ['', '10', 'off', undefined]);
   assert.deepStrictEqual([env.MESSAGE_MEMORY, env.MESSAGE_MEMORY_DAYS, env.MESSAGE_MEMORY_MAX, env.MESSAGE_MEMORY_BACKFILL], ['on', '30', '15000', '300']);
 });
@@ -2005,15 +2005,15 @@ test('spam trap ban still counts when the exit channel is missing or refuses the
 test('/say: an emoji picked from another server is swapped for this server\'s emoji of the same name, and a new emoji is looked up from Discord', async () => {
   fresh();
   const { resolveForSend } = bot('utils/emojis.js');
-  const items = [{ id: '100000000000039000', name: 'OGServices_Logo', animated: true }];
+  const items = [{ id: '100000000000045000', name: 'OGServices_Logo', animated: true }];
   let fetched = 0;
   const guild = {
-    emojis: { cache: { find: fn => items.find(fn) }, fetch: async () => { fetched++; items.push({ id: '100000000000079000', name: 'CrowLove', animated: false }); } },
+    emojis: { cache: { find: fn => items.find(fn) }, fetch: async () => { fetched++; items.push({ id: '100000000000123000', name: 'CrowLove', animated: false }); } },
     client: { emojis: { cache: { find: fn => items.find(fn) } } },
   };
-  assert.deepStrictEqual(await resolveForSend('hi <a:OGServices_Logo:100000000000039000>', guild), { text: 'hi <a:OGServices_Logo:100000000000039000>', missing: [], unknown: [], adopted: [] });
+  assert.deepStrictEqual(await resolveForSend('hi <a:OGServices_Logo:100000000000045000>', guild), { text: 'hi <a:OGServices_Logo:100000000000045000>', missing: [], unknown: [], adopted: [] });
   assert.strictEqual(fetched, 0, 'no lookup when every emoji is known');
-  assert.deepStrictEqual(await resolveForSend('TESTING <:CrowLove:1111111111111111111> :CrowLove:', guild), { text: 'TESTING <:CrowLove:100000000000079000> <:CrowLove:100000000000079000>', missing: [], unknown: [], adopted: [] });
+  assert.deepStrictEqual(await resolveForSend('TESTING <:CrowLove:1111111111111111111> :CrowLove:', guild), { text: 'TESTING <:CrowLove:100000000000123000> <:CrowLove:100000000000123000>', missing: [], unknown: [], adopted: [] });
   assert.strictEqual(fetched, 1);
   assert.deepStrictEqual(await resolveForSend('<:Elsewhere:1222222222222222222> :nope:', guild), { text: '<:Elsewhere:1222222222222222222> :nope:', missing: ['nope'], unknown: ['Elsewhere'], adopted: [] });
   guild.emojis.fetch = async () => { throw new Error('Missing Access'); };
@@ -2050,7 +2050,7 @@ test('/say: an emoji from a server the bot is not in is copied into the bot\'s o
   const cache = { find: fn => collection.find(fn), some: fn => collection.some(fn), get: id => collection.find(e => e.id === id) };
   const manager = {
     cache, fetch: async () => cache,
-    create: async ({ attachment, name }) => { const e = { id: `100000000000001000${collection.length}0`, name, animated: attachment.toString().startsWith('GIF') }; collection.push(e); created.push(e); return e; },
+    create: async ({ attachment, name }) => { const e = { id: `100000000000002000${collection.length}0`, name, animated: attachment.toString().startsWith('GIF') }; collection.push(e); created.push(e); return e; },
   };
   const none = { find: () => undefined };
   const guild = { emojis: { cache: none, fetch: async () => {} }, client: { emojis: { cache: none }, application: { emojis: manager } } };
@@ -2106,7 +2106,7 @@ test('message memory: members\' messages are kept on disk across a restart, bots
 
   fresh(dir); // restart
   M = bot('utils/messageMemory.js');
-  assert.deepStrictEqual(M.recall('1'), { channelId: 'general', authorId: 'member1', authorName: 'member.one', sentAt: M.recall('1').sentAt, text: 'hello there, edited', files: [], extra: [] });
+  assert.deepStrictEqual(M.recall('1'), { channelId: 'general', authorId: 'member1', authorName: 'member.one', sentAt: M.recall('1').sentAt, text: 'hello there, edited', files: [], extra: [], notice: null, about: null });
   assert.deepStrictEqual(M.recall('2').files, ['proof.png']);
   assert.strictEqual(M.recall('3'), null);
   assert.strictEqual(M.recall('6'), null, 'older than MESSAGE_MEMORY_DAYS');
@@ -2164,15 +2164,320 @@ test('status: with two servers, the numbers come from the one that holds the cha
   fresh();
   const S = bot('utils/status.js');
   const emojiServer = { id: 'e1', name: 'Emoji stash', channels: { cache: new Collection() } };
-  const home = { id: 'h1', name: 'Old Gen Services', channels: { cache: new Collection([['100000000000034000', {}]]) } };
+  const home = { id: 'h1', name: 'Old Gen Services', channels: { cache: new Collection([['100000000000038000', {}]]) } };
   const client = { guilds: { cache: new Collection([['e1', emojiServer], ['h1', home]]) } };
   const before = process.env.VERIFY_CHANNEL_ID; delete process.env.GUILD_ID;
-  process.env.VERIFY_CHANNEL_ID = '100000000000034000';
+  process.env.VERIFY_CHANNEL_ID = '100000000000038000';
   try { assert.strictEqual(S.pickGuild(client), home); } finally { if (before === undefined) delete process.env.VERIFY_CHANNEL_ID; else process.env.VERIFY_CHANNEL_ID = before; }
 });
 
-test('version 1.5.8 is in the changelog and package.json', () => {
-  assert.strictEqual(bot('package.json').version, '1.5.8');
-  const entry = bot('data/changelog.json').find(e => e.version === '1.5.8');
-  assert.ok(entry && entry.changes.length >= 4);
+test('versions 1.5.8 and 1.5.9 are in the changelog, and package.json says 1.5.9', () => {
+  assert.strictEqual(bot('package.json').version, '1.5.9');
+  for (const version of ['1.5.8', '1.5.9']) {
+    const entry = bot('data/changelog.json').find(e => e.version === version);
+    assert.ok(entry && entry.changes.length >= 4, version);
+  }
+});
+
+// ---- v1.5.9: levels, roadmap, self roles ----
+function levelGuild() {
+  const guild = fakeGuild();
+  guild.features = [];
+  guild.emojis = { cache: new Collection() };
+  guild.client.application = { emojis: { cache: new Collection() } };
+  guild.client.emojis = { cache: new Collection() };
+  const role = (id, name, perms = []) => ({ id, name, managed: false, permissions: { has: flag => perms.includes(flag) } });
+  for (const tier of bot('data/level-tiers.json').tiers) if (tier.roleId) guild.roles.cache.set(tier.roleId, role(tier.roleId, `${tier.name} | Level ${tier.level}`));
+  guild.roles.cache.set('exempt1', role('exempt1', 'XP & Level Exempt'));
+  guild.members.me = { id: 'bot1', permissions: { has: () => true }, roles: { highest: { comparePositionTo: () => 1 } } };
+  guild.addRole = (id, name, perms) => { const r = role(id, name, perms); guild.roles.cache.set(id, r); return r; };
+  return guild;
+}
+function levelMember(guild, id, { booster = false, bot: isBot = false } = {}) {
+  const held = new Collection();
+  return {
+    id, guild, displayName: id, user: { id, bot: isBot, username: id, displayAvatarURL: () => 'https://cdn.test/u.png' }, premiumSinceTimestamp: booster ? Date.now() : null,
+    roles: { cache: held, add: async (rid) => { held.set(rid, guild.roles.cache.get(rid)); }, remove: async (rid) => { held.delete(rid); } },
+  };
+}
+const chat = (guild, member, channelId = 'general') => ({ guild, member, channelId, author: member.user, webhookId: null, system: false });
+const WEDNESDAY = Date.UTC(2026, 11, 2, 12); const SATURDAY = Date.UTC(2026, 11, 5, 12);
+
+test('levels: Level 5 needs 1,250 XP and Level 100 needs 500,000; 20 colours from 5 to 100, none used twice and 100 is not white', () => {
+  fresh();
+  const L = bot('utils/levels.js');
+  assert.strictEqual(L.xpFor(5), 1250);
+  assert.strictEqual(L.xpFor(100), 500000);
+  assert.strictEqual(L.levelOf(1249), 4);
+  assert.strictEqual(L.levelOf(1250), 5);
+  assert.strictEqual(L.levelOf(499999), 99);
+  assert.strictEqual(L.levelOf(9e9), 100, 'nobody goes past Level 100');
+  assert.deepStrictEqual(L.TIERS.map(t => t.level), Array.from({ length: 20 }, (_, i) => (i + 1) * 5));
+  assert.strictEqual(new Set(L.TIERS.map(t => t.color.toUpperCase())).size, 20, 'every level colour is different');
+  assert.notStrictEqual(L.TIERS.at(-1).color.toUpperCase(), '#FFFFFF');
+  assert.deepStrictEqual(L.TIERS.slice(15).map(t => [t.level, t.name, t.color]), [[80, 'Solar Flare', '#FF5900'], [85, 'Crimson Laser', '#FF003C'], [90, 'Aurora', '#00FF9D'], [95, 'Nebula', '#FF00A0'], [100, 'Prismatic', '#00F0FF']]);
+  assert.strictEqual(L.tierFor(4), null);
+  assert.strictEqual(L.tierFor(79).name, 'Prism');
+  for (const tier of L.TIERS) assert.ok(fs.existsSync(path.join(ROOT, 'assets', 'levels', `lvl${String(tier.level).padStart(2, '0')}.png`)), `badge picture for level ${tier.level}`);
+  assert.ok(!fs.existsSync(path.join(ROOT, 'data', 'levels.json')), 'a data/levels.json would be mistaken for saved levels from an old version');
+});
+
+test('levels: one message a minute earns 15 to 25 XP; boosters earn x1.5 on weekdays and x2.5 at weekends; bots, the spam trap and opted-out members earn nothing', async () => {
+  fresh();
+  const L = bot('utils/levels.js');
+  const guild = levelGuild();
+  const plain = levelMember(guild, 'plain1'); const booster = levelMember(guild, 'boost1', { booster: true });
+  const low = await L.onMessage(chat(guild, plain), { now: WEDNESDAY, random: () => 0 });
+  assert.strictEqual(low.gain, 15);
+  assert.strictEqual(await L.onMessage(chat(guild, plain), { now: WEDNESDAY + 59000, random: () => 0 }), null, 'a second message inside the minute earns nothing');
+  const high = await L.onMessage(chat(guild, plain), { now: WEDNESDAY + 60000, random: () => 0.999 });
+  assert.strictEqual(high.gain, 25);
+  assert.strictEqual(L.profile('plain1').xp, 40);
+  assert.strictEqual(L.profile('plain1').msgs, 2);
+  assert.strictEqual(L.isWeekend(WEDNESDAY), false);
+  assert.strictEqual(L.isWeekend(SATURDAY), true);
+  assert.strictEqual((await L.onMessage(chat(guild, booster), { now: WEDNESDAY, random: () => 0.5 })).gain, 30, '20 XP x1.5 on a weekday');
+  assert.strictEqual((await L.onMessage(chat(guild, booster), { now: SATURDAY, random: () => 0.5 })).gain, 50, '20 XP x2.5 at the weekend');
+  assert.strictEqual(L.multiplier(plain, SATURDAY), 1, 'only boosters get the bonus');
+  assert.strictEqual(await L.onMessage(chat(guild, levelMember(guild, 'robot', { bot: true })), { now: WEDNESDAY }), null);
+  assert.strictEqual(await L.onMessage(chat(guild, levelMember(guild, 'trap1'), TRAP), { now: WEDNESDAY }), null, 'the spam trap earns nothing');
+  const quiet = levelMember(guild, 'quiet1');
+  await L.setOut(quiet, true);
+  assert.ok(quiet.roles.cache.has('exempt1'), 'opting out gives the XP & Level Exempt role');
+  assert.strictEqual(await L.onMessage(chat(guild, quiet), { now: WEDNESDAY }), null);
+  const viaRole = levelMember(guild, 'sapphire1'); viaRole.roles.cache.set('exempt1', {});
+  assert.strictEqual(await L.onMessage(chat(guild, viaRole), { now: WEDNESDAY }), null, 'the exempt role alone also switches XP off');
+  await L.setOut(quiet, false);
+  assert.ok(!quiet.roles.cache.has('exempt1'));
+  assert.ok((await L.onMessage(chat(guild, quiet), { now: WEDNESDAY })).gain >= 15);
+});
+
+test('levels are saved: XP survives a restart, is part of the backup, and an opted-out member keeps their XP but leaves the leaderboard', async () => {
+  const dir = fresh();
+  let L = bot('utils/levels.js');
+  L.addXp('a1', 5000); L.addXp('b1', 1250); L.addXp('c1', 300);
+  L.flush();
+  fresh(dir);
+  L = bot('utils/levels.js');
+  assert.strictEqual(L.profile('a1').level, 10);
+  assert.strictEqual(L.profile('b1').xp, 1250);
+  assert.deepStrictEqual(L.board('xp').map(r => r.id), ['a1', 'b1', 'c1']);
+  assert.strictEqual(L.rankOf('b1'), 2);
+  const guild = levelGuild();
+  await L.setOut(levelMember(guild, 'a1'), true);
+  assert.deepStrictEqual(L.board('xp').map(r => r.id), ['b1', 'c1']);
+  assert.strictEqual(L.profile('a1').xp, 5000, 'opting out keeps what was earned');
+  const names = bot('utils/store.js').NAMES;
+  assert.ok(names.includes('levels') && names.includes('selfroles'), 'levels and self roles are part of the backup');
+  assert.ok(fs.existsSync(path.join(dir, 'levels.json')));
+});
+
+test('level-up: the message starts with the logo, ends with the siren, and the member swaps to the new colour role', async () => {
+  fresh();
+  process.env.LEVELS_CHANNEL_ID = 'levelsch';
+  const L = bot('utils/levels.js');
+  const guild = levelGuild();
+  const posted = [];
+  guild.channels.cache.set('levelsch', { id: 'levelsch', isTextBased: () => true, send: async (p) => { posted.push(p); } });
+  const member = levelMember(guild, '777777777777777777');
+  member.roles.cache.set('100000000000061000', {}); // Slate
+  L.setLevel(member.id, 9); L.addXp(member.id, L.xpFor(10) - L.xpFor(9) - 10);
+  const r = await L.onMessage(chat(guild, member), { now: WEDNESDAY, random: () => 0.5 });
+  assert.deepStrictEqual([r.before, r.after], [9, 10]);
+  assert.strictEqual(posted.length, 1);
+  const [first, second] = posted[0].content.split('\n');
+  assert.strictEqual(first, '<a:OGServices_Logo:100000000000045000> | <@777777777777777777> is climbing the leaderboard — **Level 10** unlocked! <a:siren:100000000000042000>');
+  assert.match(second, /New name colour: <@&100000000000062000>$/);
+  assert.deepStrictEqual(posted[0].allowedMentions, { users: ['777777777777777777'] }, 'only the member is pinged, never the role');
+  assert.ok(member.roles.cache.has('100000000000062000'), 'Ash was given');
+  assert.ok(!member.roles.cache.has('100000000000061000'), 'Slate was taken away');
+  L.addXp(member.id, L.xpFor(11) - L.profile(member.id).xp - 5);
+  await L.onMessage(chat(guild, member), { now: WEDNESDAY + 61000, random: () => 0.5 });
+  assert.strictEqual(posted.length, 2);
+  assert.ok(!posted[1].content.includes('\n'), 'Level 11 has no new colour');
+  delete process.env.LEVELS_CHANNEL_ID;
+});
+
+test('level import: Arcane level-up messages are understood, the highest level wins, nobody is lowered and nobody is moved in or out of a role', async () => {
+  fresh();
+  const L = bot('utils/levels.js');
+  assert.deepStrictEqual(L.parseLevelUps({ content: '<:xbox:1> | <@111111111111111111> is climbing the leaderboard — **Level 14** unlocked! <a:x:2>' }), [{ id: '111111111111111111', level: 14 }]);
+  assert.deepStrictEqual(L.parseLevelUps({ content: '', embeds: [{ description: 'GG <@!222222222222222222>, you reached level 3!' }] }), [{ id: '222222222222222222', level: 3 }]);
+  assert.deepStrictEqual(L.parseLevelUps({ content: 'no level here <@111111111111111111>' }), []);
+  process.env.LEVELS_IMPORT_CHANNEL_ID = '100000000000016000';
+  const guild = levelGuild();
+  const ch = fakeTextChannel(guild, '100000000000016000', 'rankings');
+  for (const [id, level] of [['111111111111111111', 3], ['111111111111111111', 8], ['222222222222222222', 2]]) ch.add('arcane', { content: `<@${id}> is climbing the leaderboard — **Level ${level}** unlocked!` }, { bot: true });
+  ch.add('111111111111111111', { content: '<@222222222222222222> level 99 lol' }); // a member's own message is not proof
+  const wearer = levelMember(guild, '333333333333333333'); wearer.roles.cache.set('100000000000068000', {}); // Emerald | Level 40
+  let touched = 0;
+  wearer.roles.add = async () => { touched++; }; wearer.roles.remove = async () => { touched++; };
+  guild.members.fetch = async () => new Collection([[wearer.id, wearer]]);
+  L.setLevel('222222222222222222', 6);
+  const report = await L.importLevels(guild);
+  assert.strictEqual(L.profile('111111111111111111').level, 8);
+  assert.strictEqual(L.profile('222222222222222222').level, 6, 'already higher than the import: left alone');
+  assert.strictEqual(L.profile('333333333333333333').level, 40, 'the level role a member wears counts');
+  assert.strictEqual(report.raised, 2);
+  assert.strictEqual(touched, 0, 'the import never adds or removes a role');
+  assert.strictEqual((await L.importLevels(guild)).raised, 0, 'running it again changes nothing');
+  delete process.env.LEVELS_IMPORT_CHANNEL_ID;
+});
+
+test('level roles, icons and badge emojis: only what is missing is made, with no permissions, and nobody is moved', async () => {
+  fresh();
+  const L = bot('utils/levels.js');
+  const guild = levelGuild();
+  const made = [];
+  guild.roles.create = async (options) => { const r = guild.addRole(`new${made.length}`, options.name); made.push(options); return r; };
+  const first = await L.ensureRoles(guild);
+  assert.deepStrictEqual(first.created, [80, 85, 90, 95, 100]);
+  assert.deepStrictEqual(made.map(o => o.name), ['Solar Flare | Level 80', 'Crimson Laser | Level 85', 'Aurora | Level 90', 'Nebula | Level 95', 'Prismatic | Level 100']);
+  for (const o of made) { assert.deepStrictEqual(o.permissions, []); assert.strictEqual(o.color, undefined); assert.strictEqual(o.colors.secondaryColor, undefined, 'no gradient without enhanced role colours'); }
+  assert.strictEqual(made[0].colors.primaryColor, 0xff5900);
+  assert.deepStrictEqual((await L.ensureRoles(guild)).created, [], 'a second run creates nothing');
+  guild.features = ['ENHANCED_ROLE_COLORS'];
+  assert.deepStrictEqual(L.colorsFor(L.TIERS.find(t => t.level === 90), guild), { primaryColor: 0x00ff9d, secondaryColor: 0x00e5ff });
+  assert.deepStrictEqual(L.colorsFor(L.TIERS.at(-1), guild), { primaryColor: 11127295, secondaryColor: 16759788, tertiaryColor: 16761760 });
+  assert.deepStrictEqual(L.colorsFor(L.TIERS[0], guild), { primaryColor: 0x6b6f76 });
+  // role icons: only where the server has them, and only on roles without one
+  const icons = [];
+  for (const r of guild.roles.cache.values()) r.setIcon = async (file) => { icons.push(path.basename(file)); r.icon = 'set'; };
+  assert.deepStrictEqual(await L.ensureIcons(guild), { set: [], failed: [], unsupported: true });
+  guild.features = ['ROLE_ICONS'];
+  guild.roles.cache.get('100000000000061000').icon = 'already';
+  assert.strictEqual((await L.ensureIcons(guild)).set.length, 19, 'the role that already has an icon is left alone');
+  assert.ok(icons.includes('lvl100.png') && !icons.includes('lvl05.png'));
+  assert.strictEqual((await L.ensureIcons(guild)).set.length, 0);
+  assert.strictEqual((await L.ensureIcons(guild, { all: true })).set.length, 20);
+  // badge emojis: uploaded to the server when allowed, otherwise kept in the bot's own collection
+  const uploaded = []; const own = [];
+  guild.premiumTier = 3; guild.emojis.create = async (o) => { uploaded.push(o.name); guild.emojis.cache.set(`e${uploaded.length}`, { id: `e${uploaded.length}`, name: o.name }); };
+  for (const tier of L.TIERS.slice(0, 15)) guild.emojis.cache.set(tier.emoji.match(/(\d+)>/)[1], { id: tier.emoji.match(/(\d+)>/)[1], name: tier.emojiName });
+  assert.deepStrictEqual((await L.ensureEmojis(guild)).added, [80, 85, 90, 95, 100]);
+  assert.deepStrictEqual(uploaded, ['SolarFlare', 'CrimsonLaser', 'Aurora', 'Nebula', 'Prismatic']);
+  assert.deepStrictEqual((await L.ensureEmojis(guild)).added, [], 'nothing is uploaded twice');
+  for (let i = 1; i <= 5; i++) guild.emojis.cache.delete(`e${i}`);
+  guild.members.me.permissions = { has: () => false };
+  guild.client.application.emojis.create = async (o) => { own.push(o.name); guild.client.application.emojis.cache.set(o.name, { id: o.name, name: o.name }); };
+  assert.deepStrictEqual((await L.ensureEmojis(guild)).own, [80, 85, 90, 95, 100], 'without permission to upload, the bot keeps its own copies');
+  assert.deepStrictEqual(own, ['gx_lvl80', 'gx_lvl85', 'gx_lvl90', 'gx_lvl95', 'gx_lvl100']);
+  // an empty server gets all 20
+  fresh();
+  const L2 = bot('utils/levels.js');
+  const empty = levelGuild(); empty.roles.cache.clear();
+  let count = 0;
+  empty.roles.create = async options => empty.addRole(`e${count++}`, options.name);
+  assert.strictEqual((await L2.ensureRoles(empty)).created.length, 20);
+});
+
+test('roadmap message: every colour with its XP, the banner inside the embed, the opt-out wording and button, within Discord limits', () => {
+  fresh();
+  const P = bot('utils/levelPanels.js');
+  const guild = levelGuild();
+  guild.emojis.cache.set('100000000000080000', { id: '100000000000080000', name: 'Slate' });
+  const payload = P.roadmapPayload(guild);
+  const embeds = payload.embeds.map(e => e.toJSON());
+  assert.strictEqual(embeds.length, 2);
+  assert.ok(embeds[0].description.length <= 4096, `roadmap text is ${embeds[0].description.length} characters`);
+  assert.ok(embeds.reduce((sum, e) => sum + (e.title || '').length + (e.description || '').length + ((e.footer || {}).text || '').length, 0) <= 6000);
+  assert.strictEqual(embeds[0].image.url, 'attachment://groovix-level-roadmap.png');
+  assert.strictEqual(payload.files.length, 1);
+  assert.strictEqual(payload.files[0].name, 'groovix-level-roadmap.png');
+  assert.ok(fs.statSync(path.join(ROOT, 'assets', 'level-roadmap.png')).size < 8 * 1024 * 1024);
+  assert.match(embeds[0].description, /<:Slate:100000000000080000> <@&100000000000061000> · 1,250 XP\ngives you a slate name colour\.\nno special permissions\./);
+  assert.match(embeds[0].description, /\*\*Prismatic \| Level 100\*\* · 500,000 XP\ngives you a prismatic gradient name colour\./);
+  assert.strictEqual((embeds[0].description.match(/no special permissions\./g) || []).length, 20);
+  assert.match(embeds[1].description, /if you don't want to receive notifications you can \*\*mute\*\* .+ or you can \*\*opt-out\*\* with the button below to stop receiving levels\./);
+  assert.match(embeds[1].description, /x1\.5 XP\*\* on weekdays and \*\*x2\.5 XP\*\* at weekends/);
+  assert.deepStrictEqual(embeds[1].footer, { text: 'Groovix | XP & Level Roadmap', icon_url: 'https://cdn.test/avatar.png' });
+  const buttons = payload.components[0].toJSON().components;
+  assert.deepStrictEqual(buttons.map(b => b.custom_id), ['lv:opt', 'lv:rank']);
+  assert.strictEqual(buttons[0].emoji.name, '🚫', 'a server without the No_XP emoji gets a plain one, so the message can still be posted');
+  guild.emojis.cache.set('100000000000095000', { id: '100000000000095000', name: 'No_XP' });
+  assert.strictEqual(P.roadmapPayload(guild).components[0].toJSON().components[0].emoji.id, '100000000000095000');
+});
+
+test('leaderboard and /rank: ten per page with medals, the four boards, and a progress bar to the next level', () => {
+  fresh();
+  const L = bot('utils/levels.js'); const P = bot('utils/levelPanels.js');
+  const guild = levelGuild();
+  for (let i = 1; i <= 23; i++) L.addXp(`member${String(i).padStart(2, '0')}`, i * 1000, { message: true });
+  const page1 = P.leaderboardPayload(guild, { type: 'xp' });
+  const text = page1.embeds[0].toJSON().description;
+  assert.match(text, /^-# Overall XP · page 1 of 3\n🥇 \*\*#1\*\* • <@member23> • Level \*\*21\*\* • 23,000 XP\n/);
+  assert.strictEqual(text.split('\n').length, 11);
+  assert.match(page1.embeds[0].toJSON().footer.text, timed('Groovix | Leaderboard'));
+  assert.deepStrictEqual(page1.allowedMentions, { parse: [] }, 'the leaderboard pings nobody');
+  const rows = page1.components.map(r => r.toJSON().components);
+  assert.deepStrictEqual(rows[0][0].options.map(o => o.label), ['Overall XP', 'Weekly XP', 'Monthly XP', 'Messages']);
+  assert.deepStrictEqual(rows[1].map(b => [b.custom_id, !!b.disabled]), [['lv:pg:xp:-1:p', true], ['lv:pg:xp:1:n', false]]);
+  assert.match(P.leaderboardPayload(guild, { type: 'xp', page: 2 }).embeds[0].toJSON().description, /page 3 of 3\n\*\*#21\*\* • /);
+  assert.match(P.leaderboardPayload(guild, { type: 'msgs' }).embeds[0].toJSON().description, /\*\*1\*\* messages/);
+  const kept = P.leaderboardPayload(guild, { kept: true }).components.map(r => r.toJSON().components);
+  assert.strictEqual(kept[0][0].custom_id, 'lvp:board');
+  guild.emojis.cache.set('100000000000081000', { id: '100000000000081000', name: 'Ash' });
+  const me = levelMember(guild, 'member05');
+  const card = P.rankPayload(guild, me).embeds[0].toJSON();
+  assert.match(card.description, /^\*\*Level 10\*\* • Rank \*\*#19\*\* • 5,000 XP • 1 messages\n▱{12} 0 \/ 1,050 XP to Level 11\nName colour: <:Ash:100000000000081000> <@&100000000000062000>\nNext colour: \*\*Stone\*\* at Level 15 \(6,250 XP to go\)$/);
+  assert.strictEqual(card.footer.text, 'Groovix | Levels');
+  assert.strictEqual(P.bar(5, 10, 10), '▰▰▰▰▰▱▱▱▱▱');
+});
+
+test('self roles: four groups, a button toggles its role, and a role with staff permissions is never handed out', async () => {
+  fresh();
+  const S = bot('utils/selfroles.js');
+  const { PermissionsBitField } = require('discord.js');
+  const guild = levelGuild();
+  assert.deepStrictEqual(S.CONFIG.groups.map(g => g.options.map(o => o.role)), [['UK', 'USA', 'Europe', 'The Rest of the World'], ['XBOX', 'PC', 'PlayStation'], ['Announcement Pings', 'Update Pings'], ['XP & Level Exempt']]);
+  assert.strictEqual(S.groupPayload(guild, S.CONFIG.groups[0]), null, 'a group none of whose roles exist is left out');
+  guild.addRole('uk1', 'UK'); guild.addRole('usa1', 'usa');
+  const payload = S.groupPayload(guild, S.CONFIG.groups[0]);
+  const embed = payload.embeds[0].toJSON();
+  assert.strictEqual(embed.title, 'Old Gen Services - Self Roles');
+  assert.strictEqual(embed.description, '> 🇬🇧 - <@&uk1>\n> 🇺🇸 - <@&usa1>\n\n**What region are you from?**\n*press a button below to choose:*');
+  assert.deepStrictEqual(embed.footer, { text: 'Groovix | Self Roles', icon_url: 'https://cdn.test/avatar.png' });
+  assert.deepStrictEqual(payload.components[0].toJSON().components.map(b => b.custom_id), ['sr:region:uk', 'sr:region:usa']);
+  const member = levelMember(guild, 'm1');
+  assert.strictEqual(await S.toggle(member, 'uk'), 'Added <@&uk1>.');
+  assert.ok(member.roles.cache.has('uk1'));
+  assert.strictEqual(await S.toggle(member, 'uk'), 'Removed <@&uk1>.');
+  assert.ok(!member.roles.cache.has('uk1'));
+  const admin = guild.addRole('adm1', 'Europe', [PermissionsBitField.Flags.ManageMessages]);
+  assert.match(S.unsafe(guild, admin), /staff permissions/);
+  assert.match(await S.toggle(member, 'europe'), /can't hand out/);
+  assert.ok(!member.roles.cache.has('adm1'), 'a role with staff permissions was handed out');
+  assert.match(S.setOption(guild, 'uk', admin).error, /staff permissions/);
+  await S.toggle(member, 'exempt');
+  assert.ok(bot('utils/levels.js').isOut(member), 'the XP & Level Exempt button switches XP off');
+  await S.toggle(member, 'exempt');
+  assert.ok(!bot('utils/levels.js').isOut(member));
+});
+
+test('message log: a deleted Discord notice such as "pinned a message" is named, and remembered after a restart', () => {
+  const dir = fresh();
+  let M = bot('utils/messageMemory.js');
+  const pin = { id: '100000000000122000', guildId: 'guild1', channelId: 'c1', system: true, type: 6, content: '', createdTimestamp: Date.now(), author: { id: 'u1', username: 'groovhy', tag: 'groovhy', bot: false }, reference: { messageId: '100000000000121000' } };
+  assert.strictEqual(M.systemNote(pin), '📌 groovhy pinned a message to this channel');
+  assert.strictEqual(M.systemNote({ ...pin, system: false, type: 0 }), null, 'a normal message is not a notice');
+  assert.match(M.systemNote({ ...pin, type: 8 }), /just boosted the server/);
+  assert.ok(M.remember(pin));
+  M.flush();
+  fresh(dir);
+  M = bot('utils/messageMemory.js');
+  const kept = M.recall(pin.id);
+  assert.strictEqual(kept.notice, '📌 groovhy pinned a message to this channel');
+  assert.strictEqual(kept.about, '100000000000121000');
+});
+
+test('environment example: the level and self role settings are filled in, and the version is 1.5.9', () => {
+  const example = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
+  for (const [key, value] of [['LEVELS', 'on'], ['LEVELS_CHANNEL_ID', '100000000000118000'], ['LEVELS_ROADMAP_CHANNEL_ID', '100000000000120000'], ['LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000119000'],
+    ['LEVELS_IMPORT_CHANNEL_ID', '100000000000060000'], ['SELF_ROLES_CHANNEL_ID', '100000000000044000'], ['LEVEL_BOOST_WEEKDAY', '1.5'], ['LEVEL_BOOST_WEEKEND', '2.5'],
+    ['LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000045000>'], ['LEVEL_UP_END_EMOJI', '<a:siren:100000000000042000>']]) {
+    assert.ok(example.split('\n').includes(`${key}=${value}`), `${key} should be ${value}`);
+  }
+  assert.strictEqual(example.split('\n').filter(line => /^BOT_TOKEN=/.test(line)).join(), 'BOT_TOKEN=paste_your_bot_token_here');
+  assert.strictEqual(require(path.join(ROOT, 'package.json')).version, '1.5.9');
+  for (const name of ['levels', 'levelslb', 'rank', 'xp', 'selfroles']) assert.ok(fs.existsSync(path.join(ROOT, 'commands', `${name}.js`)), `/${name}`);
 });

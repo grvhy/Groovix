@@ -61,10 +61,37 @@ function touch() {
   if (timer.unref) timer.unref();
 }
 
+// Discord's own notices ("X pinned a message to this channel", "X joined", "X just boosted"...) are messages
+// with no text of their own. This says in words what such a notice was, or returns null for a normal message.
+const NOTICES = {
+  1: 'added someone to the group', 2: 'removed someone from the group', 3: 'started a call', 4: 'changed the channel name', 5: 'changed the channel icon',
+  6: 'pinned a message to this channel', 7: 'joined the server (Discord\'s welcome notice)', 8: 'just boosted the server', 9: 'just boosted the server (Level 1 reached)',
+  10: 'just boosted the server (Level 2 reached)', 11: 'just boosted the server (Level 3 reached)', 12: 'followed an announcement channel into this channel',
+  14: 'server discovery notice', 15: 'server discovery notice', 16: 'server discovery notice', 17: 'server discovery notice',
+  18: 'started a thread', 21: 'thread starter message', 22: 'server setup tip', 24: 'AutoMod blocked or flagged a message', 25: 'bought a role subscription',
+  27: 'started a Stage', 28: 'ended a Stage', 29: 'became a Stage speaker', 31: 'changed the Stage topic', 32: 'server subscription notice',
+  36: 'raid alert switched on', 37: 'raid alert switched off', 38: 'raid reported', 39: 'false alarm reported', 44: 'purchase notice', 46: 'poll result',
+};
+function systemNote(message) {
+  try {
+    if (!message || !message.system) return null;
+    const who = (message.author && (message.author.username || message.author.tag)) || 'Someone';
+    const what = NOTICES[message.type];
+    return what ? `${message.type === 6 ? '📌 ' : ''}${who} ${what}` : `A Discord system notice from ${who}`;
+  } catch { return null; }
+}
+
 const inLogs = channel => { try { return require('./serverlogs').inLogs(channel); } catch { return false; } };
 // What is worth keeping from one message. Bots (and webhooks) are left out: their deletes are not logged.
 function shape(message) {
-  if (!message || !message.id || !message.guildId || !message.author || message.author.bot || message.system) return null;
+  if (!message || !message.id || !message.guildId || !message.author || message.author.bot) return null;
+  if (message.system) {
+    const note = systemNote(message);
+    if (!note) return null;
+    const notice = { c: message.channelId, a: message.author.id, n: message.author.tag || message.author.username || 'unknown', t: message.createdTimestamp || Date.now(), x: '', s: note };
+    if (message.reference && message.reference.messageId) notice.r = message.reference.messageId;
+    return notice;
+  }
   const files = message.attachments && message.attachments.size ? [...message.attachments.values()].map(a => String(a.name || 'file')).slice(0, 10) : [];
   const text = String(message.content || '').slice(0, 4000);
   const extra = [];
@@ -95,7 +122,7 @@ function remember(message) {
 function recall(id) {
   try {
     const m = all().get(String(id));
-    return m ? { channelId: m.c, authorId: m.a, authorName: m.n, sentAt: m.t, text: m.x || '', files: m.f || [], extra: m.e || [] } : null;
+    return m ? { channelId: m.c, authorId: m.a, authorName: m.n, sentAt: m.t, text: m.x || '', files: m.f || [], extra: m.e || [], notice: m.s || null, about: m.r || null } : null;
   } catch { return null; }
 }
 function forget(id) {
@@ -142,4 +169,4 @@ async function backfill(guild) {
 
 process.on('exit', flush);
 
-module.exports = { NAME, enabled, remember, recall, forget, size, backfill, flush, maxKept, perChannel };
+module.exports = { NAME, enabled, systemNote, remember, recall, forget, size, backfill, flush, maxKept, perChannel };

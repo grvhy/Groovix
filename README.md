@@ -1,8 +1,8 @@
 # Groovix | by grvhy
 
-![version](https://img.shields.io/badge/version-1.5.8-5865F2) ![node](https://img.shields.io/badge/node-%E2%89%A520.12-339933) ![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2) ![license](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey)
+![version](https://img.shields.io/badge/version-1.5.9-5865F2) ![node](https://img.shields.io/badge/node-%E2%89%A520.12-339933) ![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2) ![license](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey) [![Tests](https://github.com/grvhy/Groovix/actions/workflows/tests.yml/badge.svg)](https://github.com/grvhy/Groovix/actions/workflows/tests.yml)
 
-**Groovix** is an all-in-one Discord bot built for the **Old Gen / Next Gen Services** community: tickets, vouches, verification, giveaways, polls, server logs and strong protection against raids, nukes and spam bots. It remembers everything it counts, repairs itself on start, and never needs its code edited to change a setting.
+**Groovix** is an all-in-one Discord bot built for the **Old Gen / Next Gen Services** community: tickets, vouches, verification, levels, self roles, giveaways, polls, server logs and strong protection against raids, nukes and spam bots. It remembers everything it counts, repairs itself on start, and never needs its code edited to change a setting.
 
 > Join the server: https://discord.gg/xb360
 
@@ -35,6 +35,13 @@
 - A banned notice in the exit channel when the spam trap catches someone.
 - Thank-you message for server boosters and a clean server invite panel.
 
+### Levels and self roles
+- Every message earns XP once a minute; levels run to 100 with a new name-colour role every 5 levels, from Slate to Prismatic.
+- Server boosters earn x1.5 XP on weekdays and x2.5 XP at weekends.
+- `/rank`, `/levelslb` (overall, weekly, monthly, messages), level-up messages, and a roadmap message with a banner and an Opt-Out button.
+- Missing level roles, badge emojis and role icons are made by the bot. `/levels import` brings levels over from the level roles and old Arcane level-up messages, so nobody starts again.
+- Self roles: button messages for region, platform, pings and XP opt-out. A button never hands out a role with staff permissions.
+
 ### Protection
 - **Anti-raid:** join-rate limits, account-age checks and automatic lockdown.
 - **Anti-spam:** message, repeat and mention limits with timeouts.
@@ -63,9 +70,9 @@
 
 ## Commands
 
-39 slash commands, each with its own subcommands:
+44 slash commands, each with its own subcommands:
 
-`/antinuke` `/antiraid` `/ban` `/banner` `/cmdreload` `/commands` `/counts` `/detect` `/embedcreator` `/embedextract` `/errortest` `/giveaway` `/hackban` `/healthcheck` `/honeypot` `/inchannel` `/incidents` `/inrole` `/kick` `/kickrole` `/mute` `/ping` `/poll` `/resourceusage` `/rules` `/say` `/serverinfo` `/setvouchcount` `/ticket` `/timeout` `/unban` `/unmute` `/untimeout` `/userinfo` `/verify` `/vouch` `/vouchlb` `/vouchscan` `/webhook`
+`/antinuke` `/antiraid` `/ban` `/banner` `/cmdreload` `/commands` `/counts` `/detect` `/embedcreator` `/embedextract` `/errortest` `/giveaway` `/hackban` `/healthcheck` `/honeypot` `/inchannel` `/incidents` `/inrole` `/kick` `/kickrole` `/levels` `/levelslb` `/mute` `/ping` `/poll` `/rank` `/resourceusage` `/rules` `/say` `/selfroles` `/serverinfo` `/setvouchcount` `/ticket` `/timeout` `/unban` `/unmute` `/untimeout` `/userinfo` `/verify` `/vouch` `/vouchlb` `/vouchscan` `/webhook` `/xp`
 
 Run `/commands` in Discord for the full list at your permission level.
 
@@ -104,6 +111,7 @@ Everything is set in `.env`; nothing is hard-coded to one server. The main group
 | Member activity | `WELCOME_CHANNEL_ID`, `EXIT_CHANNEL_ID`, `BOOSTER_CHANNEL_ID` |
 | Protection | `ANTIRAID_*`, `ANTISPAM_*`, `ANTINUKE_*`, `HONEYPOT_CHANNEL_ID` |
 | Giveaways | `GIVEAWAY_ROLE_IDS`, `GIVEAWAY_LOG_CHANNEL_ID` |
+| Levels | `LEVELS_CHANNEL_ID`, `LEVELS_ROADMAP_CHANNEL_ID`, `LEVELS_LEADERBOARD_CHANNEL_ID`, `LEVEL_BOOST_*`, `SELF_ROLES_CHANNEL_ID` |
 | Logs | `SERVER_LOGS_CATEGORY_ID`, `LOG_*_CHANNEL_ID` |
 | Extras | `FOOTER_TIMEZONE`, `MESSAGE_MEMORY*`, `UPDATES_FEED`, `DISCORD_BACKUP` |
 
@@ -118,7 +126,7 @@ Groovix/
 ├── events/             Discord event handlers (joins, messages, buttons, timers)
 ├── utils/              shared logic: tickets, vouches, protection, logs, branding, storage
 ├── data/               message lists, status lines and the changelog
-├── assets/             fonts and the Groovix Shield image
+├── assets/             fonts, the Groovix Shield image, level badges and the roadmap banner
 ├── emoji-pack/         ready-to-upload custom emojis
 ├── profile-kit/        profile banner and avatar ring
 ├── scripts/            setup check (npm run check)
@@ -132,7 +140,7 @@ Groovix/
 
 ## Saved data and backups
 
-Groovix writes everything it must remember to `storage/`: counts, ticket numbers, incidents, settings, polls and giveaways. Daily copies are kept for a week, and a backup is also posted to a private Discord channel so a wiped host can be restored on the next start. When you update, keep `.env` and `storage/`; everything else can be replaced.
+Groovix writes everything it must remember to `storage/`: counts, ticket numbers, levels, incidents, settings, polls and giveaways. Daily copies are kept for a week, and a backup is also posted to a private Discord channel so a wiped host can be restored on the next start. When you update, keep `.env` and `storage/`; everything else can be replaced.
 
 ## Testing
 
@@ -141,11 +149,11 @@ npm test          # unit tests
 npm run simulate  # runs the real bot against a simulated Discord server
 ```
 
-Both run without a bot token and without touching a real server.
+Both run without a bot token and without touching a real server. GitHub Actions runs them on every push and pull request (`.github/workflows/tests.yml`).
 
 ## Updating
 
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each version. The current version is **v1.5.8**.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version. The current version is **v1.5.9**.
 
 ## Privacy of this repository
 

@@ -32,7 +32,7 @@ const GROUPS = {
 const SECURITY_HOLDS = ['Anti-Nuke', 'Anti-Raid', 'Anti-Bot', 'Anti-Spam', 'Spam Trap', 'Moderation'];
 
 const enabled = () => (process.env.SERVER_LOGS || 'on').trim().toLowerCase() !== 'off';
-const categoryId = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000035000').trim();
+const categoryId = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000039000').trim();
 const cut = (text, max = 1000) => { const s = String(text ?? ''); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
 const who = user => (user ? `<@${user.id}> (${user.tag || user.username || 'unknown'})\n\`${user.id}\`` : 'Unknown');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -358,7 +358,8 @@ const H = {
       const kept = Memory.recall(message.id);
       Memory.forget(message.id);
       if (kept) {
-        const e = entry(RED, '🗑️ Message deleted', kept.text ? cut(kept.text, 3500) : '-# No text (picture, file, sticker or embed only)');
+        const e = entry(RED, '🗑️ Message deleted', kept.notice ? `**${cut(kept.notice, 300)}**\n-# This was Discord's own notice, not something a member wrote.` : kept.text ? cut(kept.text, 3500) : '-# No text (picture, file, sticker or embed only)');
+        if (kept.notice && kept.about) field(e, 'About message', `https://discord.com/channels/${message.guild.id}/${message.channelId}/${kept.about}`, false);
         field(e, 'Author', `<@${kept.authorId}> (${kept.authorName})\n\`${kept.authorId}\``); field(e, 'Channel', `<#${message.channelId}>`);
         field(e, 'Sent', stamp(kept.sentAt, 'f'));
         if (kept.files.length) field(e, 'Files', cut(kept.files.join(', '), 1000), false);
@@ -373,7 +374,9 @@ const H = {
     }
     Memory.forget(message.id);
     if (message.author.bot) return null;
-    const e = entry(RED, '🗑️ Message deleted', message.content ? cut(message.content, 3500) : '-# No text (picture, file, sticker or embed only)');
+    const notice = Memory.systemNote(message);
+    const e = entry(RED, '🗑️ Message deleted', notice ? `**${cut(notice, 300)}**\n-# This was Discord's own notice, not something a member wrote.` : message.content ? cut(message.content, 3500) : '-# No text (picture, file, sticker or embed only)');
+    if (notice && message.reference?.messageId) field(e, 'About message', `https://discord.com/channels/${message.guild.id}/${message.channelId}/${message.reference.messageId}`, false);
     field(e, 'Author', who(message.author)); field(e, 'Channel', `<#${message.channelId}>`);
     if (message.attachments.size) field(e, 'Files', message.attachments.map(a => a.name).join(', '), false);
     if (message.poll) field(e, 'Poll', message.poll.question?.text || 'A poll', false);
