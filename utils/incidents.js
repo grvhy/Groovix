@@ -1,0 +1,162 @@
+// Security incident log. Every anti-raid, anti-spam, anti-nuke, spam trap and moderation action is saved in
+// storage/incidents.json (so it survives restarts and updates) and posted in a private #security-log channel
+// inside the Server Logs category.
+const { ChannelType, PermissionsBitField } = require('discord.js');
+const store = require('./store');
+
+const KEEP = 5000; // oldest incidents are dropped after this many
+const CHANNEL_NAME = 'security-log';
+const P = PermissionsBitField.Flags;
+const TYPES = {
+  raid: { label: 'Anti-raid', emoji: '🚨' },
+  spam: { label: 'Anti-spam', emoji: '🧹' },
+  nuke: { label: 'Anti-nuke', emoji: '☢️' },
+  honeypot: { label: 'Groovix Shield', emoji: '🛡️' },
+  action: { label: 'Moderation', emoji: '🔨' },
+  mod: { label: 'Mass action', emoji: '👥' },
+  settings: { label: 'Settings change', emoji: '⚙️' },
+};
+
+// What was done. Used by the review panel's "action" filter and the PDF report.
+// level: 3 = serious (red), 2 = warning (amber), 1 = information (slate).
+const ACTIONS = {
+  honeypot: { label: 'Groovix Shield trap (ban)', level: 3 },
+  ban: { label: 'Ban', level: 3 },
+  kick: { label: 'Kick', level: 2 },
+  timeout: { label: 'Timeout / mute', level: 2 },
+  untimeout: { label: 'Timeout removed / unmute', level: 1 },
+  unban: { label: 'Unban', level: 1 },
+  blacklist: { label: 'Ticket blacklist added', level: 2 },
+  unblacklist: { label: 'Ticket blacklist removed', level: 1 },
+  wipe: { label: 'Messages wiped', level: 2 },
+  mass: { label: 'Mass action (/inrole, /kickrole)', level: 3 },
+  raid: { label: 'Anti-raid', level: 3 },
+  spam: { label: 'Anti-spam', level: 2 },
+  nuke: { label: 'Anti-nuke', level: 3 },
+  settings: { label: 'Settings change', level: 1 },
+  undo: { label: 'Protective action undone', level: 1 },
+};
+const DEFAULT_ACTION = { raid: 'raid', spam: 'spam', nuke: 'nuke', honeypot: 'honeypot', mod: 'mass', settings: 'settings', action: 'ban' };
+// Incidents saved before v1.4.0 have no action, so it is worked out from their kind.
+const actionOf = item => (ACTIONS[item.action] ? item.action : DEFAULT_ACTION[item.type] || 'settings');
+
+let db = null;
+let saveTimer = null;
+function load() {
+  if (db) return db;
+  db = store.read('incidents', () => ({})) || {};
+  if (!Array.isArray(db.items)) db.items = [];
+  if (!db.channels || typeof db.channels !== 'object') db.channels = {};
+  db.nextId = Math.max(Number(db.nextId) || 1, ...db.items.map(i => (Number(i.id) || 0) + 1));
+  return db;
+}
+function flush() {
+  clearTimeout(saveTimer); saveTimer = null;
+  if (!db) return;
+  try { store.write('incidents', db); } catch { /* not fatal */ }
+}
+// Saves shortly after a change, so a raid with hundreds of entries doesn't rewrite the file hundreds of times.
+function save() {
+  if (saveTimer) return;
+  saveTimer = setTimeout(flush, 1500);
+  if (saveTimer.unref) saveTimer.unref();
+}
+process.on('exit', flush);
+
+const creating = new Map(); // guildId -> promise, so two incidents at once don't create two channels
+
+// Finds the security log channel, or creates it in the Server Logs category. Returns null if it can't.
+async function securityChannel(guild) {
+  const d = load();
+  const usable = id => { const ch = id && guild.channels.cache.get(id); return ch && ch.isTextBased() ? ch : null; };
+  const fixed = usable((process.env.SECURITY_LOG_CHANNEL_ID || '').trim()) || usable(d.channels[guild.id]);
+  if (fixed) return fixed;
+  if (creating.has(guild.id)) return creating.get(guild.id);
+
+  const job = (async () => {
+    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000035000').trim();
+    const category = guild.channels.cache.get(categoryId);
+    const parent = category && category.type === ChannelType.GuildCategory ? category.id : null;
+    let ch = guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === CHANNEL_NAME && (!parent || c.parentId === parent));
+    if (!ch) {
+      ch = await guild.channels.create({
+        name: CHANNEL_NAME,
+        type: ChannelType.GuildText,
+        parent,
+        topic: 'Groovix server log: moderation actions with reasons, spam trap bans, anti-raid, anti-spam and anti-nuke. Review with /incidents review.',
+        permissionOverwrites: [
+          { id: guild.roles.everyone.id, deny: [P.ViewChannel] },
+          { id: guild.members.me.id, allow: [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory] },
+        ],
+        reason: 'Security incident log',
+      }).catch(() => null);
+    }
+    if (ch) { d.channels[guild.id] = ch.id; save(); }
+    return ch || null;
+  })();
+  creating.set(guild.id, job);
+  try { return await job; } finally { creating.delete(guild.id); }
+}
+
+// Old alert channel (DETECT_LOG_CHANNEL_ID), used only if the security log channel can't be made.
+function fallbackChannel(guild) {
+  const id = (process.env.DETECT_LOG_CHANNEL_ID || process.env.TICKET_LOG_CHANNEL_ID || '').trim();
+  const ch = id && guild.channels.cache.get(id);
+  return ch && ch.isTextBased() ? ch : null;
+}
+
+// Saves an incident and posts it. `embed` is what staff see; the same details are kept in the file.
+// options: userId (who it was about), userTag, by (staff member who did it), byTag, action (see ACTIONS), reason,
+//          undo ({ kind: 'ban' | 'timeout' | 'quarantine' | 'kick', roles }: what /incidents undo has to reverse),
+//          silent (save only, don't post), content, allowedMentions
+async function logIncident(guild, type, embed, options = {}) {
+  const d = load();
+  const data = embed.data || {};
+  const item = {
+    id: d.nextId++,
+    t: Date.now(),
+    guildId: guild.id,
+    type: TYPES[type] ? type : 'raid',
+    title: data.title || TYPES[type]?.label || 'Incident',
+    action: ACTIONS[options.action] ? options.action : DEFAULT_ACTION[TYPES[type] ? type : 'raid'],
+    userId: options.userId || null,
+    userTag: options.userTag || null,
+    by: options.by || null,
+    byTag: options.byTag || null,
+    reason: options.reason || null,
+    text: data.description || '',
+    fields: (data.fields || []).map(f => ({ name: f.name, value: f.value })),
+  };
+  if (options.undo && options.undo.kind) item.undo = { kind: options.undo.kind, ...(Array.isArray(options.undo.roles) ? { roles: options.undo.roles } : {}) };
+  d.items.push(item);
+  if (d.items.length > KEEP) d.items.splice(0, d.items.length - KEEP);
+  save();
+  if (options.silent) return item;
+  try {
+    embed.setFooter({ text: `Incident #${item.id} • ${TYPES[item.type].label} • /incidents review` });
+    const ch = await securityChannel(guild) || fallbackChannel(guild);
+    if (ch) await ch.send({ content: options.content || undefined, embeds: [embed], allowedMentions: options.allowedMentions || { parse: [] } });
+  } catch { /* the incident is still saved in the file */ }
+  return item;
+}
+
+// Newest first. Every filter is optional: type, userId (the person it was about or the staff member who did it),
+// action (see ACTIONS), from and to (times in milliseconds).
+function listIncidents(guildId, { type, userId, action, from, to } = {}) {
+  return load().items
+    .filter(i => i.guildId === guildId && (!type || i.type === type) && (!userId || i.userId === userId || i.by === userId)
+      && (!action || actionOf(i) === action) && (!from || i.t >= from) && (!to || i.t <= to))
+    .sort((a, b) => b.id - a.id);
+}
+const getIncident = (guildId, id) => load().items.find(i => i.guildId === guildId && i.id === Number(id)) || null;
+
+// Marks an incident as undone (who, when, why) so it is shown that way and can't be undone twice.
+function markUndone(guildId, id, { by, byTag = null, reason = null }) {
+  const item = getIncident(guildId, id);
+  if (!item) return null;
+  item.undone = { by, byTag, reason, t: Date.now() };
+  save();
+  return item;
+}
+
+module.exports = { TYPES, ACTIONS, actionOf, securityChannel, logIncident, listIncidents, getIncident, markUndone, flush };

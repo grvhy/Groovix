@@ -1,0 +1,184 @@
+/*******************************************************************************************************
+* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
+*******************************************************************************************************/
+require('dotenv').config();
+const { Client, Partials, IntentsBitField, Collection, REST, Routes, Events } = require('discord.js');
+const fs = require('fs');
+const path = require('path');
+const { xeonLog } = require('./utils/logger');
+const status = require('./utils/status');
+const bio = require('./utils/bio');
+const backup = require('./utils/backup');
+const branding = require('./utils/branding');
+const { flush: flushIncidents } = require('./utils/incidents');
+
+const token = process.env.BOT_TOKEN;
+const clientId = process.env.CLIENT_ID;
+
+xeonLog('INFO', 'Groovix is starting...');
+
+if (!token || token === 'paste_your_bot_token_here') {
+  xeonLog('ERROR', 'No bot token found. Rename .env.example to .env and put your token after BOT_TOKEN= (no spaces or quotes).');
+  process.exit(1);
+}
+
+const client = new Client({
+  intents: [
+    IntentsBitField.Flags.Guilds,
+    IntentsBitField.Flags.GuildMembers,
+    IntentsBitField.Flags.GuildModeration, // audit log entries for anti-nuke
+    IntentsBitField.Flags.GuildMessages,
+    IntentsBitField.Flags.MessageContent,
+    IntentsBitField.Flags.GuildPresences,
+    // Server logs. None of these need a switch in the Developer Portal.
+    IntentsBitField.Flags.GuildVoiceStates, // voice, stage and soundboard logs
+    IntentsBitField.Flags.GuildInvites, // invite logs
+    IntentsBitField.Flags.GuildWebhooks, // webhook logs
+    IntentsBitField.Flags.GuildIntegrations, // application logs
+    IntentsBitField.Flags.GuildExpressions, // emoji, sticker and soundboard changes
+    IntentsBitField.Flags.GuildScheduledEvents, // event logs
+    IntentsBitField.Flags.AutoModerationConfiguration, // auto-mod rule changes
+    IntentsBitField.Flags.AutoModerationExecution, // messages blocked by auto-mod
+    IntentsBitField.Flags.GuildMessagePolls, // Discord's own polls
+  ],
+  partials: [Partials.Message, Partials.Channel],
+});
+
+client.commands = new Collection();
+
+const commandsPath = path.join(__dirname, 'commands');
+const commandFiles = fs.readdirSync(commandsPath).filter(file => file.endsWith('.js'));
+for (const file of commandFiles) {
+  const filePath = path.join(commandsPath, file);
+  const command = require(filePath);
+  if ('data' in command && 'execute' in command) {
+    client.commands.set(command.data.name, command);
+  }
+}
+
+const eventsPath = path.join(__dirname, 'events');
+const eventFiles = fs.readdirSync(eventsPath).filter(file => file.endsWith('.js'));
+for (const file of eventFiles) {
+  const filePath = path.join(eventsPath, file);
+  const event = require(filePath);
+  if (event.once) {
+    client.once(event.name, (...args) => event.execute(...args, client));
+  } else {
+    client.on(event.name, (...args) => event.execute(...args, client));
+  }
+}
+
+xeonLog('INFO', 'Finished loading commands and events.');
+
+// Last line of defence: an error nobody caught is written down (with where it happened) and the bot keeps running.
+process.on('unhandledRejection', (reason) => {
+  xeonLog('ERROR', `Unhandled Rejection: ${reason instanceof Error ? reason.stack || reason.message : reason}`);
+});
+
+process.on('uncaughtException', (error) => {
+  xeonLog('ERROR', `Uncaught Exception: ${error && (error.stack || error.message || error)}`);
+});
+
+client.ws.on('shardDisconnect', (event, shardId) => {
+  xeonLog('WARN', `Shard ${shardId} disconnected with code ${event.code}. Starting reconnection attempts...`);
+  let attempt = 0;
+  const intervals = [0, 3000, 5000];
+
+  const tryReconnect = () => {
+    const interval = attempt < intervals.length ? intervals[attempt] : 30000;
+    xeonLog('INFO', `Shard ${shardId} reconnection attempt ${attempt + 1} in ${interval} ms...`);
+    setTimeout(() => {
+      const shard = client.ws.shards.get(shardId);
+      if (shard && shard.status !== 0) {
+        xeonLog('WARN', `Shard ${shardId} still disconnected on attempt ${attempt + 1}.`);
+        attempt++;
+        tryReconnect();
+      } else {
+        xeonLog('INFO', `Shard ${shardId} reconnected successfully.`);
+      }
+    }, interval);
+  };
+
+  tryReconnect();
+});
+
+client.ws.on('shardError', (error, shardId) => {
+  xeonLog('ERROR', `Shard ${shardId} encountered an error: ${error.message}`);
+});
+
+client.on('guildCreate', async (guild) => {
+  try {
+    const rest = new REST({ version: '10' }).setToken(token);
+    await rest.put(Routes.applicationGuildCommands(clientId || client.user.id, guild.id), { body: client.commands.filter(c => c.data.name !== 'ping').map(c => c.data.toJSON()) });
+  } catch (error) { xeonLog('ERROR', `Could not sync commands to new server: ${error.message}`); }
+});
+
+client.once(Events.ClientReady, async () => {
+  xeonLog('INFO', `Logged in as ${client.user.tag}`);
+
+  // The rotating status, its live numbers and its alerts live in utils/status.js; the bio in utils/bio.js.
+  status.start(client);
+  bio.startTimer(client);
+
+  // Instant commands: register per server (shows up right away), and clear old global copies so nothing appears twice.
+  const rest = new REST({ version: '10' }).setToken(token);
+  const appId = clientId || client.user.id;
+  const commands = client.commands.filter(c => c.data.name !== 'ping').map(command => command.data.toJSON());
+  // Keep /ping registered globally too: Discord only shows the green {/} badge on the bot's profile
+  // when it has at least one global command. Everything else stays per-server for instant updates.
+  const pingCmd = client.commands.get('ping');
+  const globalBody = pingCmd ? [pingCmd.data.toJSON()] : [];
+  try {
+    await rest.put(Routes.applicationCommands(appId), { body: globalBody });
+    for (const guild of client.guilds.cache.values()) {
+      try {
+        await rest.put(Routes.applicationGuildCommands(appId, guild.id), { body: commands });
+        xeonLog('INFO', `Synced ${commands.length} slash commands to ${guild.name}.`);
+      } catch (error) {
+        xeonLog('ERROR', `Could not sync commands to ${guild.name}: ${error.message}`);
+      }
+    }
+  } catch (error) {
+    xeonLog('ERROR', `Slash command sync failed: ${error.message}. Check CLIENT_ID in .env matches your bot's Application ID.`);
+  }
+
+  // Avatar check (redraws the ticket panel with the current avatar) and the automatic backup of saved counts.
+  branding.onReady(client).catch(error => xeonLog('ERROR', `Avatar check failed: ${error.message}`));
+  backup.start(client);
+
+  // Post the "How to vouch" note straight away.
+  const { getVouchChannel, refreshSticky } = require('./utils/vouches');
+  for (const guild of client.guilds.cache.values()) {
+    const ch = getVouchChannel(guild);
+    if (ch) refreshSticky(ch);
+  }
+});
+
+// Stopping the bot (Stop button, restart, update): save everything first so no count is lost.
+let stopping = false;
+async function shutdown(signal) {
+  if (stopping) return;
+  stopping = true;
+  xeonLog('INFO', `${signal} received. Saving data before stopping...`);
+  flushIncidents();
+  try { require('./utils/messageMemory').flush(); } catch { /* not fatal */ }
+  if (client.isReady()) await Promise.race([backup.upload(client), new Promise(resolve => setTimeout(resolve, 4000))]).catch(() => {});
+  await client.destroy().catch(() => {});
+  process.exit(0);
+}
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+// Before logging in: bring over data saved by older versions, and if the saved files are missing altogether
+// (new host, wiped disk), put them back from the backup the bot keeps in Discord.
+backup.restoreIfNeeded(token).catch(error => xeonLog('WARN', `Backup check skipped: ${error.message}`)).then(() => client.login(token)).catch((error) => {
+  const text = String(error && error.message);
+  if (/invalid token/i.test(text)) {
+    xeonLog('ERROR', 'Discord rejected the bot token. Copy it again from the Developer Portal (Bot > Reset Token) into .env.');
+  } else if (/disallowed intents/i.test(text)) {
+    xeonLog('ERROR', 'Turn on Presence Intent, Server Members Intent and Message Content Intent in the Developer Portal (Bot page), then start again.');
+  } else {
+    xeonLog('ERROR', `Could not log in: ${text}`);
+  }
+  process.exit(1);
+});

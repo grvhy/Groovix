@@ -1,0 +1,191 @@
+# Changelog
+
+Newest first. The bot posts the same entries in its updates channel.
+
+## v1.5.8 — Deleted Messages Remembered, Emojis From Anywhere & A Steady Status
+
+- **Deleted messages:** Groovix now keeps its own copy of what members write, so the message log shows the text, the author and the files of a deleted message even after a restart or an update
+- **Older messages:** on start Groovix reads the newest messages in every channel, so messages sent while it was offline, or before it joined, are known as well
+- **Edited messages:** an edit to an older message now shows what it said before
+- **Deleted by:** when Discord says who removed a message, the log names them
+- **`/say` emojis:** an emoji picked from a server Groovix is not in is copied into Groovix's own emoji collection and shown properly; it takes no emoji slot in the server
+- **Status:** every line now stays in the bubble over the avatar. Discord's own Watching activity is gone, so the status no longer disappears every few turns
+- **Bio:** Groovix no longer writes its bio; it stays exactly as typed in the Developer Portal
+- **Health check:** `/healthcheck` reports how many messages are remembered and which channels it can't read back
+
+## v1.5.7 — Smarter Status, Live Bio & Giveaway Preview
+
+- **Status:** 60 new witty lines, Watching lines, and no more command tips
+- **Live numbers:** the status now shows raiders trapped, open tickets, vouches, running giveaways and boosts
+- **Status alerts:** the status switches to a raid warning the moment raid mode or anti-nuke trips, flags a giveaway with under an hour left, and shows a busy rush when lots of tickets are open
+- **Bio:** Groovix now keeps its own bio up to date with the member count, tickets handled, vouches and raiders trapped
+- **Giveaway preview:** `/giveaway preview` shows the message and its Enter button privately, with **Publish** and **Discard**
+- **Giveaway message:** the green tick now sits in front of Role Required, Winners moved below it, and "Verified giveaway" is gone
+- **Tickets:** `/transfer` was removed; `/ticket transfer` does the same job
+- **Health check:** `/healthcheck` also reports on the bio
+- **Welcome and exit messages:** every join and every leave now gets a different line from a list of 50, showing only the username, and the list starts again from the top when it runs out
+- **Banned notice:** when the spam trap bans someone, the exit channel now shows a banned message with the reason
+- **`/say` emojis:** an emoji picked from another server's copy is swapped for this server's emoji of the same name, and newly added emojis are found straight away
+- **Footers:** the time now follows a `|` in every footer, for example `Groovix | Welcome | 04/12/2026 14:57`
+
+## v1.5.6 — Giveaways, Shorter Tickets & 50 Statuses
+
+- **Giveaways:** `/giveaway start` posts a blurple giveaway with one **Enter** button; pressing it again withdraws. When it ends the message turns dark slate, the button switches off and the winners are pinged
+- **Giveaway tools:** `/giveaway edit` (prize, time, winners, role), `/giveaway end`, `/giveaway reroll`, `/giveaway cancel` and `/giveaway list`; giveaways keep their entries and still end on time after a restart
+- **Giveaway footer:** shows the avatar and display name of whoever started it, then `| Giveaways` and the date
+- **Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000043000> role can use `/giveaway`
+- **Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000076000> with the Giveaway ID
+- **Ticket names:** channels are now `oldgen-user-0001`, `nextgen-user-0001` and `support-user-0001`; open tickets are renamed on start and the numbers carry on
+- **Claims:** a hoster can unclaim their own ticket; only the Owner, Co-Owner, Admins and Moderators can unclaim someone else's
+- **Transfer:** `/transfer` hands your claimed ticket to another hoster, with the reason saved in the ticket logs
+- **Ticket logs:** now posted in <#100000000000072000>
+- **Say:** `/say` shows custom emojis typed as `:name:`
+- **Polls:** the colour option has a list to pick from and still takes your own hex code; a poll picture no longer appears twice after a vote
+- **Status:** 50 rotating status lines
+- **Backups:** the Discord backup now carries every saved file. Polls, the rules wording, the log channel list and giveaways were being left out once more than 10 files were saved
+- **Environment example:** the new settings are filled in; only the bot token needs pasting
+
+## v1.5.5 — Anti-Nuke Controls, Undo & More Greetings
+
+- **Anti-nuke controls:** `/antinuke status` shows the limits, what is watched and who is trusted; `/antinuke set` changes the action limit, the detection window and quarantine or ban; `/antinuke reset` goes back to the defaults
+- **Trusted people:** the server owner can add and remove trusted people with `/antinuke trust` and `/antinuke untrust`
+- **Undo:** `/incidents undo` reverses a protective action with a reason: it unbans, removes the timeout or gives back the roles a quarantine took away
+- **Security log:** anti-nuke alerts now say how to reverse a false alarm, and every undo is logged with who did it and why
+- **Review:** undone incidents are marked in `/incidents review` and `/incidents view`
+- **Welcome and exit:** 25 more welcome messages and 25 more exit messages, 50 of each in rotation
+
+## v1.5.4 — Polls & Server Logs
+
+- **Polls:** `/poll create` posts a poll with a button for each answer (up to 10), live result bars, a closing timer, multiple choice, anonymous voting, hidden results, a voters-only role, a role ping, a picture and a colour
+- **Poll controls:** **My vote**, **Who voted**, **Remove my vote** and **End poll** buttons, plus `/poll end`, `/poll results` and `/poll list`; polls keep their votes and still close on time after a restart
+- **Server logs:** member, role, message, channel, voice, server and command logs are kept in private channels in the Server Logs category, grouped so the category stays short
+- **What is logged:** joins and leaves, kicks, bans, nicknames, roles, edited and deleted messages, polls, channels, threads, voice, stages, soundboard, invites, webhooks, auto-mod, applications, events, emojis, stickers, server settings and every slash command
+- **Ping:** `/ping` now ends with the bot avatar and `Groovix | Ping Status`, with the date kept
+- **Rules:** admins can now change the rules message from Discord with `/rules edit`, `/rules add`, `/rules remove` and `/rules text`; `/rules reset` puts the original wording back
+- **Embed creator:** `/embedcreator` now follows the same access as `/webhook`
+- **Backups:** the saved-data backup in <#100000000000061000> is now posted through a webhook named **Groovix Backup**
+- **Health check:** `/healthcheck` also checks the log channels
+- **Environment example:** every setting is filled in; only the bot token needs pasting
+
+## v1.5.3 — Server Rules Panel
+
+- **Rules message:** a clean, numbered rules panel is kept in <#100000000000027000>, with clickable ticket and vouch channels
+- **Readable layout:** two matching embeds hold all twelve rules and the reminder without exceeding Discord's limits
+- **Groovix branding:** bot avatar and `Groovix | Rules` footer, refreshed automatically when the avatar changes
+- **Admin control:** `/rules panel` replaces the rules message with a fresh copy
+- **Environment example:** added `RULES_CHANNEL_ID` and kept every setting from the supplied environment template; no private values are included
+
+## v1.5.2 — Crash Fix & Full Test Run
+
+- **Crash fixed:** the bot no longer goes offline when the `logs` folder is missing; it makes the folder itself, and a log file that can't be written can never stop the bot
+- **Cleaner console:** removed the Discord "ephemeral", "fetchReply" and "ready" warnings
+- **Embed creator:** the **Delete** button no longer shows "This interaction failed"
+- **Faster backups:** saved counts are copied to the backup channel within 2 minutes of a change
+- **Spam trap:** the **Trapped** number carries on from the trap message if the saved file is ever lost
+- **Updates feed:** updates already in this channel are never posted a second time, even on a new disk
+- **Full test run:** every command, button, menu and pop-up is now run against a simulated server before each release
+
+## v1.5.1 — Webhook Preview & Count Check
+
+- **Webhook preview:** `/webhook create` and `/webhook edit` show the colour, headline, avatar, emojis and footer before anything is posted, with **Publish**, **Edit text** and **Cancel**
+- **Count check:** `/counts check` compares saved vouch counts and ticket numbers with the server and corrects mismatches
+- **Safe corrections:** every correction is logged, and `/counts undo` puts the last one back
+- **Correction history:** `/counts history` shows who corrected what
+- **Invite:** updated the server invite to https://discord.gg/xb360, keeping the logo and copyable link
+- **Commands:** fixed the operator command list exceeding Discord limits; command sections now respond within the allowed size
+- **Correction PDF:** `/counts export` exports all saved corrections with actor, UTC timestamp, reason and before/after totals in the slate audit layout
+- **Backup rehearsal:** `/counts backupcheck` checks the latest local and Discord vouch/ticket backups without changing live data
+
+## v1.5.0 — Health Check, Webhooks & Automatic Counts
+
+- **Health check:** `/healthcheck` tests permissions, role order, verification channels and saved data, and runs on every start
+- **Automatic counts:** vouches posted while the bot was off are counted on start, and ticket numbers always carry on from the highest one
+- **Webhooks:** `/webhook create`, `/webhook edit`, `/webhook delete` with colour, headline, avatar, picture, button and custom emojis
+- **Boosts:** a thank-you message for every server boost
+- **Invite:** the server invite message is kept up to date
+- **Updates feed:** every update is posted here automatically
+- **Spam trap:** new **Spam Trap!** headline
+
+## v1.4.0 — Groovix Shield & Audit Reports
+
+- **Groovix Shield spam trap:** anyone who writes in the trap channel is banned for good, with a live **Trapped** counter
+- **Reasons everywhere:** timeout, mute, kick, ban, unban, blacklist and mass actions take a reason, logged in the server logs
+- **Incident review:** `/incidents review` filters by user, action and date
+- **PDF audit:** `/incidents export` sends the full report
+- **Counts that stay:** vouches, ticket numbers and the Trapped count survive restarts and updates
+- **Avatar sync:** a new bot avatar updates every message and report
+- **Welcome & Exit:** member count removed, footer reads `Groovix | Exit`
+
+## v1.3.0 — Incident Log & Batch Moderation
+
+- **`/inrole` actions:** Timeout, Kick and Ban buttons under the list
+- **Security log:** every anti-raid, anti-spam and anti-nuke action is saved and posted in `#security-log`
+- **Incidents:** `/incidents list`, `view`, `stats`
+- **Verification:** server logo on the button, members can't verify twice
+- **Vouch sticky note:** new **How To Vouch!** message
+- **Live tuning:** `/antiraid set` and `/antiraid reset`
+
+## v1.2.0 — Verification & Anti-Raid
+
+- **Verification:** new members get Unverified and only see the verify channel until they press **Verify**
+- **Welcome & Exit:** a different message for every member, in rotation
+- **Anti-raid:** join floods switch raid mode on
+- **Anti-spam:** floods, repeats and mass pings are timed out
+- **Anti-nuke:** mass channel or role deletions are stopped and undone
+- **Commands:** `/verify`, `/antiraid`
+
+## v1.0.7 — Ticket & Vouch Stability
+
+- **Ticket numbering:** `oldgenservices-user-0001` style channel names
+- **Vouch baseline:** `/setvouchcount`
+- **Channel discovery:** the vouches channel is found even without a setting
+- **Clearer errors:** staff commands say exactly which permission is missing
+
+## v1.0.6 — Instant Commands
+
+- **Instant slash commands:** new commands appear the moment the bot starts
+- **Slash badge:** the green `{/}` badge on the Groovix profile
+- **Status styling:** bold server name and numbers
+
+## v1.0.5 — Support Tickets
+
+- **Ticket panel:** Old Gen Services, Next Gen Services and General Support
+- **Order cards:** claim, gamertag, details and status
+- **Close reasons:** Order Completed, No Response, Cancelled
+- **Transcripts:** saved to the transcript channel
+- **Housekeeping:** 24h reminder, 48h automatic close
+- **Blacklist:** `/ticket blacklist`
+
+## v1.0.4 — Vouch Hub
+
+- **Automatic vouches:** @mention a hoster in the vouches channel and the count goes up
+- **Commands:** `/vouch`, `/vouchlb` leaderboard, `/vouchscan`
+- **Sticky note:** **How To Vouch!** always stays at the bottom of the channel
+
+## v1.0.3 — Scam & Dodgy Link Protection
+
+- **Link catcher:** fake Nitro, phishing links, IP grabbers and foreign invites are removed on sight
+- **Automatic mute:** 60 minute timeout for accounts posting them
+- **Scanner:** `/detect scan` finds bot accounts, brand-new accounts and accounts without an avatar
+- **Message wipe:** clear everything a compromised account posted
+
+## v1.0.2 — Moderation Suite
+
+- **Moderation:** `/kick`, `/ban`, `/timeout`
+- **Hackban:** `/hackban` bans an account by ID before it joins
+- **Mass kick:** `/kickrole` removes everyone holding a role
+- **Channel access:** `/inchannel` lists who can see a channel
+
+## v1.0.1 — Embed Engine & Utility Suite
+
+- **Embed creator:** `/embedcreator` with a live preview
+- **Embed extract:** `/embedextract` copies any embed from a message link
+- **Say:** `/say` speaks as Groovix in any channel
+- **Diagnostics:** `/resourceusage` shows CPU, memory and uptime
+
+## v1.0.0 — Foundation & Core Systems
+
+- **Core commands:** `/ping`, `/info`, `/serverinfo`, `/userinfo`, `/banner`
+- **Permission levels:** Operator, Admin, Staff and All Users
+- **Live status:** rotating bot status with the server's member count
+- **Developer tools:** `/cmdreload` and `/errortest`

@@ -1,0 +1,25 @@
+GROOVIX: BIO AND STATUS
+=======================
+
+1) THE BIO ("About Me")
+-----------------------
+From v1.5.8 the bio is yours. Type it once in the Developer Portal and the bot never changes it:
+  https://discord.com/developers/applications  ->  your bot  ->  General Information  ->  Description
+
+- Nothing to set in .env. The older BIO_SYNC setting is ignored.
+- Want the bot to write it itself again (title, a moving line, live numbers)? Put BIO_AUTO=on in .env.
+
+2) THE STATUS (the line under the bot's name)
+---------------------------------------------
+Changes every 15 seconds. The wording is in data/status-messages.json:
+  witty     plain lines
+  watching  shown with "👀 Watching" in front, inside the bubble over the avatar
+  stats     plain lines with a live number (skipped while the number is 0)
+  live      purple LIVE dot when STATUS_STREAM_URL in .env is a Twitch or YouTube link, otherwise like a watching line
+  alerts    raid, giveaway ending within the hour, ticket rush
+Filled in live: {server} {members} {trapped} {ticketcount} {vouchcount} {activegiveaways} {boostcount}
+A line may be up to 128 characters.
+
+3) BANNER AND AVATAR RING
+-------------------------
+See the profile-kit folder.

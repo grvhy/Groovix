@@ -1,0 +1,451 @@
+# Running this bot 24/7 on a bot hosting service
+
+Groovix started from Nexus LITE by Xeon (https://github.com/Avexiis/Nexus_LITE) and has grown well beyond it.
+This guide covers hosting and every feature added since.
+
+## What you need
+- An account on any Discord bot hosting service that supports **Node.js 20 or newer**.
+- Your bot's **token** (Discord Developer Portal > your application "Groovix" > Bot).
+  If you no longer have it saved, "Reset Token" gives you a new one. Resetting it disconnects
+  the bot from Lovable until you paste the new token into the Discord connection there.
+
+## Steps
+1. Create a Node.js server on the hosting site.
+2. Upload this zip and unpack it so `index.js` and `package.json` sit in the main folder.
+3. Rename `.env.example` to `.env` and replace `paste_your_bot_token_here` with your token.
+   (If the host has an "Environment Variables" page, you can enter the same names and values there instead.)
+4. Set the start file / start command to `index.js` (or `npm start`). Most hosts install packages
+   automatically; if not, run `npm install` once in the host's console.
+5. Start the server. The console should show "Logged in as Groovix".
+6. In Discord, run `/ticket panel` in # 🎟️ | Create-A-Ticket, then press one of the service buttons to test it.
+
+## Notes
+- In the Developer Portal > Bot, keep these three switches on: Presence Intent, Server Members Intent,
+  Message Content Intent. The bot will not start without them.
+- Tickets are created as private channels in the Support/Tickets category. Closed tickets are noted
+  in the Ticket-Log channel.
+- The original author tested Nexus LITE on Windows only; see README.MD.
+
+## Status line
+The bot's profile shows a rotating line. See "Status and bio (v1.5.7)" below.
+
+## Tickets and vouches (added)
+- See "Ticket system (v1.0.7)" below for the ticket commands.
+- Set `VOUCH_CHANNEL_ID` in `.env`. In that channel only, a message that @mentions a hoster, or `/vouch hoster:`,
+  makes the bot reply with an embed showing the hoster's new vouch count. Mentions in other channels are ignored.
+- A "How to vouch" sticky note is kept as the last message in the vouches channel.
+- `/vouchlb` shows hosters ranked by their total vouches (top 10 by default, `/vouchlb show:25` for more).
+- Counts are saved in `storage/vouches.json` (since v1.4.0) and survive restarts and updates.
+
+## Instant slash commands (new)
+- Commands are added straight to every server the bot is in each time it starts, so new ones show up
+  right after a restart on Wispbyte. Old global copies are cleared so nothing shows up twice.
+- If commands still don't show: make sure `CLIENT_ID` is your bot's Application ID, and that the bot was invited
+  with the `applications.commands` scope. Press Ctrl+R in Discord to refresh.
+
+## /ticket and /vouch fixes
+- Both give a clear message when something is wrong (missing permissions, wrong channel, etc).
+- If `VOUCH_CHANNEL_ID` is empty, the bot uses any channel with "vouch" in its name.
+- The "How to vouch" note is posted as soon as the bot starts.
+
+## /detect (Ban Members permission)
+- `/detect scan` lists bot accounts, brand-new accounts, accounts with no profile picture and anyone caught posting
+  dodgy links. Pick accounts, then press Kick, Ban, Ban + wipe messages or Wipe messages only.
+- Wiping deletes their messages (and the pictures, videos and files in them) in every channel the bot can manage.
+- `/detect user` deals with one account straight away.
+- An alert is sent to `DETECT_LOG_CHANNEL_ID` (or the ticket log channel) when a bot or suspicious account joins.
+
+## Dodgy link catcher (automatic)
+- Deletes invites to other servers, fake or expired invites, fake Discord/Steam links, IP grabber links and
+  "free Nitro" scams, including when a message is edited to add one.
+- The poster gets a 60-minute timeout and the block is logged. Invites to your own server and messages from
+  staff (Manage Messages) are left alone.
+- The bot needs: Manage Messages, Moderate Members, Kick Members, Ban Members, and its role above members' roles.
+
+## v1.2.0: verification, welcome/goodbye, anti-raid, anti-nuke
+
+**One-time setup after updating**
+1. Server Settings > Roles: drag the **Groovix Bot** role to the very top of the list. Anti-nuke can only stop
+   people whose highest role is below the bot's role.
+2. Give the bot **View Audit Log**, **Manage Roles**, **Manage Channels**, **Kick Members**, **Ban Members**,
+   **Moderate Members** and **Manage Messages** (or Administrator).
+3. Run `/verify lock` once. It sets the channel permissions so the Unverified role only sees the verify channel
+   and the Member role cannot see the Verification category. Run it again after adding new channels.
+4. Add the new lines from `.env.example` to your `.env` (all IDs are already filled in). Put your co-owner's and
+   trusted admins' user IDs in `ANTINUKE_TRUSTED_IDS`.
+
+**Verification**
+- Everyone who joins gets the Unverified role. The bot keeps one verification message in the verify channel
+  (posted automatically on start, or with `/verify panel`).
+- Pressing **Verify** asks one quick question (press the right emoji), then swaps Unverified for Member.
+- `/verify user @someone` verifies a person by hand.
+
+**Welcome and goodbye**
+- A different message for each person, taken in order from `data/welcome-messages.json` and
+  `data/exit-messages.json`. When the list ends it starts again from the top. `{username}` is the person's username, and it is the only thing a message shows: no counts.
+  Edit those files to change the wording. The place in the list is saved in `storage/greetings.json`.
+
+**Anti-raid**
+- 8 joins in 10 seconds switches raid mode on for 10 minutes: the accounts in that wave and anyone who joins
+  while it is on are kicked (or banned with `ANTIRAID_ACTION=ban`), verification is paused, and no welcome or
+  goodbye messages are posted for them. `/antiraid on`, `/antiraid off` and `/antiraid status` control it by hand.
+- Spam: 6 messages in 5 seconds, the same message 4 times, or 6+ pings in one message deletes the messages and
+  times the sender out for 10 minutes (60 during a raid). Four different spammers within a minute starts raid mode.
+- Staff with Manage Messages are never touched by the spam check.
+
+**Anti-nuke**
+- Watches the audit log. 3 destructive actions in 10 seconds by the same person or bot (deleting or creating
+  channels or roles, banning, kicking, creating webhooks, deleting emojis) stops them: people lose all their
+  roles and are timed out for 28 days (or banned with `ANTINUKE_ACTION=ban`), bots are banned.
+- Deleted channels and roles are created again (as new copies: old messages cannot be brought back).
+- A member prune, or dangerous permissions switched on for @everyone, triggers it straight away.
+- A bot added by anyone who is not trusted is removed at once.
+- Never touched: the server owner, this bot, `OPERATOR` and the IDs in `ANTINUKE_TRUSTED_IDS`.
+- All alerts go to `DETECT_LOG_CHANNEL_ID`.
+- Every number above can be changed in `.env`.
+
+## Latest changes
+- `/vouchscan` (staff): reads the whole vouches channel, counts @mentions per hoster (ignores bots and self-vouches) and shows a ranked board. Add `apply:true` to save the totals as the bot's counts; `hosters_only:false` counts everyone mentioned. The bot needs Read Message History in the vouches channel.
+- `/setvouchcount hoster count` (staff): sets a hoster's current vouch count; the next vouch counts up from it. Saved in `storage/vouches.json`.
+- `/ping` is registered globally so Discord shows the green {/} badge on the bot's profile (can take up to an hour to appear the first time). All other commands sync to your server instantly on restart.
+- "Old Gen Services" in the status is shown in bold letters automatically.
+
+## Ticket system (v1.0.7)
+Setup: give the bot **Manage Channels**, **Manage Roles**, **Read Message History** and **Attach Files**, and put its role
+above the staff and hoster roles. All channel and role IDs are already filled in `.env.example`.
+
+Commands (staff and hosters):
+- `/ticket panel` — posts the "OGS Support" panel with Old Gen Services, Next Gen Services and General Support buttons.
+- `/ticket add @user` / `/ticket remove @user` — add or remove a member from the current ticket.
+- `/ticket rename new-name` — rename the current ticket channel.
+
+How it works:
+- One open ticket per member; members with the Ticket Blacklist role cannot open tickets.
+- Channels are named like `oldgen-groovhy-0001`, `nextgen-groovhy-0001` and `support-groovhy-0001` in the Services category (since v1.5.6; open tickets with the old long names are renamed on start). The number is saved in `storage/tickets.json` (since v1.4.0) and survives restarts and updates.
+- The Order Card in each ticket has Claim / Unclaim, Set Gamertag / Details, Close and Pending / In Progress / Completed buttons.
+- Only staff and hosters can close. Close → confirm → pick a reason (Order Completed, No Response, Cancelled).
+- Closed tickets become `closed-0001`; the creator can read but not type. Buttons: Transcript, Open, Delete (5-second countdown).
+- Transcripts (HTML) go only to # 📕 | Ticket-Transcript, never to DMs.
+- "Order Completed" with a claimed hoster asks the customer to vouch in # ✅ | Vouches.
+- 24 hours quiet: reminder ping. 48 hours quiet: transcript saved and ticket closed automatically.
+- Every action is logged in the Ticket-Log channel.
+
+## v1.3.0: incident log, /antiraid set, /inrole actions
+
+1. Upload the new files, but keep your own `.env`. (From v1.4.0 the counts live in the `storage` folder; see the v1.4.0 section.)
+2. Copy the new lines from `.env.example` into `.env`: `SECURITY_LOG_CHANNEL_ID`, `INROLE_BULK_LIMIT`, `VERIFY_BUTTON_EMOJI`.
+3. The bot needs **Manage Channels** and access to the Server Logs category. On start it creates a private
+   `#security-log` channel there (only admins and the bot can see it). To let other staff roles read it, add them in the channel's permissions.
+4. Saved incidents and changes made with `/antiraid set` are kept when you update (from v1.4.0 they live in the `storage` folder).
+5. The Verify button uses the emoji in `VERIFY_BUTTON_EMOJI`. The bot must be in the server that owns that emoji; if Discord refuses it, the bot uses ✅ instead.
+
+## v1.4.0: spam trap, reasons, incident review + PDF, counts that never reset
+
+**Updating from v1.3.0**
+1. Stop the bot. Upload the new files over the old ones. Keep your `.env`.
+   You no longer need to protect `data/tickets.json` and `data/vouches.json` by hand: the update zip does not contain
+   them any more, and on the first start the bot copies your existing counts into the new `storage` folder.
+2. Copy the new lines at the bottom of `.env.example` into `.env` (`HONEYPOT_CHANNEL_ID` and the lines after it).
+3. Run `npm install` once in the host's console (one new package, `pdfkit`, builds the PDF report). Most hosts do this by themselves.
+4. Start the bot. Give it **Ban Members**, **Manage Messages** and **Attach Files** in the spam trap channel.
+
+**Vouch and ticket counts never reset**
+- Everything the bot must remember is now in the `storage` folder: vouch counts for every hoster, staff member and
+  vouch role, ticket numbers, the Trapped count, incidents and settings. Update zips never contain that folder, so
+  uploading a new version can't overwrite it. Don't delete it.
+- Files are saved safely (a crash or power cut can't leave half a file), the last good copy is kept as `.bak`, and one
+  copy per day for the last 7 days is kept in `storage/backups`. A damaged file is never replaced with zeros.
+- A second copy is posted in a private `#groovix-backup` channel in the Server Logs category (created automatically,
+  refreshed every 2 minutes when something changed). If the `storage` folder is ever missing, for example after
+  moving to a new host, the bot puts the counts back from that message before it logs in. `DISCORD_BACKUP=off` switches this off.
+- If your counts were already reset before this update, set them once more with `/setvouchcount` or `/vouchscan apply:true`.
+  From then on they stay.
+
+**Groovix Shield spam trap**
+- Channel `100000000000052000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+  with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
+- Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
+  posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
+- Never banned: the server owner, `OPERATOR` and `ANTINUKE_TRUSTED_IDS` (their message is just removed). Everyone else
+  is, staff included, so tell your team not to test it.
+- The shield picture: upload `groovix-shield.png` (128×128, in the emoji pack) as a server emoji named `Groovix_Shield`,
+  then run `/honeypot emoji` and pick it from the emoji picker. Until then the bot shows the same picture from its own
+  files and 🛡️ on the button.
+- `/honeypot panel` posts a fresh message, `/honeypot status` shows the count. Every trap is logged in `#security-log`.
+
+**Reasons on moderation commands**
+- `/timeout`, `/mute` (same as timeout), `/untimeout`, `/unmute`, `/kick`, `/ban`, `/hackban`, `/unban`, `/kickrole`,
+  `/detect` and `/ticket blacklist` have a `reason` option. The Timeout / Kick / Ban buttons under `/inrole` ask for one in a pop-up.
+- The reason is written to Discord's own audit log and posted in `#security-log` with who did it and to whom.
+  Left empty, it is saved as "No reason given".
+- Staff can't use these on themselves, the bot, the server owner or anyone whose highest role is not below their own.
+
+**Incident review panel and PDF**
+- `/incidents review` opens a private panel with three filters: user (the person, or the staff member who did it),
+  moderation action, and date (last 24 hours, 7, 30 or 90 days). Exact dates: `/incidents review from:2026-12-01 to:2026-12-31`.
+- **Export PDF** on the panel, or `/incidents export`, sends the full audit report: every incident, no filters.
+  The page is a custom size, 1000 points wide and exactly as tall as the report, so there is no empty paper.
+  (Very long logs continue on a second page of the same kind, because PDF readers can't open a page taller than 200 inches.)
+- The header uses the bot's avatar and the name in `REPORT_SERVER_NAME`.
+
+**Avatar changes**
+- Every embed footer and the PDF take the bot's avatar at the moment they are made. When you change the avatar, the bot
+  redraws the messages it keeps (verification, spam trap, ticket panel, "How To Vouch" note) by itself, usually within
+  seconds, and always after a restart.
+
+**Verify button emoji**
+- Upload any emoji from the emoji pack to your server, then run `/verify emoji` and pick it. The button updates straight
+  away and the choice is saved. The bot must be in the server that owns the emoji.
+
+**Welcome and exit messages**
+- The member count line is gone from both. The exit footer now reads "Groovix | Exit".
+
+## v1.5.0: health check, automatic counts, webhooks, boosts, invite, updates feed
+
+**Updating:** upload the new files over the old ones and keep your `.env` and the `storage` folder. Add the new lines at the
+bottom of `.env.example` to your `.env` only if you want to change them; the defaults are already your server's channels.
+
+**Health check**
+- `/healthcheck` (Manage Server) tests permissions, role order, the verification channels, every channel the bot posts in and the
+  storage folder. ✅ is ready, ⚠️ is worth a look, ❌ stops a feature working. Only you see the reply.
+- It also runs on every start. Problems are posted once in `#security-log`; a healthy server stays quiet.
+- Before going live you can run it from the host console without starting the bot: `npm run check`.
+
+**Counts that look after themselves**
+- On every start the bot reads the vouches channel. Vouches posted while it was off are counted and answered. If the saved counts
+  are gone, they are rebuilt from its own "now has N vouches" replies plus any vouch it never answered.
+- Ticket numbers always continue from the highest number found in the saved file, the ticket channels and the transcript files.
+- `/setvouchcount` and `/vouchscan` are still there, but you should not need them.
+
+**Webhooks** (the bot needs Manage Webhooks)
+- `/webhook create channel:` then optional `name`, `color` (name or hex), `avatar`, `image`, `ping`. A form opens for the
+  headline, the message and an optional link button. Type `:emoji_name:` in the form for a custom emoji.
+- `/webhook edit message:` pick the message from the list. `/webhook delete message:` removes it.
+- Changing `name` or `avatar` on edit posts the message again, because Discord can't change those on a sent message.
+- Emojis from other servers only show if @everyone has Use External Emojis in that channel (a Discord rule for webhooks).
+- Footer: bot avatar + `Groovix | Webhooks`.
+
+**Boosts:** a thank-you message in `BOOSTER_CHANNEL_ID` for every boost. Footer `Groovix | Boosters`.
+
+**Invite:** one message kept in `INVITE_CHANNEL_ID` with `INVITE_URL`. Footer `Groovix | Invite`.
+
+**Updates feed:** `data/changelog.json` lists every version. On start, versions not yet posted are sent to `UPDATES_CHANNEL_ID`
+through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
+Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
+
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000059000>`. The message updates itself on start.
+
+## v1.5.1: webhook preview and count check
+
+**Updating:** delete the old bot files if you like, but keep `.env` and the `storage` folder. Then upload and unpack the new zip.
+`storage` holds the vouch counts, ticket numbers, open tickets, the Trapped count, the logs and your settings.
+
+**Webhook preview**
+- After the form of `/webhook create` or `/webhook edit`, only you see a preview: the name and avatar it posts as, the channel,
+  the colour, and the message exactly as it will look with its footer.
+- **Publish** posts it. **Edit text** opens the form again with what you typed. **Cancel** drops it. Nothing is posted before Publish.
+- The preview warns when a `:emoji_name:` was not found, and when an edit will post the message again (new name or avatar).
+- A preview lasts 15 minutes.
+
+**Count check** (server owner, `OPERATOR`, `ANTINUKE_TRUSTED_IDS` and anyone with Administrator)
+- `/counts check` reads the vouches channel, the ticket channels and the transcripts, and lists every saved number that does
+  not match. Checking changes nothing.
+- ⬆️ saved is too low: **Correct all too low** raises these to the server's number.
+- ⬇️ saved is higher than the server shows (usually because old messages were deleted): only lowered when you pick it from the list.
+- ✋ a count set with `/setvouchcount` or `/vouchscan apply:true` is shown as set by hand and is not treated as a mistake.
+- Every correction is posted in `#security-log` with who did it and the numbers before and after, saved in
+  `storage/counts.json`, and a fresh copy goes to `#groovix-backup` straight away.
+- `/counts undo` puts the last correction back. A number that has moved on since (a new vouch or ticket) is left alone.
+- `/counts history` shows the last corrections.
+
+## v1.5.2: crash fix and the full test run
+
+- **The crash is fixed.** The bot used to go offline with `ENOENT ... logs/ticket.log` when the `logs` folder was
+  missing (for example after clearing the host before an update). It now makes the folder itself, and if the log
+  file can't be written for any reason it carries on and logs to the console only. You never need to create `logs`.
+- When updating you still keep only `.env` and `storage`. Everything else can be deleted before unpacking the zip.
+- The log file starts again after 5 MB (the previous one is kept as `ticket.log.old`), so it can't fill the disk.
+- Counts are copied to `#groovix-backup` within 2 minutes of a change (was 10).
+- If `storage` is lost **and** there is no backup, the bot now also carries the **Trapped** number on from the trap
+  message and does not post the whole updates history a second time.
+- `npm run simulate` runs the whole bot against a pretend Discord server on your host or PC: a first start on an
+  empty disk, every slash command with and without its options, every button, menu and pop-up, joins, leaves,
+  vouches, boosts, spam and the trap, then a restart, then a start with `storage` deleted. It never logs in,
+  never uses your token and never touches your real `storage` folder. Add `-- --details` to see every step.
+
+## v1.5.3: server rules message
+
+- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000027000` from `.env.example` to your
+  existing `.env`; if you leave it out, the bot still uses that channel by default.
+- On start, Groovix keeps one clean rules message in the rules channel. It contains two matching embeds so all
+  twelve rules and the reminder fit Discord's limits. Ticket and vouch channel names are clickable.
+- The footer uses the current bot avatar and `Groovix | Rules`. Avatar changes redraw the existing message.
+- `/rules panel` (Manage Server) replaces the panel with a fresh copy. `/healthcheck` also checks that channel.
+- The supplied private environment file was used only to compare setting names. Its token and other private values
+  were not copied into `.env.example` or the package.
+
+## Server logs (v1.5.4)
+
+The bot creates these private channels in the Server Logs category by itself and keeps related logs together,
+so the category stays short. The footer of every entry names the exact log, for example `Groovix | Thread Logs`.
+
+| Channel | What is written there |
+| --- | --- |
+| `#member-logs` | New Member Logs, User Logs: joins (account age, invite used), leaves, kicks, bans, nicknames, usernames, avatars, timeouts |
+| `#role-logs` | Role Logs: roles created, changed, deleted, given and taken |
+| `#message-logs` | Message Logs and Poll Logs: edits, deletes, bulk deletes (with a text copy), polls started and closed |
+| `#channel-logs` | Channel Logs and Thread Logs |
+| `#voice-logs` | Voice Channel Logs, Stage Logs, Soundboard Logs |
+| `#server-logs` | Invite, Webhook, Auto-Mod Update, Application, Event, Emoji & Sticker and Server Settings Logs |
+| `#command-logs` | Admin Command Logs: every slash command, who ran it, where and with what |
+| `#security-log` | Anti-Nuke, Anti-Raid, Anti-Bot, Anti-Spam, spam trap and moderation actions |
+
+- Only admins and the bot can see them. To let other staff read a channel, add their role in its permissions.
+- The bot needs **View Audit Log** to say who made a change, and **Manage Server** to show which invite a new member used.
+- During a burst (raid, mass delete) each channel takes 25 entries per 10 seconds; the rest are counted in one line.
+- `SERVER_LOGS=off` in `.env` switches these logs off. `#security-log` always stays on.
+- `/healthcheck` lists any log channel that is missing or that the bot can't write to.
+
+## Polls (v1.5.4)
+
+- `/poll create question option1 option2 …` posts a poll with a button for each answer (up to 10) and live result bars.
+  Optional: `duration` (10 minutes to 2 weeks, or no limit; default 1 day), `multiple` (pick several), `anonymous`,
+  `hide-results` (shown only when it closes), `voters` (only this role can vote), `ping` (role to notify), `channel`,
+  `image` and `colour`.
+- Under the poll: **My vote**, **Who voted** (not on anonymous polls), **Remove my vote** and **End poll** (staff or the person who started it).
+- `/poll end`, `/poll results` and `/poll list` manage polls by their number, shown at the bottom of each poll.
+- Votes are saved in `storage/polls.json`, so a poll carries on after a restart and still closes on time.
+- Staff only (Manage Messages). Polls started and closed are written to `#message-logs`.
+
+## Giveaways (v1.5.6)
+
+- `/giveaway start prize duration` posts a giveaway with one **Enter** button. Optional: `winners` (default 1), `role`
+  (only that role can enter) and `channel`. Write the duration like `30m`, `2h`, `1d` or `1d 12h`.
+- Pressing **Enter** puts a member in and tells them privately; pressing it again withdraws them.
+- While it runs the message is blurple. When it ends it turns dark slate, the button is switched off and the winners
+  are pinged under it. Winners must still be in the server and still hold the required role.
+- `/giveaway edit` changes the prize, the time (`add-time 30m`, or `-30m` to shorten), the number of winners or the role.
+  `/giveaway end` ends it now, `/giveaway reroll` draws new winners, `/giveaway cancel` stops it without a winner and
+  `/giveaway list` shows what is running. The `id` box lists the giveaways while you type.
+- The footer shows the avatar and display name of whoever started the giveaway, then `| Giveaways` and the date.
+  Discord does not draw custom emojis in a footer, so the green tick sits on the last line of the message, just above it.
+- Only the Owner, Co-Owner, Admins, Moderators and the Giveaways role can use it (`GIVEAWAY_ROLE_IDS` in `.env`).
+  Discord still lists the command for everyone; the bot refuses anyone else. To hide it as well, open
+  Server Settings ➔ Integrations ➔ Groovix ➔ `/giveaway` and allow only those roles.
+- Every start, edit, end, reroll and cancel is logged with its Giveaway ID in the channel set by `GIVEAWAY_LOG_CHANNEL_ID`.
+- Giveaways are saved in `storage/giveaways.json`, so they carry on after a restart and still end on time.
+
+## Tickets: claims and transfers (v1.5.6)
+
+- A hoster can unclaim a ticket they claimed themselves. Only the Owner, Co-Owner, Admins and Moderators
+  (`TICKET_SENIOR_ROLE_IDS`) can unclaim a ticket somebody else claimed.
+- `/ticket transfer user reason` hands a claimed ticket to another hoster of that service. (The separate `/transfer`
+  shortcut was removed in v1.5.7; it disappears from Discord on the first start.)
+- Ticket logs are posted in the channel set by `TICKET_LOG_CHANNEL_ID`.
+  Your existing `.env` does not need editing: the old ticket log channel in it is read as the new Ticket-Logs channel,
+  and every new v1.5.6 setting has the right value built in.
+
+## Say, polls and status (v1.5.6)
+
+- `/say` turns `:emoji_name:` into the real emoji. The emoji has to be in this server, or in another server the bot
+  has joined, and the bot needs **Use External Emojis** for emojis from other servers.
+- `/poll create colour` offers a list of colours and still takes any hex code such as `#5865F2`.
+- The status line and the bio: see "Status and bio (v1.5.7)" below.
+
+## Backup webhook (v1.5.4)
+
+Backups in the backup channel (`BACKUP_CHANNEL_ID`) are posted through a webhook named **Groovix Backup**.
+The bot needs **Manage Webhooks** in that channel; without it the backup is still posted, under the bot's own name.
+Backups posted by older versions are still recognised when counts have to be put back.
+
+## Editing the rules from Discord (v1.5.4)
+
+- `/rules edit number` opens a form with that rule's title and text. `/rules add` adds a rule (optionally at a
+  `position`), `/rules remove number` deletes one, `/rules text` changes the introduction and the reminder.
+- The rules message in the rules channel is redrawn straight away, and every change is written to `#security-log`.
+- The wording is saved in `storage/rules.json` and included in the backup, so it survives updates and restarts.
+- Discord allows 6000 characters in the rules message. A change that would not fit is refused, with the number of characters to cut.
+- `/rules reset confirm:True` puts the original wording back. Admins only (Manage Server).
+
+## Anti-nuke controls and undo (v1.5.5)
+
+- `/antinuke status` shows the limit (default: 3 destructive actions in 10 seconds), what happens to the person
+  (quarantine or ban), what is counted, and who is trusted.
+- `/antinuke set action_limit action_seconds action` changes the limits from Discord. `/antinuke reset` goes back to the
+  `.env` values. Only the server owner and trusted people can do this, so a rogue admin can't turn the protection down first.
+- `/antinuke trust user` and `/antinuke untrust user` change who anti-nuke never touches (server owner only).
+  People listed in `ANTINUKE_TRUSTED_IDS` in `.env` stay trusted as well.
+- `/antiraid set` and `/antiraid status` do the same for join floods and new accounts.
+- Every anti-raid, anti-spam, anti-nuke and spam trap action is posted in `#security-log` with an incident number.
+- `/incidents undo id reason` reverses a protective action: a ban becomes an unban, a timeout is removed, and a
+  quarantine gives back the roles that were taken. A kick can't be undone. Administrators only; anti-nuke actions
+  only by the server owner or a trusted person. Each incident can be undone once, and the undo is logged with its reason.
+- Settings and the trusted list are saved in `storage/settings.json`, so they survive restarts and updates.
+- Welcome and exit messages: 50 of each, used in order and then from the top again (`data/welcome-messages.json`, `data/exit-messages.json`).
+
+## Status and bio (v1.5.7)
+
+**Status** (the line under the bot's name, changes every 15 seconds). The wording is in `data/status-messages.json`:
+
+| List | How it shows |
+|---|---|
+| `witty` | A plain line (60 of them). |
+| `watching` | With "👀 Watching" in front, inside the bubble. |
+| `stats` | A plain line with a live number. A line is skipped while its number is 0. |
+| `live` | With the purple LIVE dot when `STATUS_STREAM_URL` is a Twitch or YouTube link; otherwise with "👀 Watching" in front, inside the bubble. |
+| `alerts` | Take over when something is happening (below). |
+
+Filled in live: `{server}` `{members}` `{trapped}` `{ticketcount}` (open tickets) `{vouchcount}` `{activegiveaways}` `{boostcount}`.
+A line may be up to 128 characters.
+
+Alerts:
+- **Raid:** the moment raid mode switches on, or anti-nuke stops someone, the status holds on the raid line. It goes
+  back when raid mode ends (10 minutes after an anti-nuke stop).
+- **Giveaway ending:** while a giveaway has under an hour left, every second line is the giveaway line.
+- **Ticket rush:** while `STATUS_TICKET_RUSH` (10) or more tickets are open, every second line is the rush line.
+
+**Bio** ("About Me"). From v1.5.8 the bio is yours: type it in the Developer Portal and the bot never changes it.
+Only `BIO_AUTO=on` makes the bot write it itself (title, a moving line, live numbers, every `BIO_SYNC_MINUTES`).
+The old `BIO_SYNC` setting is ignored.
+
+## Giveaways (v1.5.7)
+
+- `/giveaway preview` takes the same details as `/giveaway start` and shows the message and its Enter button to you
+  only. **Publish** posts it (the time starts counting then); **Discard** throws it away. A preview waits 15 minutes.
+- The giveaway message now reads: Ends, Hosted by, Entries, green tick + Role Required (when a role is set), Winners.
+  "Verified giveaway" is gone.
+
+## Profile kit (v1.5.7)
+
+`profile-kit/` holds a 680 x 240 banner and an avatar ring. Upload the banner in the Developer Portal ➔ your bot ➔
+Bot ➔ Banner. See `profile-kit/README.txt`.
+
+## Footer time
+
+Every message with a footer and a time shows them as `Groovix | Welcome | 04/12/2026 14:57`. The time is
+written in UK time. To use another time zone, add `FOOTER_TIMEZONE=America/New_York` (or any zone name) to `.env`.
+
+## v1.5.8: message memory, emojis from other servers, steady status
+
+**Deleted messages.** Discord tells a bot that a message was deleted, never what it said. Groovix now keeps its
+own copy of what members write in `storage/messages.json` (who, where, when, the text and file names), so the
+message log shows a deleted or edited message in full even after a restart or an update. On start it also reads
+the newest messages of every channel it can see, so messages sent while it was off, or before it joined, are known.
+A message that was deleted before Groovix ever saw it cannot be recovered by anyone.
+
+- The copy stays on the host. It is not posted to the backup channel.
+- Bot and webhook messages and the Server Logs channels are not kept.
+- Settings: `MESSAGE_MEMORY` (on/off), `MESSAGE_MEMORY_DAYS` (30), `MESSAGE_MEMORY_MAX` (15000), `MESSAGE_MEMORY_BACKFILL` (300 per channel on start).
+- Groovix needs **Read Message History** in a channel to read it back; `/healthcheck` lists channels where it can't.
+- Keep the `storage` folder when you update, as always. If it is lost, the copy is rebuilt from the channels on the next start.
+
+**`/say` emojis from other servers.** A bot can't draw an emoji from a server it is not in. When you pick one from
+the emoji list, Groovix downloads its picture and copies it into its own emoji collection (Developer Portal >
+your application > Emojis; up to 2,000, no server slot used), then posts that copy. Each emoji is copied once;
+the list is in `storage/emojis.json`. A name typed as `:name:` only works for emojis in this server, in a server
+Groovix is in, or already in its collection, because a typed name carries no picture to copy.
+
+**Status.** Every line is now a Custom Status, so it always sits in the bubble over the avatar. Discord's own
+"Watching" activity removed that bubble while it was up, which looked like the status cutting out. The watching
+lines are still there, written as "👀 Watching ...". The purple LIVE mode (`STATUS_STREAM_URL`) is the one thing
+that still replaces the bubble, and only while its line is up.

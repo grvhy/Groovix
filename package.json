@@ -1,0 +1,37 @@
+{
+  "name": "groovix-bot",
+  "version": "1.5.8",
+  "description": "Groovix: tickets, vouches, verification, giveaways, logs and server protection for Discord.",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test tests/groovix.test.js",
+    "check": "node scripts/check.js",
+    "simulate": "node tests/sim/run.js"
+  },
+  "dependencies": {
+    "axios": "^1.8.4",
+    "discord.js": "^14.28.1",
+    "dotenv": "^16.6.1",
+    "pdfkit": "^0.17.2",
+    "systeminformation": "^5.25.11"
+  },
+  "keywords": [
+    "discord",
+    "discord-bot",
+    "discord.js",
+    "tickets",
+    "moderation",
+    "anti-raid",
+    "giveaways"
+  ],
+  "author": "grvhy",
+  "license": "BSD-3-Clause",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/grvhy/Groovix.git"
+  },
+  "engines": {
+    "node": ">=20.12.0"
+  }
+}

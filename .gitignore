@@ -1,0 +1,27 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Everything the bot saves while running (counts, tickets, settings, backups)
+storage/*
+!storage/README.txt
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Old flat-layout state files
+tickets.json
+vouches.json
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp

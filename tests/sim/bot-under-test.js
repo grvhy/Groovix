@@ -1,0 +1,1096 @@
+// Started by run.js. Boots the real index.js against the pretend Discord in fake-discord.js, then uses the bot
+// the way people do: every slash command (with and without its optional settings), every button, menu and
+// pop-up those commands show, and the things that happen by themselves (joins, leaves, vouches, spam, the trap).
+const fs = require('fs');
+const path = require('path');
+const ROOT = path.join(__dirname, '..', '..');
+const mode = process.argv[2] || 'full';
+const reportFile = process.argv[3];
+const verbose = process.env.SIM_VERBOSE === '1';
+
+// Settings: the real ones from .env.example, a throwaway token, and the storage/log folders run.js picked.
+const example = require('dotenv').parse(fs.readFileSync(path.join(ROOT, '.env.example')));
+for (const [key, value] of Object.entries(example)) if (!['BOT_TOKEN', 'DATA_DIR'].includes(key) && value) process.env[key] = value;
+process.env.BOT_TOKEN = 'simulated-token-never-sent-anywhere';
+
+const S = require('./fake-discord');
+const { IDS, GUILD_ID, BOT_ID, GENERAL, VOICE, GIVEAWAYS } = S;
+const HOSTER_TWO = '100000000000010000';
+const GIVEAWAY_HOST = '100000000000012000';
+const noUser = (m) => { const { user, ...rest } = m; return rest; };
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+const results = [];
+const botLog = [];
+const realLog = console.log.bind(console);
+console.log = (...args) => {
+  const line = args.map(String).join(' ').replace(/\x1b\[\d+m/g, '').trim();
+  botLog.push(line);
+  if (verbose) realLog(line);
+  if (/\] ERROR \[Groovix\]/.test(line)) S.problem(`The bot logged an error: ${line.replace(/^\[[^\]]*\] ERROR \[Groovix\] /, '').split('\n')[0]}`);
+  if (/Could not write to .*Logging to the console only/.test(line)) S.problem('The log file could not be written.');
+};
+console.error = (...args) => { S.problem(`Console error: ${args.map(a => (a && a.stack) || String(a)).join(' ').slice(0, 400)}`); };
+console.warn = console.error;
+process.on('warning', (w) => S.problem(`Node warning: ${w.name}: ${w.message}`));
+const realExit = process.exit.bind(process);
+
+async function until(check, max = 5000) {
+  const start = Date.now();
+  while (Date.now() - start < max) { if (check()) break; await sleep(25); }
+  await idle(120, 10000);
+}
+async function idle(quiet = 250, max = 20000) {
+  const start = Date.now();
+  while (Date.now() - start < max) {
+    if (S.inFlight === 0 && Date.now() - S.lastCall > quiet) return;
+    await sleep(20);
+  }
+  S.problem(`Still busy after ${max / 1000} seconds.`);
+}
+
+// ----- sending interactions the way Discord does -----
+const ALL = (1n << 53n) - 1n;
+function permsOf(userId) {
+  if (userId === IDS.OWNER) return String(ALL);
+  let bits = BigInt(S.roles.get(GUILD_ID).permissions);
+  for (const r of S.members.get(userId).roles) bits |= BigInt(S.roles.get(r).permissions);
+  return String((bits & 8n) === 8n ? ALL : bits);
+}
+function send(type, userId, channelId, data, source) {
+  const token = `itk${S.snow()}`;
+  const id = S.snow();
+  const it = { id, type, channelId, at: Date.now(), source: source || null };
+  S.interactions.set(token, it);
+  const m = S.members.get(userId);
+  S.act('InteractionCreate', {
+    id, application_id: BOT_ID, type, token, version: 1, guild_id: GUILD_ID, channel_id: channelId, channel: { ...S.channels.get(channelId) },
+    member: { ...m, permissions: permsOf(userId) }, data, locale: 'en-GB', guild_locale: 'en-US', app_permissions: String(ALL),
+    entitlements: [], authorizing_integration_owners: { 0: GUILD_ID }, context: 0, ...(source ? { message: { ...source } } : {}),
+  });
+  return it;
+}
+async function settle(it, what) {
+  const start = Date.now();
+  while (true) {
+    const waited = Date.now() - start;
+    const pendingUpdate = it.kind === 6 && !it.edited && waited < 1500; // "deferred update": give the follow-up edit time to arrive
+    if (it.acked && !it.deferred && !pendingUpdate && S.inFlight === 0 && Date.now() - S.lastCall > 80) return true;
+    if (!it.acked && waited > 3200) { S.problem(`${what}: no answer within 3 seconds. In Discord this shows "The application did not respond".`); return false; }
+    if (it.deferred && waited > 20000) { S.problem(`${what}: still "thinking…" after 20 seconds.`); return false; }
+    await sleep(15);
+  }
+}
+const describe = (it) => {
+  if (it.kind === 9) return `pop-up "${it.modal.title}"`;
+  const m = it.reply; if (!m) return it.kind === 8 ? `${(it.choices || []).length} suggestions` : 'no message';
+  const e = (m.embeds || [])[0];
+  const text = (m.content || (e && (e.title || e.description || (e.author && e.author.name))) || (m.attachments.length ? `file ${m.attachments[0].filename}` : '')).replace(/\s+/g, ' ');
+  const extras = [m.embeds.length > 1 ? `${m.embeds.length} embeds` : '', m.attachments.length && m.content ? `+ ${m.attachments.map(a => a.filename).join(', ')}` : ''].filter(Boolean).join(', ');
+  return `"${text.slice(0, 90)}${text.length > 90 ? '…' : ''}"${extras ? ` (${extras})` : ''}`;
+};
+function looksBroken(it) {
+  const m = it.reply; if (!m) return;
+  const text = `${m.content} ${m.embeds.map(e => `${e.title || ''} ${e.description || ''}`).join(' ')}`;
+  if (/there was an error|error executing|something went wrong|undefined|\[object Object\]|\bNaN\b|^\s*null\b/i.test(text)) S.problem(`The reply looks broken: ${text.replace(/\s+/g, ' ').slice(0, 200)}`);
+}
+
+// ----- filling in pop-ups and clicking things -----
+function textFor(input) {
+  const hint = `${input.custom_id} ${input.label} ${input.placeholder || ''}`.toLowerCase();
+  let value = input.value || 'Checked in the test run';
+  if (!input.value) {
+    if (/colou?r|hex/.test(hint)) value = '#5865F2';
+    else if (/url|image|thumbnail|icon|link|avatar/.test(hint)) value = 'https://cdn.discordapp.com/attachments/1/2/picture.png';
+    else if (/minutes|hours|days|seconds|count|number|amount|index|position|how many/.test(hint)) value = '1';
+    else if (/user id|member id|\bid\b/.test(hint)) value = IDS.TARGET;
+    else if (/inline/.test(hint)) value = 'yes';
+    else if (/timestamp/.test(hint)) value = 'yes';
+  }
+  if (input.max_length && value.length > input.max_length) value = value.slice(0, input.max_length);
+  if (input.min_length && value.length < input.min_length) value = value.padEnd(input.min_length, '.');
+  return value;
+}
+function clickables(msg) {
+  const out = [];
+  for (const row of msg.components || []) for (const c of row.components || []) {
+    if (c.disabled || !c.custom_id) continue;
+    if (c.type === 2) out.push({ label: c.label || (c.emoji && c.emoji.name) || c.custom_id, data: { custom_id: c.custom_id, component_type: 2 } });
+    else if (c.type === 3) out.push({ label: `menu: ${c.options[0].label}`, data: { custom_id: c.custom_id, component_type: 3, values: [c.options[0].value] } });
+    else if (c.type === 5 || c.type === 7) out.push({ label: 'member picker', data: { custom_id: c.custom_id, component_type: c.type, values: [IDS.TARGET], resolved: { users: { [IDS.TARGET]: S.users.get(IDS.TARGET) }, members: { [IDS.TARGET]: { ...noUser(S.members.get(IDS.TARGET)), permissions: '0' } } } } });
+    else if (c.type === 6) { const r = process.env.MEMBER_ROLE_ID; out.push({ label: 'role picker', data: { custom_id: c.custom_id, component_type: 6, values: [r], resolved: { roles: { [r]: S.roles.get(r) } } } }); }
+    else if (c.type === 8) out.push({ label: 'channel picker', data: { custom_id: c.custom_id, component_type: 8, values: [GENERAL], resolved: { channels: { [GENERAL]: { ...S.channels.get(GENERAL), permissions: String(ALL) } } } } });
+  }
+  return out;
+}
+/** Follow what one interaction put on screen: fill in its pop-up, press each of its buttons, and repeat. */
+async function explore(it, userId, name, state, depth = 0) {
+  const steps = [];
+  if (it.kind === 9) {
+    const data = { custom_id: it.modal.custom_id, components: it.modal.components.map(row => ({ type: 1, components: row.components.map(c => ({ type: 4, custom_id: c.custom_id, value: textFor(c) })) })) };
+    steps.push({ label: `fill in pop-up "${it.modal.title}"`, type: 5, data, source: it.source, channelId: it.channelId });
+  }
+  for (const msg of it.touchedMessages || []) {
+    for (const c of clickables(msg)) {
+      const key = c.data.custom_id.replace(/\d{6,}/g, '#') + (c.data.values ? `=${c.data.values[0]}` : '');
+      if (state.done.has(key) || (state.skip && state.skip.test(`${c.data.custom_id} ${c.label}`))) continue;
+      state.done.add(key);
+      steps.push({ label: `press "${c.label}"`, type: 3, data: c.data, source: msg, channelId: msg.channel_id });
+    }
+  }
+  for (const step of steps) {
+    if (state.clicks >= state.limit) return;
+    if (step.type === 3 && !clickables(step.source).some(c => c.data.custom_id === step.data.custom_id)) continue; // the button is gone by now
+    state.clicks++;
+    S.touched = [];
+    const next = send(step.type, userId, step.channelId, step.data, step.source);
+    const ok = await settle(next, `${name} ➜ ${step.label}`);
+    next.touchedMessages = [...new Set(S.touched)];
+    if (ok) looksBroken(next);
+    state.trail.push(`${'  '.repeat(depth + 1)}${step.label} → ${ok ? describe(next) : 'NO ANSWER'}`);
+    if (ok && depth < state.depth) await explore(next, userId, name, state, depth + 1);
+  }
+}
+
+async function scenario(name, fn) {
+  S.context = name;
+  const before = S.problems.length;
+  const trail = [];
+  let summary = '';
+  try { summary = await fn(trail) || ''; } catch (error) { S.problem(`The test step itself failed: ${error.stack}`); }
+  await idle(60, 15000);
+  const problems = S.problems.slice(before).map(p => p.text);
+  results.push({ name, ok: problems.length === 0, summary, trail, problems });
+  realLog(`${problems.length ? '✗' : '✓'} ${name}${summary ? ` → ${summary}` : ''}`);
+  for (const p of problems) realLog(`    PROBLEM: ${p}`);
+}
+
+// ----- slash commands -----
+const SAMPLE_EMOJI = `<:Groovix_Shield:${S.SHIELD_EMOJI}>`;
+const fixed = {
+  'reason': 'Checked in the test run', 'emoji': SAMPLE_EMOJI, 'user_id': IDS.OUTSIDER, 'text': 'Hello from the test run', 'new-name': 'renamed-ticket',
+  'from': '2026-01-01', 'to': '2026-12-31', 'name': 'Announcements', 'command': 'ping',
+  'vouch.hoster': IDS.HOSTER, 'setvouchcount.hoster': IDS.HOSTER, 'setvouchcount.count': 12, 'vouch.message': 'great service 10/10',
+  'poll create.duration': '1d', 'poll create.question': 'Which service should we add next?', ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`poll create.option${i + 1}`, `Answer ${i + 1}`])),
+  'inchannel.channel': VOICE, 'incidents view.id': 1, 'incidents undo.id': 1, 'vouchlb.show': 10, 'ticket add.user': IDS.MOD, 'ticket remove.user': IDS.MOD, 'ticket transfer.user': IDS.MOD,
+  'giveaway start.duration': '1h', 'giveaway start.prize': 'Test Prize', 'giveaway preview.duration': '1h', 'giveaway preview.prize': 'Previewed Prize', 'giveaway edit.add-time': '30m', 'giveaway edit.prize': 'Better Test Prize',
+};
+async function optionValue(cmd, sub, o, siblings, userId, channelId) {
+  const key = `${cmd.name}${sub ? ` ${sub}` : ''}.${o.name}`;
+  const preset = fixed[key] !== undefined ? fixed[key] : fixed[`${cmd.name}.${o.name}`];
+  if (preset !== undefined) return preset;
+  if (o.choices && o.choices.length) return o.choices[0].value;
+  if (o.autocomplete) {
+    const focused = { name: o.name, type: o.type, value: '', focused: true };
+    const options = sub ? [{ name: sub, type: 1, options: [...siblings, focused] }] : [...siblings, focused];
+    const it = send(4, userId, channelId, { id: cmd.id, name: cmd.name, type: 1, options });
+    await settle(it, `/${cmd.name} suggestions for "${o.name}"`);
+    if (it.choices && it.choices.length) return it.choices[0].value;
+  }
+  if (fixed[o.name] !== undefined) return fixed[o.name];
+  switch (o.type) {
+    case 3: return /colou?r/.test(o.name) ? '#5865F2' : 'Test value';
+    case 4: case 10: return Math.min(o.max_value ?? 1e9, Math.max(o.min_value ?? 0, 5));
+    case 5: return true;
+    case 6: case 9: return IDS.TARGET;
+    case 7: return GENERAL;
+    case 8: return process.env.MEMBER_ROLE_ID;
+    case 11: return 'att1';
+    default: return 'x';
+  }
+}
+function resolveInto(resolved, o, value) {
+  if (o.type === 6 || o.type === 9) {
+    const u = S.users.get(value) || S.user(value, `user${String(value).slice(-4)}`);
+    (resolved.users = resolved.users || {})[value] = u;
+    if (S.members.has(value)) (resolved.members = resolved.members || {})[value] = { ...noUser(S.members.get(value)), permissions: permsOf(value) };
+  } else if (o.type === 7) (resolved.channels = resolved.channels || {})[value] = { ...S.channels.get(value), permissions: String(ALL) };
+  else if (o.type === 8) (resolved.roles = resolved.roles || {})[value] = S.roles.get(value);
+  else if (o.type === 11) (resolved.attachments = resolved.attachments || {})[value] = { id: value, filename: 'picture.png', size: 12000, url: 'https://cdn.discordapp.com/attachments/1/2/picture.png', proxy_url: 'https://media.discordapp.net/attachments/1/2/picture.png', content_type: 'image/png' };
+}
+async function runCommand(json, sub, { all, userId = IDS.OWNER, channelId = GENERAL, crawl = {}, label } = {}) {
+  const defs = sub ? json.options.find(o => o.name === sub).options || [] : (json.options || []).filter(o => o.type > 2);
+  const wanted = defs.filter(o => all || o.required);
+  const name = label || `/${json.name}${sub ? ` ${sub}` : ''}${defs.some(o => !o.required) ? (all ? ' (every option filled in)' : ' (required options only)') : ''}`;
+  await scenario(name, async (trail) => {
+    const resolved = {};
+    const options = [];
+    for (const o of wanted) {
+      const value = await optionValue(json, sub, o, options, userId, channelId);
+      resolveInto(resolved, o, value);
+      options.push({ name: o.name, type: o.type, value });
+    }
+    S.touched = [];
+    const data = { id: S.snow(), name: json.name, type: 1, options: sub ? [{ name: sub, type: 1, options }] : options, resolved };
+    const it = send(2, userId, channelId, data);
+    const ok = await settle(it, name);
+    it.touchedMessages = [...new Set(S.touched)];
+    if (!ok) return 'NO ANSWER';
+    looksBroken(it);
+    const state = { done: new Set(), clicks: 0, limit: crawl.limit ?? 25, depth: crawl.depth ?? 2, trail, skip: crawl.skip };
+    if (crawl.limit !== 0) await explore(it, userId, name, state);
+    return `${describe(it)}${state.clicks ? `, then ${state.clicks} button/menu/pop-up step(s)` : ''}`;
+  });
+}
+
+const tidy = () => {
+  // put back whoever the last command removed, so the next one has a member to act on
+  const memberRole = process.env.MEMBER_ROLE_ID;
+  for (const id of [IDS.TARGET, IDS.MEMBER, IDS.SPAMMER]) if (!S.members.has(id)) S.restore(id, [memberRole]);
+  const staff = process.env.STAFF_ROLE_IDS.split(',');
+  if (!S.members.has(IDS.MOD)) S.restore(IDS.MOD, [staff[3] || staff[0], memberRole]);
+  if (!S.members.has(IDS.HOSTER)) S.restore(IDS.HOSTER, [process.env.OLD_GEN_HOSTER_ROLE_ID, memberRole]);
+  const t = S.members.get(IDS.TARGET);
+  if (t.communication_disabled_until) { t.communication_disabled_until = null; S.client.guilds.cache.get(GUILD_ID).members._add(S.clone(t)); }
+  S.bans.delete(IDS.OUTSIDER);
+};
+
+function storageSnapshot() {
+  const dir = process.env.DATA_DIR;
+  const out = {};
+  for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+    if (!f.endsWith('.json') || f.includes('.bak') || f.includes('.tmp')) continue;
+    try { out[f] = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (error) { S.problem(`Saved file ${f} can't be read back: ${error.message}`); }
+  }
+  return out;
+}
+
+async function finish(extra = {}) {
+  await idle(300, 20000);
+  const report = { mode, results, problems: S.problems, storage: storageSnapshot(), registered: S.registered || 0, posted: {}, ...extra,
+    logFile: fs.existsSync(path.join(process.env.LOG_DIR, 'ticket.log')), errorsLogged: botLog.filter(l => /\] (ERROR|WARN) \[Groovix\]/.test(l)) };
+  for (const [id, list] of S.messages) if (list.length && S.channels.has(id)) report.posted[`#${S.channels.get(id).name}`] = list.filter(m => !m.author.bot || m.author.id === BOT_ID || m.webhook_id).map(m => `${m.author.username}: ${(m.content || (m.embeds[0] && (m.embeds[0].title || m.embeds[0].description || '')) || (m.attachments[0] && m.attachments[0].filename) || '').replace(/\s+/g, ' ').slice(0, 70)}${m.components.length ? ' [buttons]' : ''}`);
+  fs.writeFileSync(reportFile, JSON.stringify(report, null, 1));
+  const save = () => { try { S.saveState(); } catch (error) { realLog(`Could not save the pretend server: ${error.message}`); } };
+  // Stop the way the host's Stop button does, so the bot's own "save before stopping" runs.
+  process.exit = (code) => { save(); fs.writeFileSync(`${reportFile}.exit`, String(code ?? 0)); realExit(code ?? 0); };
+  process.emit('SIGTERM');
+  setTimeout(() => { fs.writeFileSync(`${reportFile}.exit`, 'hung'); realExit(3); }, 15000);
+}
+
+S.onReady = async (client) => {
+  try {
+    await scenario(mode === 'full' ? 'Start the bot (first start, empty disk: no logs folder, no storage folder)' : mode === 'restart' ? 'Start the bot again (same storage folder)' : mode === 'wiped' ? 'Start the bot after the storage folder was deleted' : 'Start the bot after the storage folder AND the Discord backup were deleted', async () => {
+      await idle(2500, 90000);
+      if (!S.registered) S.problem('No slash commands were registered with Discord.');
+      if ((S.registeredNames || []).includes('transfer')) S.problem('/transfer is still registered as its own command.');
+      if (!(S.registeredNames || []).includes('ticket')) S.problem('/ticket was not registered.');
+      // the bio belongs to the owner: the bot must never write it. The status is set on start.
+      if (S.bioWrites) S.problem(`The bot wrote its bio ${S.bioWrites} time(s). The bio is typed by hand in the Developer Portal and must be left alone.`);
+      if (!(S.statuses || []).length) S.problem('No status was set on start.');
+      return `${client.commands.size} commands loaded, ${S.registered} registered, ${[...S.messages.values()].reduce((n, l) => n + l.length, 0)} messages in the server`;
+    });
+    if (mode === 'restart' || mode === 'wiped') {
+      await scenario(mode === 'restart' ? 'A message sent before the restart is deleted: the log still shows its text and who wrote it' : 'Storage was lost: the bot read the channels again on start, so a deleted old message is still logged with its text', async () => {
+        const Memory = require(path.join(ROOT, 'utils/messageMemory.js'));
+        const text = mode === 'restart' ? 'REMEMBER-ME after the restart' : 'REMEMBER-ME after the storage folder was lost';
+        const author = mode === 'restart' ? IDS.MEMBER : IDS.MOD;
+        const old = S.messages.get(GENERAL).find(m => m.content === text);
+        if (!old) { S.problem('The pretend server lost the test message.'); return ''; }
+        if (client.channels.cache.get(GENERAL).messages.cache.has(old.id)) S.problem('The test is not fair: Discord.js still had the message in memory.');
+        if (!Memory.recall(old.id)) S.problem(`The message "${text}" is not in the bot's saved copy after the ${mode === 'restart' ? 'restart' : 'loss of the storage folder'}.`);
+        S.messages.get(GENERAL).splice(S.messages.get(GENERAL).indexOf(old), 1);
+        S.act('MessageDelete', { id: old.id, channel_id: GENERAL, guild_id: GUILD_ID });
+        await sleep(900); await idle(300);
+        const logs = [...S.channels.values()].find(c => c.name === 'message-logs' && c.parent_id === process.env.SERVER_LOGS_CATEGORY_ID);
+        const entry = logs && [...S.messages.get(logs.id)].reverse().map(m => (m.embeds || [])[0]).find(e => e && e.title === '🗑️ Message deleted' && e.description === text);
+        if (!entry) { S.problem(`The message log has no "Message deleted" entry with the text "${text}".`); return ''; }
+        if (!JSON.stringify(entry.fields).includes(`<@${author}>`)) S.problem('The deleted-message entry does not name the author.');
+        if (!/^Groovix \| Message Logs/.test(entry.footer.text)) S.problem(`The entry footer is "${entry.footer.text}".`);
+        if (Memory.recall(old.id)) S.problem('A deleted message stayed in the saved copy.');
+        return `logged: "${entry.description}" by <@${author}>`;
+      });
+      await scenario(mode === 'restart' ? 'The giveaway left running is still running after the restart, with its entries, and Enter still works' : 'The giveaway came back from the Discord backup, and ends by itself once its time is up', async () => {
+        const G = require(path.join(ROOT, 'utils/giveaways.js'));
+        const g = G.list(GUILD_ID, { active: true }).find(x => x.prize === 'Restart Prize');
+        if (!g) { S.problem('The giveaway that was running before the bot stopped is gone.'); return ''; }
+        const message = () => S.messages.get(GIVEAWAYS).find(m => m.id === g.id);
+        const before = g.entries.length;
+        if (mode === 'restart') {
+          if (before !== 2) S.problem(`The giveaway had 2 entries before the restart and has ${before} after.`);
+          const it = send(3, IDS.TARGET, GIVEAWAYS, { custom_id: 'gw:enter', component_type: 2 }, message());
+          await settle(it, 'Giveaway ➜ Enter after a restart');
+          await idle(200);
+          const label = message().components[0].components[0].label;
+          if (G.get(g.id).entries.length !== 3 || label !== 'Enter (3)') S.problem(`Entering after a restart did not count: ${G.get(g.id).entries.length} entries saved, button says "${label}".`);
+          return `entries before the restart: ${before}, after one more person entered: ${G.get(g.id).entries.length}, button: "${label}"`;
+        }
+        if (before !== 3) S.problem(`The giveaway had 3 entries before the storage folder was lost and has ${before} after.`);
+        G.get(g.id).endsAt = Date.now() - 1000; // its time ran out
+        await G.sweep(client);
+        await idle(400);
+        const m = message();
+        const button = m.components[0].components[0];
+        if (!G.get(g.id).ended) S.problem('A giveaway whose time ran out was not ended.');
+        if (m.embeds[0].color !== 0x2b2d31 || !button.disabled || button.label !== 'Giveaway Ended') S.problem('The ended giveaway is not dark slate with its button switched off.');
+        const won = S.messages.get(GIVEAWAYS).find(x => x.author.id === BOT_ID && /^Congratulations <@\d+>! You won \*\*Restart Prize\*\*!$/.test(x.content));
+        if (!won) S.problem('The winner was not announced under the giveaway.');
+        return `entries kept: ${before}, ended by itself, ${won ? `"${won.content}"` : 'no announcement'}`;
+      });
+    }
+    if (mode !== 'full') return finish();
+
+    const guild = client.guilds.cache.get(GUILD_ID);
+    const commands = [...client.commands.values()].map(c => ({ ...c.data.toJSON(), id: S.snow() })).sort((a, b) => a.name.localeCompare(b.name));
+    const STAMP = / \| \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/; // the time at the end of a footer
+    const label = foot => String((foot || {}).text || '').replace(STAMP, '');
+    const stamped = e => !!e && !e.timestamp && STAMP.test(String((e.footer || {}).text || ''));
+    const messagesIn = key => S.messages.get(process.env[key]) || [];
+    const panelIn = key => [...messagesIn(key)].reverse().find(m => m.author.id === BOT_ID && m.components.length);
+
+    // --- things that happen by themselves ---
+    await scenario('A new member joins: gets Unverified and a welcome message', async () => {
+      S.user(IDS.NEWBIE, 'newbie');
+      S.join(IDS.NEWBIE);
+      await until(() => messagesIn('WELCOME_CHANNEL_ID').length > 0);
+      const m = S.members.get(IDS.NEWBIE);
+      if (!m.roles.includes(process.env.UNVERIFIED_ROLE_ID)) S.problem('The new member was not given the Unverified role.');
+      const welcome = messagesIn('WELCOME_CHANNEL_ID').at(-1);
+      if (!welcome) S.problem('No welcome message was posted.');
+      else if (/member\s*(count|#)|\b\d+(st|nd|rd|th) member/i.test(JSON.stringify(welcome.embeds))) S.problem('The welcome message still shows a member count.');
+      if (welcome && (label(welcome.embeds[0].footer) !== 'Groovix | Welcome' || !stamped(welcome.embeds[0]))) S.problem(`The welcome footer should read "Groovix | Welcome | date time" but says "${(welcome.embeds[0].footer || {}).text}".`);
+      return welcome ? `welcome: "${(welcome.embeds[0]?.description || welcome.content).replace(/\s+/g, ' ').slice(0, 70)}"` : '';
+    });
+    await scenario('The new member presses Verify and gets the Member role', async (trail) => {
+      const panel = panelIn('VERIFY_CHANNEL_ID');
+      if (!panel) { S.problem('There is no verification message in the verify channel.'); return ''; }
+      if (!/gain access to other channels/.test(JSON.stringify(panel.embeds))) S.problem('The verification text does not say "gain access to other channels".');
+      const state = { done: new Set(), clicks: 0, limit: 1, depth: 0, trail };
+      await explore({ touchedMessages: [panel] }, IDS.NEWBIE, 'Verify', state);
+      // The check asks for one named emoji out of five: first press a wrong one (must be refused), then the right one.
+      const { CHOICES } = require(path.join(ROOT, 'utils/verify.js'));
+      const press = async (wrong) => {
+        const challenge = [...S.hidden.values()].reverse().find(m => /press the \*\*/.test(m.content) && clickables(m).length);
+        if (!challenge) { S.problem('Pressing Verify did not show the quick check.'); return; }
+        const asked = challenge.content.match(/press the \*\*(.+?)\*\*/)[1];
+        const emoji = (CHOICES.find(c => c[1] === asked) || [])[0];
+        const buttons = challenge.components[0].components;
+        const right = buttons.find(b => b.emoji && b.emoji.name === emoji);
+        if (!right) { S.problem(`The check asked for "${asked}" but no button shows it.`); return; }
+        const target = wrong ? buttons.find(b => b !== right) : right;
+        const it = send(3, IDS.NEWBIE, challenge.channel_id, { custom_id: target.custom_id, component_type: 2 }, challenge);
+        await settle(it, `Verify ➜ press the ${wrong ? 'wrong' : 'right'} emoji`);
+        trail.push(`  press the ${wrong ? 'wrong' : 'right'} emoji → ${describe(it)}`);
+        S.hidden.delete(challenge.id);
+      };
+      await press(true);
+      await idle(100);
+      if (S.members.get(IDS.NEWBIE).roles.includes(process.env.MEMBER_ROLE_ID)) S.problem('A wrong answer to the check still verified the member.');
+      const retry = send(3, IDS.NEWBIE, panel.channel_id, clickables(panel)[0].data, panel);
+      await settle(retry, 'Verify ➜ press Verify again after a wrong answer');
+      await press(false);
+      await idle(100);
+      const roles = S.members.get(IDS.NEWBIE).roles;
+      if (!roles.includes(process.env.MEMBER_ROLE_ID)) S.problem('After verifying, the member does not have the Member role.');
+      if (roles.includes(process.env.UNVERIFIED_ROLE_ID)) S.problem('After verifying, the member still has the Unverified role.');
+      const again = send(3, IDS.NEWBIE, panel.channel_id, clickables(panel)[0].data, panel);
+      await settle(again, 'Verify ➜ press Verify when already verified');
+      trail.push(`  press Verify again → ${describe(again)}`);
+      if (clickables(again.reply || {}).length) S.problem('An already verified member was offered verification again.');
+      return `roles now: ${roles.map(r => S.roles.get(r).name).join(', ')}; pressing Verify again: ${describe(again)}`;
+    });
+    await scenario('A customer vouches for a hoster in the vouch channel', async () => {
+      const vouched = n => messagesIn('VOUCH_CHANNEL_ID').filter(m => m.author.id === BOT_ID && /now has/.test(m.content + JSON.stringify(m.embeds))).length >= n;
+      S.userMessage(process.env.VOUCH_CHANNEL_ID, IDS.MEMBER, `<@${IDS.HOSTER}> 10/10 services`);
+      await until(() => vouched(1));
+      S.userMessage(process.env.VOUCH_CHANNEL_ID, IDS.NEWBIE, `<@${IDS.HOSTER}> fast and friendly`);
+      await until(() => vouched(2));
+      await sleep(2500); await idle(200); // the note is moved to the bottom a moment after the last vouch
+      const counts = require(path.join(ROOT, 'utils/vouches.js')).sortedCounts();
+      const mine = counts.find(([id]) => id === IDS.HOSTER);
+      if (!mine || mine[1] !== 2) S.problem(`Two vouches were posted but the saved count is ${mine ? mine[1] : 'missing'}.`);
+      const sticky = messagesIn('VOUCH_CHANNEL_ID').filter(m => m.author.id === BOT_ID && /How To Vouch/.test(JSON.stringify(m)));
+      if (sticky.length !== 1) S.problem(`There should be exactly one "How To Vouch" note at the bottom, found ${sticky.length}.`);
+      return `hoster count: ${mine ? mine[1] : '—'}, sticky notes in channel: ${sticky.length}`;
+    });
+    await scenario('Someone writes in the spam trap: banned for good, counter goes up', async () => {
+      S.userMessage(process.env.HONEYPOT_CHANNEL_ID, IDS.SPAMMER, 'free nitro https://scam.example');
+      await until(() => { const p = panelIn('HONEYPOT_CHANNEL_ID'); return p && /Trapped: 1\b/.test(p.components[0].components[0].label); });
+      if (!S.bans.has(IDS.SPAMMER)) S.problem('The account that wrote in the spam trap was not banned.');
+      const banned = messagesIn('EXIT_CHANNEL_ID').at(-1);
+      const bannedText = banned ? JSON.stringify(banned.embeds) : '';
+      if (!banned) S.problem('No banned message was posted in the exit channel for the trapped account.');
+      else if (!/has been banned/.test(bannedText) || !/Reason:\*\* Spam trap/.test(bannedText) || !/Groovix \| Banned/.test(bannedText)) S.problem(`The banned message in the exit channel is wrong: ${bannedText.slice(0, 200)}`);
+      const panel = panelIn('HONEYPOT_CHANNEL_ID');
+      const button = panel && panel.components[0].components[0];
+      if (!button || !/Trapped: 1\b/.test(button.label) || !button.disabled) S.problem(`The trap button should read "Trapped: 1" and not be clickable. It reads: ${button ? button.label : 'no button'}.`);
+      if (panel && !/Groovix \| Trapper/.test(JSON.stringify(panel.embeds))) S.problem('The trap message footer is not "Groovix | Trapper".');
+      S.userMessage(process.env.HONEYPOT_CHANNEL_ID, IDS.OWNER, 'testing my own trap');
+      await idle(200);
+      if (S.bans.has(IDS.OWNER)) S.problem('The server owner was banned by the trap.');
+      return `button: "${button ? button.label : '—'}"`;
+    });
+    await scenario('Someone floods a channel with messages: timed out', async () => {
+      tidy();
+      for (let i = 0; i < 9; i++) { S.userMessage(GENERAL, IDS.TARGET, 'BUY NOW BUY NOW'); await sleep(5); }
+      await until(() => S.members.get(IDS.TARGET) && S.members.get(IDS.TARGET).communication_disabled_until);
+      const t = S.members.get(IDS.TARGET);
+      if (!t || !t.communication_disabled_until) S.problem('The member who flooded the channel was not timed out.');
+      return t && t.communication_disabled_until ? 'timed out' : '';
+    });
+    await scenario('An admin undoes two protective actions: the flood timeout is removed and the trapped account is unbanned', async () => {
+      const log = [...S.channels.values()].find(c => c.name === 'security-log');
+      const entries = () => (log ? S.messages.get(log.id) || [] : []);
+      const numberOf = title => { const m = [...entries()].reverse().find(x => x.embeds[0] && x.embeds[0].title && x.embeds[0].title.includes(title)); const n = m && /Incident #(\d+)/.exec(m.embeds[0].footer.text); return n ? Number(n[1]) : null; };
+      const undo = async (id, userId = IDS.OWNER) => {
+        const it = send(2, userId, GENERAL, { id: S.snow(), name: 'incidents', type: 1, options: [{ name: 'undo', type: 1, options: [{ name: 'id', type: 4, value: id }, { name: 'reason', type: 3, value: 'False alarm, checked by the owner' }] }], resolved: {} });
+        await settle(it, '/incidents undo'); await idle(300); return it;
+      };
+      const spam = numberOf('Spam stopped'); const trap = numberOf('trapped and banned');
+      if (!spam || !trap) { S.problem('The spam and spam trap incidents are not in the security log, so they cannot be undone.'); return ''; }
+      await undo(spam, IDS.MEMBER);
+      if (!S.members.get(IDS.TARGET).communication_disabled_until) S.problem('A normal member was able to undo a protective action.');
+      await undo(spam);
+      if (S.members.get(IDS.TARGET).communication_disabled_until) S.problem('/incidents undo did not remove the timeout.');
+      await undo(trap);
+      if (S.bans.has(IDS.SPAMMER)) S.problem('/incidents undo did not unban the trapped account.');
+      const logged = entries().filter(x => x.embeds[0] && /Protective action undone/.test(x.embeds[0].title || '')).length;
+      if (logged !== 2) S.problem(`Each undo must be written to the security log once; found ${logged}.`);
+      await undo(trap);
+      if (entries().filter(x => x.embeds[0] && /Protective action undone/.test(x.embeds[0].title || '')).length !== 2) S.problem('The same incident could be undone twice.');
+      return `timeout removed, account unbanned, ${logged} undo entries in the security log`;
+    });
+    await scenario('A member posts a link and normal chat (must not be punished)', async () => {
+      tidy();
+      S.userMessage(GENERAL, IDS.MEMBER, 'hello everyone, how are you?');
+      S.userMessage(GENERAL, IDS.MOD, 'our invite is https://discord.gg/xb360');
+      await idle(200);
+      if (!S.members.has(IDS.MEMBER) || S.members.get(IDS.MEMBER).communication_disabled_until) S.problem('A member was punished for a normal message.');
+      return 'nobody punished';
+    });
+    await scenario('A member boosts the server: thank-you in the booster channel only', async () => {
+      const before = [...S.messages.values()].reduce((n, l) => n + l.length, 0);
+      S.boost(IDS.MEMBER);
+      await until(() => messagesIn('BOOSTER_CHANNEL_ID').length > 0);
+      const thanks = messagesIn('BOOSTER_CHANNEL_ID').at(-1);
+      if (!thanks) S.problem('No thank-you message was posted in the booster channel.');
+      const after = [...S.messages.values()].reduce((n, l) => n + l.length, 0);
+      if (after - before > 1) S.problem(`The boost produced ${after - before} messages; it should be one, in the booster channel.`);
+      return thanks ? `"${(thanks.embeds[0]?.description || thanks.embeds[0]?.title || thanks.content).replace(/\s+/g, ' ').slice(0, 70)}"` : '';
+    });
+    await scenario('A member leaves: exit message', async () => {
+      const exitsBefore = messagesIn('EXIT_CHANNEL_ID').length;
+      S.removeMember(IDS.NEWBIE, { by: IDS.NEWBIE });
+      await until(() => messagesIn('EXIT_CHANNEL_ID').length > exitsBefore);
+      if (messagesIn('EXIT_CHANNEL_ID').length === exitsBefore) S.problem('No exit message was posted.');
+      const bye = messagesIn('EXIT_CHANNEL_ID').at(-1);
+      if (!bye) S.problem('No exit message was posted.');
+      else if (label(bye.embeds[0].footer) !== 'Groovix | Exit' || !stamped(bye.embeds[0])) S.problem(`The exit message footer should read "Groovix | Exit | date time" but says "${(bye.embeds[0].footer || {}).text}".`);
+      return bye ? `"${(bye.embeds[0]?.description || bye.content).replace(/\s+/g, ' ').slice(0, 70)}"` : '';
+    });
+    await scenario('The next person to join and leave gets a different welcome and exit message', async () => {
+      const text = m => m.embeds[0]?.description || '';
+      const id = S.snow();
+      const before = { welcome: messagesIn('WELCOME_CHANNEL_ID').length, exit: messagesIn('EXIT_CHANNEL_ID').length };
+      const firstWelcome = text(messagesIn('WELCOME_CHANNEL_ID').at(-1)).replaceAll('newbie', '');
+      const firstExit = text(messagesIn('EXIT_CHANNEL_ID').at(-1)).replaceAll('newbie', '');
+      S.user(id, 'secondguest');
+      S.join(id);
+      await until(() => messagesIn('WELCOME_CHANNEL_ID').length > before.welcome);
+      S.removeMember(id, { by: id });
+      await until(() => messagesIn('EXIT_CHANNEL_ID').length > before.exit);
+      const welcome = text(messagesIn('WELCOME_CHANNEL_ID').at(-1));
+      const bye = text(messagesIn('EXIT_CHANNEL_ID').at(-1));
+      if (messagesIn('WELCOME_CHANNEL_ID').length === before.welcome) S.problem('No welcome message for the second person.');
+      if (messagesIn('EXIT_CHANNEL_ID').length === before.exit) S.problem('No exit message for the second person.');
+      if (welcome.replaceAll('secondguest', '') === firstWelcome) S.problem('The second welcome message has the same wording as the first.');
+      if (bye.replaceAll('secondguest', '') === firstExit) S.problem('The second exit message has the same wording as the first.');
+      for (const line of [welcome, bye]) {
+        if (!line.includes('secondguest')) S.problem(`"${line}" does not show the username.`);
+        if (/<@|\{|\d/.test(line)) S.problem(`"${line}" shows something other than the username.`);
+      }
+      return `welcome: "${welcome.slice(0, 50)}" exit: "${bye.slice(0, 50)}"`;
+    });
+
+    await scenario('Server rules: one clean branded message with every rule', async () => {
+      const panels = messagesIn('RULES_CHANNEL_ID').filter(m => m.author.id === BOT_ID && m.embeds.some(e => e.footer?.text === 'Groovix | Rules'));
+      if (panels.length !== 1) { S.problem(`There should be exactly one rules message, found ${panels.length}.`); return ''; }
+      const embeds = panels[0].embeds;
+      if (embeds.length !== 2) S.problem(`The rules message should have two embeds, found ${embeds.length}.`);
+      const text = JSON.stringify(embeds);
+      for (const required of ['1. Services With Old Gen', '10. Report Rule-Breakers', '12. Follow Discord', '🧠 Reminder', '<#100000000000025000>', '<#100000000000026000>']) {
+        if (!text.includes(required)) S.problem(`The rules message is missing: ${required}`);
+      }
+      const footer = embeds.at(-1)?.footer;
+      if (!footer || footer.text !== 'Groovix | Rules' || !footer.icon_url) S.problem('The rules message does not have the bot avatar and Groovix | Rules footer.');
+      const fields = embeds.flatMap(e => e.fields || []);
+      if (fields.length !== 13) S.problem(`Expected twelve rules plus the reminder, found ${fields.length} fields.`);
+      return `${fields.length - 1} rules in ${embeds.length} embeds, footer: ${footer ? footer.text : 'missing'}`;
+    });
+
+    // --- tickets: a customer opens one from the panel, staff use every /ticket command in it ---
+    let ticketChannel = null;
+    await scenario('A customer opens a ticket from the support panel', async (trail) => {
+      tidy();
+      if (!panelIn('TICKET_PANEL_CHANNEL_ID')) { // the panel is posted once with /ticket panel, in the support channel
+        const it = send(2, IDS.OWNER, process.env.TICKET_PANEL_CHANNEL_ID, { id: S.snow(), name: 'ticket', type: 1, options: [{ name: 'panel', type: 1, options: [] }], resolved: {} });
+        await settle(it, '/ticket panel');
+        trail.push(`  /ticket panel → ${describe(it)}`);
+        await idle(200);
+      }
+      const panel = panelIn('TICKET_PANEL_CHANNEL_ID');
+      if (!panel) { S.problem('There is no ticket panel in the support channel.'); return ''; }
+      S.created = [];
+      const state = { done: new Set(), clicks: 0, limit: 6, depth: 3, trail };
+      await explore({ touchedMessages: [panel] }, IDS.MEMBER, 'Ticket panel', state);
+      await idle(300);
+      ticketChannel = (S.created || []).find(id => S.channels.get(id) && S.channels.get(id).parent_id === process.env.TICKET_CATEGORY_ID) || null;
+      if (!ticketChannel) S.problem('Pressing the ticket panel did not create a ticket channel.');
+      if (ticketChannel && !/^(oldgen|nextgen|support)-customer-\d{4}$/.test(S.channels.get(ticketChannel).name)) S.problem(`The ticket channel is named #${S.channels.get(ticketChannel).name}, not oldgen-user-count, nextgen-user-count or support-user-count.`);
+      return ticketChannel ? `ticket channel #${S.channels.get(ticketChannel).name} created` : '';
+    });
+    const ticket = commands.find(c => c.name === 'ticket');
+    if (ticketChannel && ticket) {
+      await scenario('Staff press the buttons inside the ticket (claim and the rest, not close)', async (trail) => {
+        const state = { done: new Set(), clicks: 0, limit: 8, depth: 2, trail, skip: /close|delete/i };
+        for (const m of [...S.messages.get(ticketChannel)]) if (m.author.id === BOT_ID) await explore({ touchedMessages: [m] }, IDS.MOD, 'Ticket buttons', state);
+        return `${state.clicks} step(s)`;
+      });
+      await scenario('Claims: a hoster unclaims their own ticket, another hoster can\'t, a moderator can, and /ticket transfer hands it over', async (trail) => {
+        const memberRole = process.env.MEMBER_ROLE_ID;
+        S.user(HOSTER_TWO, 'hoster.two'); S.restore(HOSTER_TWO, [process.env.OLD_GEN_HOSTER_ROLE_ID, memberRole]);
+        const saved = () => require(path.join(ROOT, 'utils/store.js')).read('tickets').tickets[ticketChannel];
+        const card = () => [...S.messages.get(ticketChannel)].reverse().find(m => (m.components || []).some(r => r.components.some(c => c.custom_id === 'tk:claim')));
+        const press = async (userId, id, what) => {
+          const it = send(3, userId, ticketChannel, { custom_id: id, component_type: 2 }, card());
+          await settle(it, `Ticket ➜ ${what}`); await idle(150);
+          const said = String((it.reply && it.reply.content) || '');
+          trail.push(`  ${what} → "${said.slice(0, 90)}"`);
+          return said;
+        };
+        const slash = async (userId, toId, what) => {
+          const resolved = { users: { [toId]: S.users.get(toId) }, members: { [toId]: { ...noUser(S.members.get(toId)), permissions: permsOf(toId) } } };
+          const it = send(2, userId, ticketChannel, { id: S.snow(), name: 'ticket', type: 1, options: [{ name: 'transfer', type: 1, options: [{ name: 'user', type: 6, value: toId }, { name: 'reason', type: 3, value: 'Going offline' }] }], resolved });
+          await settle(it, what); await idle(150);
+          const said = String((it.reply && it.reply.content) || '');
+          trail.push(`  ${what} → "${said.slice(0, 90)}"`);
+          return said;
+        };
+        if (saved().claimedBy) await press(IDS.OWNER, 'tk:unclaim', 'the owner clears the claim left by the last step');
+        await press(IDS.HOSTER, 'tk:claim', 'hoster claims the ticket');
+        if (saved().claimedBy !== IDS.HOSTER) S.problem('A hoster could not claim the ticket.');
+        const refused = await press(HOSTER_TWO, 'tk:unclaim', 'another hoster presses Unclaim');
+        if (saved().claimedBy !== IDS.HOSTER || !/Owner, Co-Owner, Admin or Moderator/.test(refused)) S.problem('Another hoster was able to unclaim a ticket they did not claim.');
+        const blocked = await slash(HOSTER_TWO, HOSTER_TWO, 'another hoster tries /ticket transfer to take the ticket');
+        if (saved().claimedBy !== IDS.HOSTER || !/Only they, or an Owner/.test(blocked)) S.problem('Another hoster was able to take a claimed ticket with /ticket transfer.');
+        await press(IDS.HOSTER, 'tk:unclaim', 'the hoster unclaims their own ticket');
+        if (saved().claimedBy) S.problem('A hoster could not unclaim their own ticket.');
+        await press(IDS.HOSTER, 'tk:claim', 'hoster claims it again');
+        await slash(IDS.HOSTER, HOSTER_TWO, 'the hoster hands it over with /ticket transfer');
+        if (saved().claimedBy !== HOSTER_TWO) S.problem('/ticket transfer did not hand the ticket to the other hoster.');
+        if (!/Claimed by/.test(JSON.stringify(card().embeds)) || !JSON.stringify(card().embeds).includes(HOSTER_TWO)) S.problem('The order card does not show the new hoster after /ticket transfer.');
+        const logged = messagesIn('TICKET_LOG_CHANNEL_ID').some(m => (m.embeds[0] || {}).title === '🎫 Ticket Transferred' && m.embeds[0].fields.some(f => f.name === 'Reason' && f.value === 'Going offline'));
+        if (!logged) S.problem('The transfer and its reason were not written to the ticket logs channel.');
+        await press(IDS.MOD, 'tk:unclaim', 'a moderator unclaims the other hoster\'s ticket');
+        if (saved().claimedBy) S.problem('A moderator could not unclaim someone else\'s ticket.');
+        return `ticket logs channel #${S.channels.get(process.env.TICKET_LOG_CHANNEL_ID).name}: ${messagesIn('TICKET_LOG_CHANNEL_ID').length} entries`;
+      });
+      S.userMessage(ticketChannel, IDS.MEMBER, 'Hi, I would like the old gen service please.');
+      S.userMessage(ticketChannel, IDS.MOD, 'Sure, one moment.');
+      await idle(150);
+      for (const sub of ['add', 'remove', 'rename', 'stats', 'list', 'transfer', 'transcript', 'blacklist', 'panel']) {
+        if (!ticket.options.some(o => o.name === sub)) continue;
+        await runCommand(ticket, sub, { all: true, channelId: ticketChannel, userId: IDS.OWNER, crawl: { skip: /close|delete/i, limit: 6 } });
+        if (sub === 'blacklist') {
+          for (const action of ['check', 'remove']) {
+            fixed['ticket blacklist.action'] = action;
+            await runCommand(ticket, sub, { all: true, channelId: ticketChannel, label: `/ticket blacklist (${action})`, crawl: { limit: 4 } });
+          }
+          delete fixed['ticket blacklist.action'];
+        }
+        tidy();
+      }
+      await runCommand(ticket, 'close', { all: true, channelId: ticketChannel, crawl: { limit: 8, depth: 3, skip: /tk:reopen|tk:delete/ } });
+      await scenario('Staff reopen the closed ticket with the Open button', async (trail) => {
+        await idle(400, 20000);
+        const closed = [...S.messages.get(ticketChannel)].reverse().find(m => clickables(m).some(c => c.data.custom_id === 'tk:reopen'));
+        if (!closed) { S.problem('The closed ticket has no Open button.'); return ''; }
+        const it = send(3, IDS.OWNER, ticketChannel, { custom_id: 'tk:reopen', component_type: 2 }, closed);
+        await settle(it, 'Ticket ➜ press Open');
+        await idle(300);
+        const saved = require(path.join(ROOT, 'utils/store.js')).read('tickets').tickets[ticketChannel];
+        if (!saved || saved.closed) S.problem('Pressing Open did not reopen the ticket.');
+        return saved && !saved.closed ? 'ticket is open again' : '';
+      });
+      await runCommand(ticket, 'close', { all: true, channelId: ticketChannel, label: '/ticket close (again, after reopening)', crawl: { limit: 0 } });
+      await scenario('After closing: transcript saved, then staff press Delete and the channel is removed', async (trail) => {
+        await idle(600, 20000);
+        const transcripts = messagesIn('TICKET_TRANSCRIPT_CHANNEL_ID');
+        if (!transcripts.length) S.problem('Closing the ticket did not post a transcript.');
+        const withDelete = [...S.messages.get(ticketChannel)].reverse().find(m => clickables(m).some(c => /delete/i.test(`${c.label} ${c.data.custom_id}`)));
+        if (!withDelete) { S.problem('The closed ticket has no Delete button.'); return ''; }
+        const button = clickables(withDelete).find(c => /delete/i.test(`${c.label} ${c.data.custom_id}`));
+        const it = send(3, IDS.OWNER, ticketChannel, button.data, withDelete);
+        await settle(it, 'Ticket ➜ press Delete');
+        trail.push(`  press "${button.label}" → ${describe(it)}`);
+        await until(() => !S.channels.has(ticketChannel), 8000);
+        if (S.channels.has(ticketChannel)) S.problem('Pressing Delete did not remove the ticket channel.');
+        const T = require(path.join(ROOT, 'utils/store.js')).read('tickets');
+        if (Object.keys(T.tickets || {}).includes(ticketChannel)) S.problem('The deleted ticket is still listed as open in the saved data.');
+        return `${transcripts.length} transcript message(s), ticket channel ${S.channels.has(ticketChannel) ? 'still there' : 'removed'}, ticket number kept: ${JSON.stringify(T.counters)}`;
+      });
+    }
+    await scenario('A /ticket command used outside a ticket channel is refused politely', async () => {
+      const it = send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'ticket', type: 1, options: [{ name: 'rename', type: 1, options: [{ name: 'new-name', type: 3, value: 'x' }] }], resolved: {} });
+      await settle(it, '/ticket rename in #general');
+      return describe(it);
+    });
+
+    // --- every other slash command, twice where it has optional settings ---
+    const sample = S.mkMessage(GENERAL, { embeds: [{ title: 'Sample embed', description: 'Used by /embedextract' }] }, [], S.users.get(BOT_ID));
+    S.messages.get(GENERAL).push(sample);
+    fixed.message_url = `https://discord.com/channels/${GUILD_ID}/${GENERAL}/${sample.id}`;
+    const slow = { embedcreator: { limit: 60, depth: 2 }, inrole: { limit: 30, depth: 3 }, incidents: { limit: 30, depth: 2 }, counts: { limit: 20, depth: 3 }, webhook: { limit: 12, depth: 3 }, poll: { limit: 20, depth: 1 } };
+    for (const json of commands) {
+      if (json.name === 'ticket') continue;
+      const subs = (json.options || []).filter(o => o.type === 1).map(o => o.name);
+      for (const sub of subs.length ? subs : [null]) {
+        const defs = sub ? json.options.find(o => o.name === sub).options || [] : json.options || [];
+        for (const all of defs.some(o => !o.required) ? [true, false] : [true]) {
+          tidy();
+          const where = json.name === 'vouch' ? process.env.VOUCH_CHANNEL_ID : GENERAL;
+          if (['unmute', 'untimeout'].includes(json.name)) { // someone has to be timed out first
+            const t = S.members.get(IDS.TARGET);
+            t.communication_disabled_until = new Date(Date.now() + 600000).toISOString();
+            S.client.guilds.cache.get(GUILD_ID).members._add(S.clone(t));
+          }
+          if (json.name === 'counts' && sub === 'check' && all) { // make the saved count disagree with the channel
+            const V = require(path.join(ROOT, 'utils/vouches.js'));
+            V.addVouch(IDS.HOSTER); V.addVouch(IDS.HOSTER);
+          }
+          if (json.name === 'unban') { S.user(IDS.OUTSIDER, 'outsider'); S.bans.set(IDS.OUTSIDER, { user: S.users.get(IDS.OUTSIDER), reason: 'test' }); }
+          await runCommand(json, sub, { all, channelId: where, crawl: slow[json.name] || {} });
+        }
+      }
+    }
+    // The same moderation commands used by a moderator on someone they may not touch.
+    for (const name of ['ban', 'kick', 'timeout']) {
+      const json = commands.find(c => c.name === name);
+      if (!json) continue;
+      fixed[`${name}.target`] = IDS.OWNER;
+      await runCommand(json, null, { all: true, userId: IDS.MOD, label: `/${name} by a moderator against the owner (must be refused)`, crawl: { limit: 0 } });
+      delete fixed[`${name}.target`];
+      if (!S.members.has(IDS.OWNER) || S.members.get(IDS.OWNER).communication_disabled_until) S.problem(`/${name} let a moderator punish the server owner.`);
+    }
+
+    // --- polls: vote, change a vote, the voters-only role, closing and the result ---
+    await scenario('A poll: members vote, change their vote, staff end it and the result is announced', async (trail) => {
+      tidy();
+      const Polls = require(path.join(ROOT, 'utils/polls.js'));
+      const before = new Set(Polls.list(GUILD_ID).map(p => p.id));
+      const memberRole = process.env.MEMBER_ROLE_ID;
+      const options = [['question', 3, 'Old gen or next gen?'], ['option1', 3, 'Old gen'], ['option2', 3, 'Next gen'], ['voters', 8, memberRole]].map(([name, type, value]) => ({ name, type, value }));
+      const it = send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'poll', type: 1, options: [{ name: 'create', type: 1, options }], resolved: { roles: { [memberRole]: S.roles.get(memberRole) } } });
+      await settle(it, '/poll create');
+      const poll = Polls.list(GUILD_ID).find(p => !before.has(p.id));
+      if (!poll || !poll.messageId) { S.problem('/poll create did not post a poll.'); return ''; }
+      const message = () => S.messages.get(GENERAL).find(m => m.id === poll.messageId);
+      if (!/Groovix \| Polls/.test(JSON.stringify(message().embeds))) S.problem('The poll footer is not "Groovix | Polls".');
+      if (!message().embeds[0].footer.icon_url) S.problem('The poll footer has no bot avatar.');
+      const press = async (userId, customId, what) => {
+        const next = send(3, userId, GENERAL, { custom_id: customId, component_type: 2 }, message());
+        await settle(next, `Poll ➜ ${what}`);
+        const said = (next.followups || []).at(-1) || next.reply;
+        trail.push(`  ${what} → "${String((said && said.content) || '').slice(0, 80)}"`);
+        return String((said && said.content) || '');
+      };
+      await press(IDS.MEMBER, `poll:v:${poll.id}:0`, 'customer votes Old gen');
+      await press(IDS.MOD, `poll:v:${poll.id}:1`, 'moderator votes Next gen');
+      await press(IDS.MEMBER, `poll:v:${poll.id}:1`, 'customer changes to Next gen');
+      let t = Polls.tally(Polls.get(poll.id));
+      if (t.counts.join(',') !== '0,2' || t.voters !== 2) S.problem(`Two people voted Next gen (one after changing their mind) but the poll counts ${t.counts.join(' / ')} from ${t.voters} voter(s).`);
+      if (!/100%/.test(message().embeds[0].description)) S.problem('The poll message does not show the live result.');
+      // someone without the voters role
+      S.user(IDS.OUTSIDER, 'outsider'); S.join(IDS.OUTSIDER, [process.env.UNVERIFIED_ROLE_ID]);
+      await idle(300);
+      const refused = await press(IDS.OUTSIDER, `poll:v:${poll.id}:0`, 'someone without the voters role tries to vote');
+      t = Polls.tally(Polls.get(poll.id));
+      if (t.voters !== 2 || !/Only members with/.test(refused)) S.problem('Someone without the voters role was able to vote.');
+      const denied = await press(IDS.MEMBER, `poll:end:${poll.id}`, 'a customer presses End poll');
+      if (Polls.get(poll.id).closed || !/Only staff/.test(denied)) S.problem('A normal member was able to end the poll.');
+      await press(IDS.MOD, `poll:end:${poll.id}`, 'a moderator presses End poll');
+      await idle(300);
+      const closed = message();
+      const button = closed.components[0].components[0];
+      if (!Polls.get(poll.id).closed) S.problem('Pressing End poll did not close the poll.');
+      if (closed.components.length !== 1 || !button.disabled) S.problem('A closed poll still has buttons that can be pressed.');
+      if (!/Next gen\*\* won with 2 votes/.test(closed.embeds[0].description)) S.problem('The closed poll does not show the winner.');
+      const announced = S.messages.get(GENERAL).some(m => m.author.id === BOT_ID && (m.embeds[0] || {}).title === '📊 Poll closed' && /Next gen/.test(m.embeds[0].description));
+      if (!announced) S.problem('The poll result was not announced in the channel.');
+      const late = await press(IDS.MEMBER, `poll:v:${poll.id}:0`, 'a vote after closing');
+      if (Polls.tally(Polls.get(poll.id)).counts[0] !== 0) S.problem('A vote was counted after the poll closed.');
+      S.removeMember(IDS.OUTSIDER, { by: IDS.OUTSIDER });
+      return `result: ${Polls.resultLine(Polls.get(poll.id))} · after closing: "${late.slice(0, 40)}"`;
+    });
+    await scenario('A poll whose time ran out is closed by the bot itself', async () => {
+      const Polls = require(path.join(ROOT, 'utils/polls.js'));
+      const options = [['question', 3, 'Quick one?'], ['option1', 3, 'Yes'], ['option2', 3, 'No']].map(([name, type, value]) => ({ name, type, value }));
+      const before = new Set(Polls.list(GUILD_ID).map(p => p.id));
+      const it = send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'poll', type: 1, options: [{ name: 'create', type: 1, options }], resolved: {} });
+      await settle(it, '/poll create');
+      const poll = Polls.list(GUILD_ID).find(p => !before.has(p.id));
+      if (!poll) { S.problem('/poll create did not post a poll.'); return ''; }
+      Polls.update(poll.id, { endsAt: Date.now() - 1000 });
+      await Polls.sweep(client);
+      await idle(300);
+      if (!Polls.get(poll.id).closed) S.problem('A poll that ran out of time was not closed.');
+      // every poll left open by the command run is closed too, so nothing closes itself later in the run
+      for (const p of Polls.list(GUILD_ID, { open: true })) await Polls.close(client, p.id, null);
+      await idle(300);
+      return `poll #${poll.id} closed: ${Polls.resultLine(Polls.get(poll.id))}`;
+    });
+
+    // --- /say: custom emojis typed by name ---
+    await scenario('/say shows a custom emoji typed as :name:', async () => {
+      const it = send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'say', type: 1, options: [{ name: 'text', type: 3, value: 'Welcome :OGServices_Logo: enjoy :not_a_real_emoji:' }], resolved: {} });
+      await settle(it, '/say');
+      await idle(150);
+      const posted = [...S.messages.get(GENERAL)].reverse().find(m => m.author.id === BOT_ID && /^Welcome /.test(m.content));
+      if (!posted || !posted.content.includes('<a:OGServices_Logo:100000000000039000>')) S.problem(`/say did not turn :OGServices_Logo: into the emoji. It posted: ${posted ? posted.content : 'nothing'}`);
+      if (!/not_a_real_emoji/.test(String(it.reply && it.reply.content))) S.problem('/say did not tell the sender which emoji it could not find.');
+      return posted ? `posted: "${posted.content}"` : '';
+    });
+
+    await scenario('/say with an emoji picked from another server shows this server\'s emoji of the same name', async () => {
+      const it = send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'say', type: 1, options: [{ name: 'text', type: 3, value: 'TESTING <:CrowLove:1111111111111111111>\n:crowlove:' }], resolved: {} });
+      await settle(it, '/say');
+      await idle(150);
+      const posted = [...S.messages.get(GENERAL)].reverse().find(m => m.author.id === BOT_ID && /^TESTING /.test(m.content));
+      if (!posted || posted.content !== 'TESTING <:CrowLove:100000000000079000>\n<:CrowLove:100000000000079000>') S.problem(`/say did not use the server's CrowLove emoji. It posted: ${posted ? posted.content : 'nothing'}`);
+      return posted ? `posted: "${posted.content.replace(/\n/g, ' ')}"` : '';
+    });
+
+    await scenario('/say with an emoji from a server the bot is not in: the bot copies it into its own emoji collection, once, and shows it', async () => {
+      const say = async (value) => {
+        const it = send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'say', type: 1, options: [{ name: 'text', type: 3, value }], resolved: {} });
+        await settle(it, '/say'); await idle(200);
+        return it;
+      };
+      const posted = start => [...S.messages.get(GENERAL)].reverse().find(m => m.author.id === BOT_ID && m.content.startsWith(start));
+      const before = S.appEmojiUploads || 0;
+      const first = await say('FARAWAY <:Elsewhere:1222222222222222222> and <a:Spinner:1333333333333333333>');
+      const copies = [...S.appEmojis.values()];
+      const still = copies.find(e => e.name === 'Elsewhere'); const moving = copies.find(e => e.name === 'Spinner');
+      if (!still || !moving) { S.problem(`The emojis were not copied into the bot's collection. It holds: ${copies.map(e => e.name).join(', ') || 'nothing'}.`); return ''; }
+      if (!moving.animated || still.animated) S.problem('A moving emoji must be copied as moving and a still one as still.');
+      const want = `FARAWAY <:Elsewhere:${still.id}> and <a:Spinner:${moving.id}>`;
+      const one = posted('FARAWAY');
+      if (!one || one.content !== want) S.problem(`/say should have posted "${want}" but posted "${one ? one.content : 'nothing'}".`);
+      if (!/my own copy/.test(String(first.reply && first.reply.content))) S.problem(`/say did not tell the sender it used its own copy: "${first.reply && first.reply.content}".`);
+      await say('AGAIN <:Elsewhere:1222222222222222222> :Spinner:');
+      const two = posted('AGAIN');
+      if (!two || two.content !== `AGAIN <:Elsewhere:${still.id}> <a:Spinner:${moving.id}>`) S.problem(`The second /say should reuse the copies (also by typed name) but posted "${two ? two.content : 'nothing'}".`);
+      if ((S.appEmojiUploads || 0) - before !== 2) S.problem(`Each emoji must be copied once, but ${(S.appEmojiUploads || 0) - before} uploads were made for 2 emojis.`);
+      return one ? `posted: "${one.content}", copies made: ${(S.appEmojiUploads || 0) - before}` : '';
+    });
+
+    // --- message memory: a message is kept on disk so its delete can be logged after a restart ---
+    await scenario('Message memory: what members write is saved, an edit refreshes it, and bot messages are left out', async () => {
+      const Memory = require(path.join(ROOT, 'utils/messageMemory.js'));
+      const kept = S.userMessage(GENERAL, IDS.MEMBER, 'REMEMBER-ME after the restart');
+      S.userMessage(GENERAL, IDS.MOD, 'REMEMBER-ME after the storage folder was lost');
+      await idle(150);
+      const copy = Memory.recall(kept.id);
+      if (!copy || copy.text !== 'REMEMBER-ME after the restart' || copy.authorId !== IDS.MEMBER || copy.channelId !== GENERAL) S.problem(`The message was not remembered correctly: ${JSON.stringify(copy)}`);
+      const botPost = [...S.messages.get(GENERAL)].reverse().find(m => m.author.id === BOT_ID);
+      if (botPost && Memory.recall(botPost.id)) S.problem('A message posted by the bot was remembered; only members\' messages are kept.');
+      const logsCategory = process.env.SERVER_LOGS_CATEGORY_ID;
+      const inLogs = [...S.channels.values()].filter(c => c.parent_id === logsCategory).map(c => c.id);
+      const leaked = fs.existsSync(path.join(process.env.DATA_DIR, 'messages.json')) ? Object.values(JSON.parse(fs.readFileSync(path.join(process.env.DATA_DIR, 'messages.json'), 'utf8')).messages).filter(m => inLogs.includes(m.c)) : [];
+      if (leaked.length) S.problem('Messages from the log channels were remembered.');
+      Memory.flush();
+      if (!fs.existsSync(path.join(process.env.DATA_DIR, 'messages.json'))) S.problem('storage/messages.json was not written.');
+      return `${Memory.size()} messages remembered`;
+    });
+
+    // --- a poll with a picture: the picture must stay inside the poll when people vote ---
+    await scenario('A poll with a picture: after a vote the picture is still in the poll, once', async () => {
+      const Polls = require(path.join(ROOT, 'utils/polls.js'));
+      const before = new Set(Polls.list(GUILD_ID).map(p => p.id));
+      const options = [['question', 3, 'Which cover?'], ['option1', 3, 'This one'], ['option2', 3, 'Another'], ['image', 11, 'att1'], ['colour', 3, 'Black']].map(([name, type, value]) => ({ name, type, value }));
+      const resolved = {}; resolveInto(resolved, { type: 11 }, 'att1');
+      const it = send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'poll', type: 1, options: [{ name: 'create', type: 1, options }], resolved });
+      await settle(it, '/poll create with a picture');
+      const poll = Polls.list(GUILD_ID).find(p => !before.has(p.id));
+      const message = () => S.messages.get(GENERAL).find(m => poll && m.id === poll.messageId);
+      if (!poll || !message()) { S.problem('/poll create with a picture did not post a poll.'); return ''; }
+      const look = () => `${message().attachments.length} file(s), embed picture ${message().embeds[0].image ? message().embeds[0].image.url : 'missing'}`;
+      const first = look();
+      for (const [userId, index] of [[IDS.MEMBER, 0], [IDS.MOD, 1], [IDS.MEMBER, 1]]) {
+        await settle(send(3, userId, GENERAL, { custom_id: `poll:v:${poll.id}:${index}`, component_type: 2 }, message()), 'Poll with a picture ➜ vote');
+        await idle(100);
+        const m = message();
+        if (m.attachments.length !== 1 || !m.embeds[0].image || m.embeds[0].image.url !== `attachment://${m.attachments[0].filename}`) S.problem(`After a vote the poll picture is wrong: ${look()}.`);
+      }
+      if (message().embeds[0].color !== 1) S.problem('The colour picked from the list (Black) was not used.');
+      await Polls.close(client, poll.id, null);
+      await idle(200);
+      if (message().attachments.length !== 1 || !/^attachment:/.test(message().embeds[0].image.url)) S.problem(`After closing the poll the picture is wrong: ${look()}.`);
+      return `when posted: ${first}; after three votes and closing: ${look()}`;
+    });
+
+    // --- giveaways ---
+    await scenario('A giveaway: who may start one, the host in the footer, entering and withdrawing, editing, ending, the winner and a reroll', async (trail) => {
+      tidy();
+      const G = require(path.join(ROOT, 'utils/giveaways.js'));
+      const memberRole = process.env.MEMBER_ROLE_ID;
+      S.user(GIVEAWAY_HOST, 'gary', { avatar: 'abcdefabcdefabcdefabcdefabcdefab' });
+      S.restore(GIVEAWAY_HOST, [memberRole, process.env.GIVEAWAYS_ROLE_ID]);
+      { const m = S.members.get(GIVEAWAY_HOST); m.nick = 'Giveaway Gary'; guild.members._add(S.clone(m)); }
+      const slash = async (userId, sub, opts, what, channelId = GENERAL) => {
+        const resolved = {};
+        for (const [, type, value] of opts) resolveInto(resolved, { type }, value);
+        const it = send(2, userId, channelId, { id: S.snow(), name: 'giveaway', type: 1, options: [{ name: sub, type: 1, options: opts.map(([name, type, value]) => ({ name, type, value })) }], resolved });
+        await settle(it, what); await idle(200);
+        const said = String((it.reply && it.reply.content) || '');
+        trail.push(`  ${what} → "${said.replace(/\s+/g, ' ').slice(0, 100)}"`);
+        return said;
+      };
+      const count = () => G.list(GUILD_ID).length;
+      const start = count();
+      for (const [userId, who] of [[IDS.MEMBER, 'a normal member'], [IDS.HOSTER, 'a hoster without the Giveaways role']]) {
+        const said = await slash(userId, 'start', [['prize', 3, 'Free Stuff'], ['duration', 3, '1h']], `${who} tries /giveaway start`);
+        if (count() !== start || !/Only the Owner, Co-Owner, Admins, Moderators/.test(said)) S.problem(`${who} was able to use /giveaway.`);
+      }
+      await slash(GIVEAWAY_HOST, 'start', [['prize', 3, 'Modded Account'], ['duration', 3, '1h'], ['winners', 4, 1]], 'a member with the Giveaways role starts one');
+      const g = G.list(GUILD_ID).find(x => x.prize === 'Modded Account');
+      if (!g) { S.problem('A member with the Giveaways role could not start a giveaway.'); return ''; }
+      const message = () => S.messages.get(GENERAL).find(m => m.id === g.id);
+      const embed = () => message().embeds[0];
+      const button = () => message().components[0].components[0];
+      if (embed().color !== 0x5865f2) S.problem('A running giveaway is not blurple.');
+      if (embed().title !== '<a:DWC:100000000000054000> **Modded Account**') S.problem(`The giveaway title is wrong: ${embed().title}`);
+      for (const part of ['Click the button below to enter', '⏳ Ends: <t:', `<:pb_user:100000000000073000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000074000> Entries: 0', '<a:Trophy:100000000000055000> Winners: 1']) {
+        if (!embed().description.includes(part)) S.problem(`The giveaway message is missing "${part}".`);
+      }
+      if (/Verified giveaway|greentick|Role Required/.test(embed().description)) S.problem('A giveaway with no role should not show the green tick, Role Required or "Verified giveaway".');
+      if (!embed().description.endsWith('<a:Trophy:100000000000055000> Winners: 1')) S.problem('Winners should be the last line of the giveaway message.');
+      const foot = embed().footer || {};
+      if (label(foot) !== 'Giveaway Gary | Giveaways') S.problem(`The giveaway footer should name the host ("Giveaway Gary | Giveaways") but says "${foot.text}".`);
+      if (!String(foot.icon_url).includes(`/avatars/${GIVEAWAY_HOST}/`)) S.problem(`The giveaway footer should show the host's avatar, not ${foot.icon_url}.`);
+      if (!stamped(embed())) S.problem('The giveaway footer does not end with "| date time".');
+      if (message().components.length !== 1 || message().components[0].components.length !== 1 || button().label !== 'Enter (0)') S.problem('The giveaway should have exactly one button, "Enter (0)".');
+      const press = async (userId, what) => {
+        const it = send(3, userId, GENERAL, { custom_id: 'gw:enter', component_type: 2 }, message());
+        await settle(it, `Giveaway ➜ ${what}`); await idle(100);
+        const said = (it.followups || []).at(-1) || it.reply;
+        trail.push(`  ${what} → "${String((said && said.content) || '').slice(0, 80)}", button: ${button().label}`);
+        return { text: String((said && said.content) || ''), hidden: !!(said && (said.flags & 64)) };
+      };
+      const entered = await press(IDS.MEMBER, 'customer presses Enter');
+      if (entered.text !== "You've entered the giveaway for **Modded Account**!" || !entered.hidden) S.problem(`Entering should privately say "You've entered the giveaway for **Modded Account**!" but said "${entered.text}".`);
+      if (button().label !== 'Enter (1)' || !/Entries: 1/.test(embed().description)) S.problem('The entry count did not go up to 1.');
+      await press(IDS.MOD, 'moderator presses Enter');
+      const out = await press(IDS.MEMBER, 'customer presses Enter again (withdraws)');
+      if (button().label !== 'Enter (1)' || !/withdrawn/.test(out.text)) S.problem('Pressing Enter a second time did not withdraw the entry.');
+      await press(IDS.MEMBER, 'customer enters again');
+      if (G.get(g.id).entries.length !== 2) S.problem(`Two people are entered but ${G.get(g.id).entries.length} entries are saved.`);
+
+      await slash(IDS.MOD, 'edit', [['id', 3, g.id], ['prize', 3, 'Modded Account + DLC'], ['add-time', 3, '30m'], ['winners', 4, 1]], 'a moderator edits the prize and adds 30 minutes');
+      if (embed().title !== '<a:DWC:100000000000054000> **Modded Account + DLC**') S.problem('/giveaway edit did not change the prize on the giveaway message.');
+      const logs = () => messagesIn('GIVEAWAY_LOG_CHANNEL_ID').map(m => m.embeds[0]).filter(Boolean);
+      for (const title of ['🎉 Giveaway started', '✏️ Giveaway edited']) {
+        const hit = logs().find(e => e.title === title && e.fields.some(f => f.name === 'Giveaway ID' && f.value === `\`${g.id}\``));
+        if (!hit) S.problem(`"${title}" with the Giveaway ID was not written to the giveaway logs channel.`);
+        else if (label(hit.footer) !== 'Groovix | Giveaway Logs' || !hit.footer.icon_url) S.problem('The giveaway log footer is not the bot avatar with "Groovix | Giveaway Logs".');
+      }
+
+      G.get(g.id).endsAt = Date.now() - 1000; // the time is up
+      await G.sweep(client);
+      await idle(400);
+      const done = G.get(g.id);
+      if (!done.ended || done.winnerIds.length !== 1 || ![IDS.MEMBER, IDS.MOD].includes(done.winnerIds[0])) S.problem('The giveaway did not end with one winner drawn from the people who entered.');
+      if (embed().color !== 0x2b2d31) S.problem('An ended giveaway is not dark slate (#2B2D31).');
+      if (embed().title !== '**GIVEAWAY ENDED** <a:DWC:100000000000054000>') S.problem(`The ended giveaway title is wrong: ${embed().title}`);
+      for (const part of ['Prize: Modded Account + DLC', `<a:Trophy:100000000000055000> Winner(s): <@${done.winnerIds[0]}>`, `<:pb_user:100000000000073000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000074000> Total Entries: 2', '<a:midnight_time:100000000000075000> Ended: <t:']) {
+        if (!embed().description.includes(part)) S.problem(`The ended giveaway is missing "${part}".`);
+      }
+      if (label(embed().footer) !== 'Giveaway Gary | Giveaways') S.problem('The ended giveaway lost the host footer.');
+      if (!button().disabled || button().label !== 'Giveaway Ended') S.problem('The button of an ended giveaway can still be pressed.');
+      const wanted = `Congratulations <@${done.winnerIds[0]}>! You won **Modded Account + DLC**!`;
+      if (!S.messages.get(GENERAL).some(m => m.author.id === BOT_ID && m.content === wanted)) S.problem(`The winner announcement "${wanted}" was not posted.`);
+      if (!logs().some(e => e.title === '🏁 Giveaway ended')) S.problem('The end of the giveaway was not logged.');
+      const late = await press(IDS.TARGET, 'someone presses the button after it ended');
+      if (G.get(g.id).entries.length !== 2) S.problem('Someone entered after the giveaway ended.');
+
+      const firstWinner = done.winnerIds[0];
+      await slash(GIVEAWAY_HOST, 'reroll', [['id', 3, g.id]], 'the host rerolls');
+      const second = G.get(g.id).winnerIds[0];
+      if (!second || second === firstWinner) S.problem('The reroll did not draw a different winner.');
+      if (!logs().some(e => e.title === '🔁 Giveaway rerolled')) S.problem('The reroll was not logged.');
+
+      // --- /giveaway preview: private, posts nothing, Publish posts it once ---
+      {
+        const roleId = process.env.MEMBER_ROLE_ID;
+        const posted = () => S.messages.get(GENERAL).length;
+        const beforeMessages = posted(); const beforeSaved = count(); const beforeLogs = logs().length;
+        const it = send(2, GIVEAWAY_HOST, GENERAL, { id: S.snow(), name: 'giveaway', type: 1, options: [{ name: 'preview', type: 1, options: [{ name: 'prize', type: 3, value: 'Preview Prize' }, { name: 'duration', type: 3, value: '2h' }, { name: 'winners', type: 4, value: 2 }, { name: 'role', type: 8, value: roleId }] }], resolved: { roles: { [roleId]: S.roles.get(roleId) } } });
+        await settle(it, '/giveaway preview'); await idle(200);
+        const shown = it.reply || {};
+        if (!it.ephemeral) S.problem('/giveaway preview was not private.');
+        if (posted() !== beforeMessages || count() !== beforeSaved || logs().length !== beforeLogs) S.problem('/giveaway preview posted, saved or logged something before Publish was pressed.');
+        const d = ((shown.embeds || [])[0] || {}).description || '';
+        if (!d.endsWith(`<a:greentick:100000000000077000> Role Required: <@&${roleId}>\n<a:Trophy:100000000000055000> Winners: 2`)) S.problem(`The preview should end with the green tick + Role Required, then Winners. It reads: ${d.replace(/\n/g, ' / ')}`);
+        if (/Verified giveaway/.test(d)) S.problem('The preview still says "Verified giveaway".');
+        const rows = (shown.components || []).map(r => r.components);
+        const enter = rows[0] && rows[0][0];
+        if (!enter || enter.label !== 'Enter (0)' || !enter.disabled) S.problem('The preview should show the Enter (0) button, switched off.');
+        const publish = rows[1] && rows[1].find(c => c.label === 'Publish');
+        const discard = rows[1] && rows[1].find(c => c.label === 'Discard');
+        if (!publish || !discard) { S.problem('The preview has no Publish and Discard buttons.'); }
+        else {
+          const outsider = send(3, IDS.MEMBER, GENERAL, { custom_id: publish.custom_id, component_type: 2 }, shown);
+          await settle(outsider, 'Preview ➜ Publish pressed by a normal member'); await idle(150);
+          if (posted() !== beforeMessages) S.problem('A normal member could publish a giveaway preview.');
+          const go = send(3, GIVEAWAY_HOST, GENERAL, { custom_id: publish.custom_id, component_type: 2 }, shown);
+          await settle(go, 'Preview ➜ Publish'); await idle(300);
+          const live = G.list(GUILD_ID, { active: true }).find(x => x.prize === 'Preview Prize');
+          if (!live || posted() !== beforeMessages + 1) S.problem('Publish did not post the previewed giveaway exactly once.');
+          else {
+            const m = S.messages.get(GENERAL).find(x => x.id === live.id);
+            if (!m || m.embeds[0].description.split('\n').slice(2).join('|') !== d.split('\n').slice(2).join('|')) S.problem('The published giveaway does not match its preview.');
+            if (m && (m.components.length !== 1 || m.components[0].components[0].custom_id !== 'gw:enter' || m.components[0].components[0].disabled)) S.problem('The published giveaway should have one working Enter button.');
+            if (live.winners !== 2 || live.roleId !== roleId || live.hostId !== GIVEAWAY_HOST) S.problem('The published giveaway lost its winners, role or host.');
+          }
+          const again = send(3, GIVEAWAY_HOST, GENERAL, { custom_id: publish.custom_id, component_type: 2 }, shown);
+          await settle(again, 'Preview ➜ Publish pressed twice'); await idle(200);
+          if (posted() !== beforeMessages + 1) S.problem('Pressing Publish twice posted the giveaway twice.');
+          trail.push(`  /giveaway preview → private, nothing posted; Publish → "${String((go.reply && go.reply.content) || '').replace(/\s+/g, ' ').slice(0, 70)}"; second press → "${String((again.reply && again.reply.content) || '').slice(0, 50)}"`);
+        }
+      }
+
+      // every giveaway left running by the command run is cancelled, then one is left running for the restart checks
+      for (const x of G.list(GUILD_ID, { active: true })) await G.cancel(client, x.id, S.client.users.cache.get(IDS.OWNER), 'End of the test run');
+      await idle(300);
+      if (!logs().some(e => e.title === '🛑 Giveaway cancelled')) S.problem('A cancelled giveaway was not logged.');
+      await slash(GIVEAWAY_HOST, 'start', [['prize', 3, 'Restart Prize'], ['duration', 3, '2h'], ['channel', 7, GIVEAWAYS]], 'a giveaway is left running in #giveaways for the restart checks');
+      const kept = G.list(GUILD_ID, { active: true }).find(x => x.prize === 'Restart Prize');
+      if (!kept) { S.problem('The giveaway for the restart checks was not started.'); return ''; }
+      for (const userId of [IDS.MEMBER, IDS.MOD]) {
+        await settle(send(3, userId, GIVEAWAYS, { custom_id: 'gw:enter', component_type: 2 }, S.messages.get(GIVEAWAYS).find(m => m.id === kept.id)), 'Giveaway ➜ Enter');
+        await idle(100);
+      }
+      return `footer: "${foot.text}", winner <@${firstWinner}>, reroll <@${second}>, after it ended: "${late.text}", giveaway log entries: ${logs().length}`;
+    });
+
+    // --- status: lines, no command tips, raid alert ---
+    await scenario('Status: every line stays in the bubble over the avatar (no Discord "Watching" activity), no command tips, and the raid line the moment raid mode goes on', async (trail) => {
+      const Status = require(path.join(ROOT, 'utils/status.js'));
+      const RAID = '🚨 RAID MODE ACTIVE — Gates locked in';
+      const slash = async (sub) => { const it = send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'antiraid', type: 1, options: [{ name: sub, type: 1, options: [] }], resolved: {} }); await settle(it, `/antiraid ${sub}`); await idle(150); };
+      const last = () => S.statuses.at(-1) || {};
+      const lines = Array.from({ length: 150 }, (_, i) => Status.pick(i, guild)).map(p => ({ type: p.activity.type, text: p.activity.state || p.activity.name }));
+      const tip = lines.find(l => /\/[a-z]{3,}/i.test(l.text.replace(/discord\.gg\/\S+/g, '')) && !l.text.includes(' / '));
+      if (tip) S.problem(`A status line tells people to use a command: "${tip.text}".`);
+      const native = lines.find(l => l.type !== 4);
+      if (native) S.problem(`A status line is not in the bubble over the avatar (activity type ${native.type}): "${native.text}".`);
+      if (!lines.some(l => l.text.startsWith('👀 Watching '))) S.problem('The watching lines are missing from the status rotation.');
+      if (!lines.some(l => l.type === 4)) S.problem('No plain (witty) line in the status rotation.');
+      if (lines.some(l => l.type === 1)) S.problem('The purple LIVE status showed without a stream link.');
+      if (lines.some(l => /[{}]/.test(l.text))) S.problem('A status line has a placeholder that was not filled in.');
+      if (!lines.some(l => /Trapped \d+ raiders/.test(l.text))) S.problem('The status never shows how many raiders were trapped, although the trap has caught someone.');
+      if (lines.some(l => l.text.startsWith(RAID))) S.problem('The raid line shows although no raid is on.');
+      await sleep(5200); // the status is sent at most once every 5 seconds
+      await slash('on');
+      if (!String(last().text).startsWith(RAID)) S.problem(`With raid mode on the status should be the raid line, but it is "${last().text}".`);
+      if (!Array.from({ length: 12 }, (_, i) => Status.pick(i, guild)).every(p => String(p.activity.state).startsWith(RAID))) S.problem('The raid line does not hold for the whole raid.');
+      const during = last().text;
+      await slash('off');
+      await sleep(5300);
+      if (String(last().text).startsWith(RAID)) S.problem('The status still shows the raid line after raid mode was switched off.');
+      trail.push(`  raid on → "${during}"`, `  raid off → "${last().text}"`);
+      return `${new Set(lines.map(l => l.text)).size} different lines in 150 turns, ${S.statuses.length} status updates sent`;
+    });
+
+    // --- /ping footer ---
+    await scenario('/ping ends with the bot avatar, Groovix | Ping Status and the date', async () => {
+      const it = send(2, IDS.MEMBER, GENERAL, { id: S.snow(), name: 'ping', type: 1, options: [], resolved: {} });
+      await settle(it, '/ping');
+      const e = it.reply && it.reply.embeds[0];
+      if (!e || !e.footer || label(e.footer) !== 'Groovix | Ping Status' || !e.footer.icon_url) S.problem('The /ping footer is not the bot avatar with "Groovix | Ping Status".');
+      if (!stamped(e)) S.problem('The /ping footer does not end with "| date time".');
+      return e && e.footer ? `footer: ${e.footer.text}, date: ${stamped(e) ? 'in the footer' : 'missing'}` : '';
+    });
+
+    // --- server logs: one entry of each kind must land in the right channel with the right footer ---
+    await scenario('Server logs: each kind of activity is written to its own log channel', async () => {
+      const logsCategory = process.env.SERVER_LOGS_CATEGORY_ID;
+      const logChannel = name => [...S.channels.values()].find(c => c.name === name && c.parent_id === logsCategory);
+      const raw = id => noUser(S.members.get(id));
+      const msg = S.userMessage(GENERAL, IDS.MEMBER, 'this message will be edited');
+      await idle(100);
+      { // discord.js announces an edit from its connection code, so the pretend server announces it the same way
+        const { old, updated } = S.act('MessageUpdate', { ...msg, content: 'this message was edited', edited_timestamp: new Date().toISOString(), guild_id: GUILD_ID, member: raw(IDS.MEMBER) });
+        if (old && updated) client.emit('messageUpdate', old, updated);
+      }
+      const gone = S.userMessage(GENERAL, IDS.MEMBER, 'this message will be deleted');
+      await idle(100);
+      S.messages.get(GENERAL).splice(S.messages.get(GENERAL).indexOf(gone), 1);
+      S.act('MessageDelete', { id: gone.id, channel_id: GENERAL, guild_id: GUILD_ID });
+      S.act('VoiceStateUpdate', { guild_id: GUILD_ID, channel_id: VOICE, user_id: IDS.MEMBER, member: { ...S.members.get(IDS.MEMBER) }, session_id: 'sim', deaf: false, mute: false, self_deaf: false, self_mute: false, self_video: false, suppress: false, request_to_speak_timestamp: null });
+      const roleId = S.snow();
+      S.act('GuildRoleCreate', { guild_id: GUILD_ID, role: { id: roleId, name: 'Event Winner', color: 0, colors: { primary_color: 0, secondary_color: null, tertiary_color: null }, hoist: false, position: 1, permissions: '0', managed: false, mentionable: false, flags: 0 } });
+      S.act('GuildAuditLogEntryCreate', { guild_id: GUILD_ID, id: S.snow(), user_id: IDS.OWNER, target_id: roleId, action_type: 30, changes: [] });
+      S.act('InviteCreate', { guild_id: GUILD_ID, channel_id: GENERAL, code: 'simInvite', inviter: S.users.get(IDS.MOD), max_age: 0, max_uses: 0, uses: 0, temporary: false, created_at: new Date().toISOString() });
+      S.act('ThreadCreate', { id: S.snow(), guild_id: GUILD_ID, parent_id: GENERAL, owner_id: IDS.MEMBER, name: 'Giveaway chat', type: 11, newly_created: true, message_count: 0, member_count: 1, rate_limit_per_user: 0, thread_metadata: { archived: false, auto_archive_duration: 1440, archive_timestamp: new Date().toISOString(), locked: false } });
+      S.act('GuildAuditLogEntryCreate', { guild_id: GUILD_ID, id: S.snow(), user_id: IDS.MOD, target_id: S.snow(), action_type: 50, changes: [{ key: 'name', new_value: 'Captain Hook' }, { key: 'channel_id', new_value: GENERAL }] });
+      await sleep(1200); await idle(300);
+      const expected = [
+        ['member-logs', 'Groovix | New Member Logs'], ['member-logs', 'Groovix | User Logs'], ['role-logs', 'Groovix | Role Logs'],
+        ['message-logs', 'Groovix | Message Logs'], ['message-logs', 'Groovix | Poll Logs'], ['channel-logs', 'Groovix | Channel Logs'], ['channel-logs', 'Groovix | Thread Logs'],
+        ['voice-logs', 'Groovix | Voice Channel Logs'], ['server-logs', 'Groovix | Invite Logs'], ['server-logs', 'Groovix | Webhook Logs'], ['command-logs', 'Groovix | Admin Command Logs'],
+      ];
+      const seen = [];
+      for (const [name, footerText] of expected) {
+        const ch = logChannel(name);
+        if (!ch) { S.problem(`The #${name} log channel was not created in the Server Logs category.`); continue; }
+        const entries = S.messages.get(ch.id).filter(m => m.author.id === BOT_ID && m.embeds.some(e => e.footer && label(e.footer) === footerText && e.footer.icon_url && stamped(e)));
+        if (!entries.length) S.problem(`#${name} has no entry with the bot avatar and "${footerText}".`);
+        else seen.push(`${footerText.replace('Groovix | ', '')}: ${entries.length}`);
+        const everyone = (ch.permission_overwrites || []).find(o => o.id === GUILD_ID);
+        if (!everyone || !(BigInt(everyone.deny) & 1024n)) S.problem(`#${name} is not hidden from @everyone.`);
+      }
+      const text = name => JSON.stringify(S.messages.get(logChannel(name).id).map(m => m.embeds));
+      if (logChannel('message-logs')) {
+        if (!/this message was edited/.test(text('message-logs')) || !/this message will be deleted/.test(text('message-logs'))) S.problem('The message log is missing the edited or deleted message text.');
+        if (/Groovix \| Message Logs[^]*How To Vouch/.test(text('message-logs'))) S.problem('The bot logged its own messages in the message log.');
+      }
+      if (logChannel('role-logs') && !new RegExp(`Role created[^]*<@${IDS.OWNER}>`).test(text('role-logs'))) S.problem('The role log does not say who created the role.');
+      const all = [...S.channels.values()].filter(c => c.parent_id === logsCategory).map(c => c.name);
+      const twice = all.filter((n, i) => all.indexOf(n) !== i);
+      if (twice.length) S.problem(`Log channels were created twice: ${twice.join(', ')}.`);
+      return seen.join(', ');
+    });
+
+    await scenario('An admin adds a rule from Discord: the rules message shows it, and reset puts the original back', async () => {
+      const rulesText = () => JSON.stringify(messagesIn('RULES_CHANNEL_ID').filter(m => m.author.id === BOT_ID).map(m => m.embeds));
+      const modal = { custom_id: 'rules:add:12', components: [['name', '13. No Spoilers'], ['value', '> **13.1** Use spoiler tags for new releases.']].map(([custom_id, value]) => ({ type: 1, components: [{ type: 4, custom_id, value }] })) };
+      await settle(send(5, IDS.OWNER, GENERAL, modal), '/rules add form');
+      await idle(300);
+      const added = /13\. No Spoilers/.test(rulesText()) && /Use spoiler tags for new releases/.test(rulesText());
+      if (!added) S.problem('A rule added with /rules add does not appear in the rules message.');
+      const panels = messagesIn('RULES_CHANNEL_ID').filter(m => m.author.id === BOT_ID);
+      if (panels.length !== 1) S.problem(`Changing the rules left ${panels.length} rules messages; there must be one.`);
+      const refused = send(5, IDS.MEMBER, GENERAL, { ...modal, custom_id: 'rules:add:0' });
+      await settle(refused, '/rules add form sent by a normal member');
+      if (!/Only admins/.test((refused.reply || {}).content || '')) S.problem('A normal member was able to change the rules.');
+      await settle(send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'rules', type: 1, options: [{ name: 'reset', type: 1, options: [{ name: 'confirm', type: 5, value: true }] }], resolved: {} }), '/rules reset');
+      await idle(300);
+      if (/No Spoilers/.test(rulesText()) || !/1\. Services With Old Gen/.test(rulesText())) S.problem('/rules reset did not put the original rules back.');
+      return `rule shown after adding: ${added ? 'yes' : 'no'}, original back after reset: ${/No Spoilers/.test(rulesText()) ? 'no' : 'yes'}`;
+    });
+
+    await scenario('Everything is saved to disk', async () => {
+      await idle(400);
+      const files = Object.keys(storageSnapshot());
+      if (!files.length) S.problem('Nothing was saved in the storage folder.');
+      return files.join(', ');
+    });
+    await finish();
+  } catch (error) {
+    S.problem(`The run stopped early: ${error.stack}`);
+    await finish();
+  }
+};
+
+require(path.join(ROOT, 'index.js'));

@@ -1,0 +1,120 @@
+// /webhook: post a clean, branded message through a webhook, and change it later.
+//   /webhook create  pick the channel, name, colour, avatar and picture, then type the headline and message in a pop-up form
+//                    a preview comes first: Publish, Edit text or Cancel
+//   /webhook edit    pick one of the saved messages and change it
+//   /webhook delete  remove one
+// Every message ends with the bot's avatar and "Groovix | Webhooks".
+const { SlashCommandBuilder, PermissionsBitField, ModalBuilder, TextInputBuilder, TextInputStyle, ActionRowBuilder, ChannelType } = require('discord.js');
+const W = require('../utils/webhooks');
+const { logModeration } = require('../utils/modlog');
+
+const eph = { flags: 64 };
+const { hold } = W;
+
+const isPicture = file => !file || String(file.contentType || '').startsWith('image/');
+const short = (text, n) => { const s = String(text || '').replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n - 1)}…` : s; };
+
+function form(id, title, record = {}) {
+  const input = (key, label, style, value, { required = false, max, placeholder } = {}) => {
+    const field = new TextInputBuilder().setCustomId(key).setLabel(label).setStyle(style).setRequired(required).setMaxLength(max);
+    if (placeholder) field.setPlaceholder(placeholder);
+    if (value) field.setValue(String(value).slice(0, max));
+    return new ActionRowBuilder().addComponents(field);
+  };
+  return new ModalBuilder().setCustomId(id).setTitle(title).addComponents(
+    input('headline', 'Headline', TextInputStyle.Short, record.headline, { max: 200, placeholder: 'e.g. :OGServices_Logo: New services available' }),
+    input('text', 'Message', TextInputStyle.Paragraph, record.text, { required: true, max: 3800, placeholder: 'Bold with **text**. Custom emojis: type :emoji_name:' }),
+    input('buttonLabel', 'Button text (optional)', TextInputStyle.Short, record.buttonLabel, { max: 80, placeholder: 'e.g. Open a ticket' }),
+    input('buttonUrl', 'Button link (optional)', TextInputStyle.Short, record.buttonUrl, { max: 400, placeholder: 'https://...' }),
+  );
+}
+
+module.exports = {
+  data: new SlashCommandBuilder()
+    .setName('webhook')
+    .setDescription('Post and edit clean webhook messages.')
+    .setDefaultMemberPermissions(PermissionsBitField.Flags.ManageWebhooks)
+    .setDMPermission(false)
+    .addSubcommand(s => s.setName('create').setDescription('Post a new webhook message. A form opens, then a preview before anything is posted.')
+      .addChannelOption(o => o.setName('channel').setDescription('Where to post it').setRequired(true)
+        .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement))
+      .addStringOption(o => o.setName('name').setDescription('Name shown on the message (default: Groovix)').setMaxLength(80))
+      .addStringOption(o => o.setName('color').setDescription('Colour name (purple, red, gold...) or a hex code such as #7b61ff').setMaxLength(20).setAutocomplete(true))
+      .addAttachmentOption(o => o.setName('avatar').setDescription('Picture shown next to the name (default: the Groovix avatar)'))
+      .addAttachmentOption(o => o.setName('image').setDescription('Large picture shown under the text'))
+      .addRoleOption(o => o.setName('ping').setDescription('Role to ping with the message')))
+    .addSubcommand(s => s.setName('edit').setDescription('Change a webhook message you posted with /webhook create. You see a preview first.')
+      .addStringOption(o => o.setName('message').setDescription('Pick the message, or paste its link or ID').setRequired(true).setAutocomplete(true))
+      .addStringOption(o => o.setName('color').setDescription('New colour name or hex code').setMaxLength(20).setAutocomplete(true))
+      .addStringOption(o => o.setName('name').setDescription('New name (the message is posted again, Discord can\'t rename a sent one)').setMaxLength(80))
+      .addAttachmentOption(o => o.setName('avatar').setDescription('New avatar (the message is posted again)'))
+      .addAttachmentOption(o => o.setName('image').setDescription('New large picture')))
+    .addSubcommand(s => s.setName('delete').setDescription('Delete a webhook message you posted with /webhook create.')
+      .addStringOption(o => o.setName('message').setDescription('Pick the message, or paste its link or ID').setRequired(true).setAutocomplete(true))
+      .addStringOption(o => o.setName('reason').setDescription('Why? Saved and posted in the server logs').setMaxLength(500))),
+
+  async autocomplete(interaction) {
+    const focused = interaction.options.getFocused(true);
+    const typed = String(focused.value || '').toLowerCase();
+    if (focused.name === 'color') {
+      const names = Object.keys(W.COLORS).filter(n => n !== 'gray' && n.includes(typed)).slice(0, 25);
+      return interaction.respond(names.map(n => ({ name: `${n} (#${W.COLORS[n].toString(16).padStart(6, '0')})`, value: n })));
+    }
+    const rows = W.list(interaction.guildId)
+      .map((m) => {
+        const channel = interaction.guild.channels.cache.get(m.channelId);
+        return { name: short(`#${channel ? channel.name : 'deleted-channel'} • ${m.headline || m.text}`, 95), value: m.messageId };
+      })
+      .filter(r => r.name.toLowerCase().includes(typed) || r.value.includes(typed)).slice(0, 25);
+    return interaction.respond(rows);
+  },
+
+  async execute(interaction) {
+    const sub = interaction.options.getSubcommand();
+    const guild = interaction.guild;
+    const colorText = interaction.options.getString('color');
+    const color = colorText ? W.parseColor(colorText) : null;
+    if (colorText && color === null) {
+      return interaction.reply({ content: `I don't know the colour \`${colorText}\`. Use a name (${Object.keys(W.COLORS).filter(n => n !== 'gray').join(', ')}) or a hex code such as \`#7b61ff\`.`, ...eph });
+    }
+    const avatar = interaction.options.getAttachment('avatar');
+    const image = interaction.options.getAttachment('image');
+    if (!isPicture(avatar) || !isPicture(image)) return interaction.reply({ content: 'The avatar and the image must be picture files (PNG, JPG, GIF or WebP).', ...eph });
+
+    if (sub === 'create') {
+      const channel = interaction.options.getChannel('channel');
+      const problem = W.cantUse(guild.channels.cache.get(channel.id));
+      if (problem) return interaction.reply({ content: problem, ...eph });
+      const id = hold({ mode: 'create', chosen: {
+        channelId: channel.id, name: interaction.options.getString('name') || W.DEFAULT_NAME, color: color ?? W.DEFAULT_COLOR,
+        avatarUrl: avatar?.url || null, imageUrl: image?.url || null, pingRoleId: interaction.options.getRole('ping')?.id || null,
+      } });
+      return interaction.showModal(form(`wh:create:${id}`, 'New webhook message'));
+    }
+
+    const messageId = W.messageIdFrom(interaction.options.getString('message'));
+    const record = messageId ? W.find(guild.id, messageId) : null;
+    if (!record) {
+      return interaction.reply({ content: 'I can only change messages posted with `/webhook create`. Pick one from the list that appears when you fill in **message**.', ...eph });
+    }
+
+    if (sub === 'delete') {
+      await interaction.deferReply(eph);
+      await W.remove(guild, record);
+      await logModeration(guild, {
+        action: 'settings', type: 'settings', title: 'Webhook message deleted', emoji: '🪝', color: 0x95a5a6, moderator: interaction.user,
+        reason: interaction.options.getString('reason'),
+        fields: [{ name: 'Channel', value: `<#${record.channelId}>` }, { name: 'Headline', value: short(record.headline || record.text, 200) || '(none)' }],
+      });
+      return interaction.editReply('🗑️ Webhook message deleted.');
+    }
+
+    const id = hold({ mode: 'edit', chosen: {
+      messageId: record.messageId, color, name: interaction.options.getString('name'),
+      avatarUrl: avatar?.url || null, imageUrl: image?.url || null,
+    } });
+    return interaction.showModal(form(`wh:edit:${id}`, 'Edit webhook message', record));
+  },
+
+  form,
+};

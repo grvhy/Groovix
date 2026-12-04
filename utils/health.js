@@ -1,0 +1,318 @@
+// Setup health check. Looks at everything the bot depends on and says, in plain words, what is fine, what
+// should be looked at and what will stop a feature working: permissions, role order, the verification
+// channels, the other channels the bot posts in, and the folder where counts are saved.
+// Used by /healthcheck, on every start (problems are posted in the server logs) and by "npm run check".
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { EmbedBuilder, PermissionsBitField, ChannelType } = require('discord.js');
+const store = require('./store');
+const { footer } = require('./branding');
+
+const P = PermissionsBitField.Flags;
+const ICON = { ok: '✅', warn: '⚠️', fail: '❌' };
+const env = (key, fallback = '') => (process.env[key] || fallback).trim();
+
+// What the bot needs across the server, and what breaks without it.
+const SERVER_PERMS = [
+  [P.ViewChannel, 'View Channels', 'see the channels it works in'],
+  [P.SendMessages, 'Send Messages', 'post anything'],
+  [P.EmbedLinks, 'Embed Links', 'post its messages (they are all embeds)'],
+  [P.AttachFiles, 'Attach Files', 'send transcripts, the PDF report and the backup'],
+  [P.ReadMessageHistory, 'Read Message History', 'keep its panels up to date and count vouches'],
+  [P.ManageMessages, 'Manage Messages', 'remove spam and trap messages'],
+  [P.ManageRoles, 'Manage Roles', 'give Unverified and Member'],
+  [P.ManageChannels, 'Manage Channels', 'create tickets and its log channels'],
+  [P.ManageWebhooks, 'Manage Webhooks', 'post /webhook messages and the updates feed'],
+  [P.KickMembers, 'Kick Members', 'kick, and remove raiders'],
+  [P.BanMembers, 'Ban Members', 'ban, and run the spam trap'],
+  [P.ModerateMembers, 'Timeout Members', 'time out spammers'],
+  [P.ViewAuditLog, 'View Audit Log', 'see who did what for anti-nuke'],
+  [P.UseExternalEmojis, 'Use External Emojis', 'show custom emojis'],
+];
+
+const item = (level, text) => ({ level, text });
+
+function checkPermissions(guild) {
+  const me = guild.members.me;
+  if (me.permissions.has(P.Administrator)) return [item('ok', 'I have **Administrator**, which covers every permission I need.')];
+  const out = [];
+  const missing = SERVER_PERMS.filter(([flag]) => !me.permissions.has(flag));
+  if (!missing.length) out.push(item('ok', `All ${SERVER_PERMS.length} permissions I need are granted.`));
+  for (const [, name, why] of missing) out.push(item('fail', `Missing **${name}**: I can't ${why}.`));
+  return out;
+}
+
+function checkRoles(guild) {
+  const me = guild.members.me;
+  const top = me.roles.highest;
+  const out = [];
+  const need = [
+    ['Member', env('MEMBER_ROLE_ID', '100000000000023000'), 'MEMBER_ROLE_ID'],
+    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000033000'), 'UNVERIFIED_ROLE_ID'],
+    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000038000'), 'TICKET_BLACKLIST_ROLE_ID'],
+  ];
+  for (const [label, id, key] of need) {
+    const role = guild.roles.cache.get(id);
+    if (!role) { out.push(item(label === 'Ticket blacklist' ? 'warn' : 'fail', `The **${label}** role (${id}) does not exist. Check ${key}.`)); continue; }
+    if (role.managed) { out.push(item('fail', `The **${label}** role belongs to another bot or integration, so I can't hand it out.`)); continue; }
+    if (top.position > role.position) out.push(item('ok', `My role **${top.name}** is above **${role.name}**.`));
+    else out.push(item('fail', `My role **${top.name}** is below **${role.name}**, so I can't give or remove it. Drag my role above it in Server Settings ➔ Roles.`));
+  }
+  // Roles the bot only reads (it never hands them out), so their position does not matter.
+  const G = require('./giveaways');
+  if (guild.roles.cache.has(G.giveawaysRoleId())) out.push(item('ok', `The **${guild.roles.cache.get(G.giveawaysRoleId()).name}** role can use \`/giveaway\`.`));
+  else out.push(item('warn', `The **Giveaways** role (${G.giveawaysRoleId()}) does not exist, so only the Owner, Co-Owner, Admins and Moderators can use \`/giveaway\`. Check GIVEAWAYS_ROLE_ID.`));
+  const seniors = require('./tickets').CFG.senior();
+  if (!seniors.some(id => guild.roles.cache.has(id))) out.push(item('warn', 'None of the Owner, Co-Owner, Admin or Moderator roles were found, so only people with Administrator can unclaim a ticket someone else claimed. Check TICKET_SENIOR_ROLE_IDS.'));
+  // Staff the bot can't act on. Staff above the bot is normal, so this is only a note.
+  const above = guild.roles.cache.filter(r => r.position > top.position && r.id !== guild.id);
+  if (above.size) out.push(item('warn', `${above.size} role(s) sit above mine (${[...above.values()].sort((a, b) => b.position - a.position).slice(0, 5).map(r => r.name).join(', ')}${above.size > 5 ? '…' : ''}). I can't timeout, kick or ban anyone holding them, and the spam trap can't ban them.`));
+  else out.push(item('ok', 'My role is the highest in the server.'));
+  return out;
+}
+
+const canSee = (channel, role) => !!channel.permissionsFor(role)?.has(P.ViewChannel);
+
+function checkVerification(guild) {
+  const out = [];
+  const me = guild.members.me;
+  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000032000'));
+  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000034000'));
+  const member = guild.roles.cache.get(env('MEMBER_ROLE_ID', '100000000000023000'));
+  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000033000'));
+
+  if (!category || category.type !== ChannelType.GuildCategory) out.push(item('fail', 'The verification category was not found. Check VERIFY_CATEGORY_ID.'));
+  else out.push(item('ok', `Verification category: **${category.name}**.`));
+  if (!channel || !channel.isTextBased?.()) { out.push(item('fail', 'The verify channel was not found. Check VERIFY_CHANNEL_ID.')); return out; }
+  if (category && channel.parentId !== category.id) out.push(item('warn', `<#${channel.id}> is not inside the verification category.`));
+
+  const perms = channel.permissionsFor(me);
+  const lacks = [[P.ViewChannel, 'View Channel'], [P.SendMessages, 'Send Messages'], [P.EmbedLinks, 'Embed Links'], [P.ReadMessageHistory, 'Read Message History']]
+    .filter(([flag]) => !perms || !perms.has(flag)).map(([, name]) => name);
+  if (lacks.length) out.push(item('fail', `In <#${channel.id}> I am missing: ${lacks.join(', ')}. The verification message can't be posted.`));
+  else out.push(item('ok', `I can post the verification message in <#${channel.id}>.`));
+
+  if (unverified) {
+    if (canSee(channel, unverified)) out.push(item('ok', 'Unverified members can see the verify channel.'));
+    else out.push(item('fail', 'Unverified members can\'t see the verify channel, so nobody new can verify. Run `/verify lock`.'));
+    const leaks = guild.channels.cache.filter(c => c.id !== channel.id && c.parentId !== category?.id
+      && [ChannelType.GuildText, ChannelType.GuildAnnouncement, ChannelType.GuildVoice, ChannelType.GuildForum].includes(c.type) && canSee(c, unverified));
+    if (leaks.size) out.push(item('warn', `Unverified members can still see ${leaks.size} other channel(s) (${[...leaks.values()].slice(0, 4).map(c => `#${c.name}`).join(', ')}${leaks.size > 4 ? '…' : ''}). Run \`/verify lock\` to close them.`));
+    else out.push(item('ok', 'Unverified members see nothing but the verification category.'));
+  }
+  if (member) {
+    // A verified member has Member and @everyone; if @everyone can see the channel the Member role's own setting decides.
+    if (canSee(channel, member)) out.push(item('warn', 'Verified members can still see the verify channel. Run `/verify lock` to hide it from them.'));
+    else out.push(item('ok', 'Verified members no longer see the verify channel.'));
+  }
+  return out;
+}
+
+// Channels the bot posts in. [label, id, .env key, permissions, needed (fail) or optional (warn)]
+function channelList() {
+  const send = [P.ViewChannel, P.SendMessages, P.EmbedLinks];
+  const T = require('./tickets').CFG;
+  return [
+    ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000022000'), 'WELCOME_CHANNEL_ID', send, true],
+    ['Exit', env('EXIT_CHANNEL_ID', '100000000000028000'), 'EXIT_CHANNEL_ID', send, true],
+    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000052000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
+    ['Vouches', T.vouch(), 'VOUCH_CHANNEL_ID', [...send, P.ReadMessageHistory, P.ManageMessages], true],
+    ['Ticket category', T.category(), 'TICKET_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
+    ['Ticket transcripts', T.transcript(), 'TICKET_TRANSCRIPT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory], true],
+    ['Ticket log', T.log(), 'TICKET_LOG_CHANNEL_ID', send, false],
+    ['Giveaway log', require('./giveaways').logChannelId(), 'GIVEAWAY_LOG_CHANNEL_ID', send, false],
+    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000035000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
+    ['Server boosts', require('./boosts').channelId(), 'BOOSTER_CHANNEL_ID', send, false],
+    ['Server invite', require('./invite').channelId(), 'INVITE_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
+    ['Server rules', require('./rules').channelId(), 'RULES_CHANNEL_ID', [...send, P.ReadMessageHistory], true],
+    ['Groovix updates', require('./updates').channelId(), 'UPDATES_CHANNEL_ID', [P.ViewChannel, P.ManageWebhooks], false],
+  ];
+}
+const FLAG_NAMES = Object.fromEntries(Object.entries(P).map(([name, flag]) => [String(flag), name.replace(/([a-z])([A-Z])/g, '$1 $2')]));
+
+function checkChannels(guild) {
+  const out = [];
+  const fine = [];
+  for (const [label, id, key, flags, needed] of channelList()) {
+    const ch = guild.channels.cache.get(id);
+    if (!ch) { out.push(item(needed ? 'fail' : 'warn', `**${label}**: channel ${id || '(not set)'} was not found. Check ${key}.`)); continue; }
+    const perms = ch.permissionsFor(guild.members.me);
+    const lacks = flags.filter(f => !perms || !perms.has(f)).map(f => FLAG_NAMES[String(f)]);
+    if (lacks.length) out.push(item(needed ? 'fail' : 'warn', `**${label}** (<#${ch.id}>): I am missing ${lacks.join(', ')}.`));
+    else fine.push(label);
+  }
+  if (fine.length) out.unshift(item('ok', `Ready: ${fine.join(', ')}.`));
+  return out;
+}
+
+// The server log channels (utils/serverlogs.js) and the security log.
+function checkLogs(guild) {
+  const L = require('./serverlogs');
+  if (!L.enabled()) return [item('warn', 'Server logs are switched off (SERVER_LOGS=off in .env).')];
+  const out = [];
+  const fine = [];
+  const need = [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.AttachFiles];
+  for (const [, def, ch] of L.status(guild)) {
+    if (!ch) { out.push(item('fail', `**#${def.name}** (${def.holds.join(', ')} logs) does not exist. I create it on start; if it is still missing I need Manage Channels in the Server Logs category.`)); continue; }
+    const perms = ch.permissionsFor(guild.members.me);
+    const lacks = need.filter(f => !perms || !perms.has(f)).map(f => FLAG_NAMES[String(f)]);
+    if (lacks.length) out.push(item('fail', `**#${def.name}** (<#${ch.id}>): I am missing ${lacks.join(', ')}.`));
+    else fine.push(`#${def.name}`);
+    if (ch.permissionsFor(guild.roles.everyone)?.has(P.ViewChannel)) out.push(item('warn', `<#${ch.id}> can be seen by everyone. Logs should be private to staff.`));
+  }
+  if (fine.length) out.unshift(item('ok', `Log channels ready: ${fine.join(', ')}.`));
+  const me = guild.members.me;
+  if (!me.permissions.has(P.ViewAuditLog)) out.push(item('warn', 'Without **View Audit Log** the logs can\'t say who made a change.'));
+  if (!me.permissions.has(P.ManageGuild)) out.push(item('warn', 'Without **Manage Server** the member log can\'t show which invite a new member used.'));
+  return out;
+}
+
+// The saved-data folder. Works without Discord, so it can also be tested before the bot logs in.
+function checkStorage(guild = null) {
+  const out = [];
+  const dir = store.DIR;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    const probe = path.join(dir, `.health-${process.pid}`);
+    const token = crypto.randomBytes(8).toString('hex');
+    fs.writeFileSync(probe, token);
+    const back = fs.readFileSync(probe, 'utf8');
+    fs.rmSync(probe, { force: true });
+    if (back !== token) throw new Error('what I read back was not what I wrote');
+    out.push(item('ok', `I can save to the storage folder (\`${dir}\`).`));
+  } catch (error) {
+    out.push(item('fail', `I can't save to the storage folder (\`${dir}\`): ${error.message}. Counts would be lost on restart.`));
+    return out;
+  }
+  const names = store.NAMES.filter(name => store.exists(name));
+  const broken = [];
+  for (const name of names) { try { JSON.parse(fs.readFileSync(path.join(dir, `${name}.json`), 'utf8')); } catch { broken.push(name); } }
+  if (broken.length) out.push(item('warn', `Damaged saved file(s): ${broken.join(', ')}. I will restore them from the last good copy the next time they are read.`));
+  else if (names.length) out.push(item('ok', `Saved files are readable: ${names.join(', ')}.`));
+  else out.push(item('warn', 'Nothing has been saved yet. That is normal on a first start; if this is not a first start, the storage folder was wiped by the host.'));
+
+  const leaked = store.NAMES.filter(name => fs.existsSync(path.join(__dirname, '..', 'data', `${name}.json`)));
+  if (leaked.length) out.push(item('warn', `Old saved files are still in the data folder (${leaked.join(', ')}). They were copied to storage and can be deleted.`));
+
+  const vouches = store.exists('vouches') ? Object.keys(store.read('vouches', () => ({})).counts || {}).length : 0;
+  const counters = store.exists('tickets') ? Object.keys(store.read('tickets', () => ({})).counters || {}).length : 0;
+  out.push(item('ok', `Remembered right now: vouch counts for ${vouches} hoster(s), ${counters} ticket counter(s).`));
+
+  // The saved copy of members' messages, which is what lets the message log show a deleted message after a restart.
+  const Memory = require('./messageMemory');
+  if (!Memory.enabled()) out.push(item('warn', 'Message memory is switched off (`MESSAGE_MEMORY=off`): a message deleted after a restart is logged without its text or author.'));
+  else {
+    out.push(item('ok', `Message memory: ${Memory.size().toLocaleString('en-US')} message(s) remembered for the deleted-message log (kept on the host only, never posted to the backup channel).`));
+    if (guild) {
+      const blind = [...guild.channels.cache.values()].filter((c) => {
+        try {
+          if (c.type !== ChannelType.GuildText && c.type !== ChannelType.GuildAnnouncement) return false;
+          const can = c.permissionsFor(guild.members.me);
+          return !!can && can.has(P.ViewChannel) && !can.has(P.ReadMessageHistory);
+        } catch { return false; }
+      });
+      if (blind.length) out.push(item('warn', `I can't read old messages in ${blind.slice(0, 5).map(c => `<#${c.id}>`).join(', ')}${blind.length > 5 ? ` and ${blind.length - 5} more` : ''}, so messages sent there while I was off are not remembered. I need **Read Message History** there.`));
+    }
+  }
+
+  const backupOn = env('DISCORD_BACKUP', 'on').toLowerCase() !== 'off';
+  if (!backupOn) out.push(item('warn', 'The Discord backup is switched off (DISCORD_BACKUP=off). If the host wipes the storage folder, nothing can put the counts back.'));
+  else if (guild) {
+    const B = require('./backup');
+    const ch = guild.channels.cache.get(env('BACKUP_CHANNEL_ID')) || guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === B.CHANNEL_NAME);
+    if (ch) {
+      out.push(item('ok', `The second copy of the counts is kept in <#${ch.id}>.`));
+      if (!ch.permissionsFor(guild.members.me)?.has(P.ManageWebhooks)) out.push(item('warn', `Without **Manage Webhooks** in <#${ch.id}> backups are posted under my own name instead of the **Groovix Backup** webhook.`));
+    }
+    else out.push(item('warn', 'The backup channel does not exist yet. I create it about a minute after starting; if it never appears I need Manage Channels.'));
+  }
+  return out;
+}
+
+// The bio and the status need no permission in the server; this reports whether the last bio update went through.
+function checkProfile() {
+  const bio = require('./bio');
+  const status = require('./status');
+  const out = [];
+  if (!bio.enabled()) out.push(item('ok', 'The bio is left as you typed it in the Developer Portal; I never change it.'));
+  else if (bio.last.ok === false) out.push(item('warn', `I could not update my bio: ${bio.last.error}. I try again every ${bio.minutes()} minutes.`));
+  else if (bio.last.ok) out.push(item('ok', `My bio is kept up to date every ${bio.minutes()} minutes (last written <t:${Math.floor(bio.last.at / 1000)}:R>).`));
+  else out.push(item('ok', `My bio is written on start and every ${bio.minutes()} minutes.`));
+  const typed = (process.env.STATUS_STREAM_URL || '').trim();
+  if (typed && !status.streamUrl()) out.push(item('warn', '`STATUS_STREAM_URL` is not a Twitch or YouTube link, so the purple LIVE status stays off.'));
+  else out.push(item('ok', status.streamUrl() ? 'The purple LIVE status is on.' : 'The purple LIVE status is off (no `STATUS_STREAM_URL`); every status line stays in the bubble over my avatar.'));
+  return out;
+}
+
+// Runs every check. Returns { sections: [{ title, items }], ok, warn, fail }.
+function run(guild) {
+  const safe = (title, job) => {
+    try { return { title, items: job() }; }
+    catch (error) { return { title, items: [item('warn', `This check could not run: ${error.message}`)] }; }
+  };
+  const sections = [
+    safe('Permissions', () => checkPermissions(guild)),
+    safe('Role order', () => checkRoles(guild)),
+    safe('Verification', () => checkVerification(guild)),
+    safe('Channels', () => checkChannels(guild)),
+    safe('Server logs', () => checkLogs(guild)),
+    safe('Saved data', () => checkStorage(guild)),
+    safe('Profile', () => checkProfile()),
+  ];
+  const all = sections.flatMap(s => s.items);
+  const count = level => all.filter(i => i.level === level).length;
+  return { sections, ok: count('ok'), warn: count('warn'), fail: count('fail') };
+}
+
+const verdict = r => (r.fail ? `❌ Not ready: ${r.fail} thing(s) must be fixed${r.warn ? `, ${r.warn} to look at` : ''}.`
+  : r.warn ? `⚠️ Ready, with ${r.warn} thing(s) to look at.` : '✅ Everything is ready.');
+
+function toEmbed(client, result, { problemsOnly = false } = {}) {
+  const embed = new EmbedBuilder()
+    .setColor(result.fail ? 0xed4245 : result.warn ? 0xfee75c : 0x57f287)
+    .setTitle('🩺 Groovix health check')
+    .setDescription(`**${verdict(result)}**`)
+    .setFooter(footer(client, 'Health Check'))
+    .setTimestamp();
+  for (const section of result.sections) {
+    const items = problemsOnly ? section.items.filter(i => i.level !== 'ok') : section.items;
+    if (!items.length) continue;
+    let text = '';
+    for (const i of items) {
+      const line = `${ICON[i.level]} ${i.text}\n`;
+      if (text.length + line.length > 1000) { text += '…'; break; }
+      text += line;
+    }
+    embed.addFields({ name: section.title, value: text, inline: false });
+  }
+  return embed;
+}
+
+// Plain text for the console and "npm run check".
+function toText(result) {
+  const lines = [];
+  for (const section of result.sections) {
+    lines.push(`\n${section.title}`);
+    for (const i of section.items) lines.push(`  ${ICON[i.level]} ${i.text.replace(/\*\*|`/g, '').replace(/<#(\d+)>/g, 'channel $1')}`);
+  }
+  lines.push(`\n${verdict(result)}`);
+  return lines.join('\n');
+}
+
+// Start-up: problems are posted in the server logs, once per set of problems, so a healthy server stays quiet.
+async function reportOnStart(guild) {
+  const result = run(guild);
+  const problems = result.sections.flatMap(s => s.items.filter(i => i.level !== 'ok').map(i => `${s.title}:${i.text}`));
+  const hash = crypto.createHash('sha1').update(problems.join('|')).digest('hex').slice(0, 12);
+  const seen = store.read('settings', () => ({})) || {};
+  const key = `HEALTH_SEEN_${guild.id}`;
+  if (problems.length && seen[key] !== hash) {
+    const ch = await require('./incidents').securityChannel(guild).catch(() => null);
+    if (ch) await ch.send({ embeds: [toEmbed(guild.client, result, { problemsOnly: true })] }).catch(() => {});
+  }
+  if (seen[key] !== hash) require('./protect').setSetting(key, problems.length ? hash : '');
+  return `Health check: ${verdict(result)}${result.fail || result.warn ? ' Run /healthcheck in Discord for the list.' : ''}`;
+}
+
+module.exports = { run, toEmbed, toText, verdict, reportOnStart, checkStorage, checkPermissions, checkRoles, checkVerification, checkChannels, checkLogs, checkProfile };
