@@ -16,7 +16,7 @@ module.exports = {
     .addSubcommand(s => s.setName('refresh').setDescription('Brings every posted notice up to date without pinging anyone.'))
     .addSubcommand(s => s.setName('post').setDescription('Posts a notice again as a new message.')
       .addStringOption(o => o.setName('notice').setDescription('Which notice').setRequired(true).addChoices(...choices))
-      .addBooleanOption(o => o.setName('ping').setDescription('Ping the notice role above it (default: yes)'))),
+      .addBooleanOption(o => o.setName('ping').setDescription('Ping the notice role above it (default: no)'))),
 
   async execute(interaction) {
     const eph = { flags: MessageFlags.Ephemeral };
@@ -29,7 +29,7 @@ module.exports = {
     if (sub === 'list') {
       const role = guild.roles.cache.get(Notices.pingRoleId());
       const lines = Notices.list().map(x => `**${x.name}** • <#${x.channelId}> • footer \`Groovix | ${x.area}\``);
-      lines.push('', `Pinged once when a notice is first posted: ${role ? `<@&${role.id}>` : 'nobody (the notice role was not found)'}`);
+      lines.push('', `Notices are posted without a ping. \`/notice post ping:True\` pings ${role ? `<@&${role.id}>` : 'nobody (the notice role was not found)'}.`);
       const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Notices').setDescription(lines.join('\n')).setFooter(footer(guild.client, 'Notice'));
       return interaction.reply({ embeds: [embed], ...eph, ...quiet });
     }
@@ -39,7 +39,7 @@ module.exports = {
       return interaction.editReply({ content: notes.map(note => `• ${note}`).join('\n'), ...quiet });
     }
     const key = interaction.options.getString('notice');
-    const note = await Notices.ensure(guild, key, { fresh: true, ping: interaction.options.getBoolean('ping') !== false }).catch(error => `⚠️ ${error.message}`);
+    const note = await Notices.ensure(guild, key, { fresh: true, ping: interaction.options.getBoolean('ping') === true }).catch(error => `⚠️ ${error.message}`);
     return interaction.editReply({ content: note, ...quiet });
   },
 };

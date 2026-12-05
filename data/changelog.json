@@ -284,5 +284,16 @@
       "**Already verified?** Press Verify again, or the button on the message posted with `/recovery post`, to approve. `/recovery status` shows the saved layout, the approval page and how many members have approved",
       "**Backup server:** the owner can keep a second server ready and save its invite with `/recovery backup`. If this server is ever lost, `/recovery notify` sends every member one private message with the link"
     ]
+  },
+  {
+    "version": "1.6.1",
+    "title": "Live Reactions Board, Quieter Notice & Ticket Manage Button",
+    "changes": [
+      "**Reactions on the leaderboard:** the leaderboard message now catches up within about half a minute of a reaction or new XP, instead of waiting several minutes",
+      "**Private boards:** picking a board from the leaderboard message, `/levelslb` and My Level answer only to you and close by themselves after 2 minutes. The leaderboard message stays the place everyone looks at, and its menu resets after each use",
+      "**Xbox Enforcement Notice:** one warning sign in the headline instead of two, and no role ping above it. Notices are now posted without a ping",
+      "**Ticket Manage button:** hosters can add or remove a member, hand a ticket to another hoster, rename it and send the transcript from a new Manage button inside the ticket, so they no longer need `/ticket` in their command list",
+      "**Health check:** no more Integrations steps for hoster roles, clearer advice for the approval page, and a warning if the leaderboard message ever fails to update"
+    ]
   }
 ]

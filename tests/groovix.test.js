@@ -2176,9 +2176,9 @@ test('status: with two servers, the numbers come from the one that holds the cha
   try { assert.strictEqual(S.pickGuild(client), home); } finally { if (before === undefined) delete process.env.VERIFY_CHANNEL_ID; else process.env.VERIFY_CHANNEL_ID = before; }
 });
 
-test('versions 1.5.8, 1.5.9 and 1.6.0 are in the changelog, and package.json says 1.6.0', () => {
-  assert.strictEqual(bot('package.json').version, '1.6.0');
-  for (const version of ['1.5.8', '1.5.9', '1.6.0']) {
+test('versions 1.5.8 to 1.6.1 are in the changelog, and package.json says 1.6.1', () => {
+  assert.strictEqual(bot('package.json').version, '1.6.1');
+  for (const version of ['1.5.8', '1.5.9', '1.6.0', '1.6.1']) {
     const entry = bot('data/changelog.json').find(e => e.version === version);
     assert.ok(entry && entry.changes.length >= 4, version);
   }
@@ -2475,7 +2475,7 @@ test('message log: a deleted Discord notice such as "pinned a message" is named,
   assert.strictEqual(kept.about, '100000000000136000');
 });
 
-test('environment example: the level and self role settings are filled in, and the version is 1.6.0', () => {
+test('environment example: the level and self role settings are filled in, and the version is 1.6.1', () => {
   const example = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
   for (const [key, value] of [['LEVELS', 'on'], ['LEVELS_CHANNEL_ID', '100000000000133000'], ['LEVELS_ROADMAP_CHANNEL_ID', '100000000000135000'], ['LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000134000'],
     ['LEVELS_IMPORT_CHANNEL_ID', '100000000000075000'], ['SELF_ROLES_CHANNEL_ID', '100000000000057000'], ['LEVEL_BOOST_WEEKDAY', '1.5'], ['LEVEL_BOOST_WEEKEND', '2.5'],
@@ -2483,7 +2483,7 @@ test('environment example: the level and self role settings are filled in, and t
     assert.ok(example.split('\n').includes(`${key}=${value}`), `${key} should be ${value}`);
   }
   assert.strictEqual(example.split('\n').filter(line => /^BOT_TOKEN=/.test(line)).join(), 'BOT_TOKEN=paste_your_bot_token_here');
-  assert.strictEqual(require(path.join(ROOT, 'package.json')).version, '1.6.0');
+  assert.strictEqual(require(path.join(ROOT, 'package.json')).version, '1.6.1');
   for (const name of ['levels', 'leveladmin', 'levelslb', 'rank', 'selfroles']) assert.ok(fs.existsSync(path.join(ROOT, 'commands', `${name}.js`)), `/${name}`);
 });
 
@@ -2586,7 +2586,7 @@ function noticeEnv() {
     TICKET_PANEL_CHANNEL_ID: 'ticketsch', VOUCH_CHANNEL_ID: 'vouchch', OLD_GEN_HOSTER_ROLE_ID: 'hosterrole', NOTICES: 'on' });
 }
 
-test('notices: the Xbox notice goes in its thread and the vouch reminder in the updates channel, each with its footer, links filled in and one ping', async () => {
+test('notices: the Xbox notice goes in its thread and the vouch reminder in the updates channel, each with its footer, links filled in and no ping', async () => {
   fresh(); noticeEnv();
   const N = bot('utils/notices.js');
   const { guild, thread, updates } = noticeGuild();
@@ -2596,14 +2596,15 @@ test('notices: the Xbox notice goes in its thread and the vouch reminder in the 
   assert.strictEqual(thread.archived, false, 'an archived thread is opened again before posting');
   assert.strictEqual(thread.sent.length, 1); assert.strictEqual(updates.sent.length, 1);
   const xbox = thread.sent[0]; const vouch = updates.sent[0];
-  assert.strictEqual(xbox.content, '<@&pingrole>');
-  assert.deepStrictEqual(xbox.pings, { roles: ['pingrole'] }, 'only the notice role is pinged');
+  assert.strictEqual(xbox.content, '', 'no role is mentioned above the notice');
+  assert.deepStrictEqual(xbox.pings, { parse: [] }, 'nobody is pinged');
   assert.strictEqual(xbox.embeds.length, 3);
   assert.strictEqual(xbox.embeds[0].title, 'Read Before Using Our Services');
   assert.match(xbox.embeds.at(-1).footer.text, timed('Groovix | Notice'));
   assert.strictEqual(xbox.embeds[0].footer, undefined, 'the footer sits at the bottom of the notice only');
   const text = xbox.embeds.map(e => e.description).join('\n');
-  for (const part of ['## ⚠️ __Account Suspensions & Bans__ ⚠️', '- Being reported for unsportsmanlike behavior (i.e. trash talking, quitting early).', 'Xbox’s Terms of Service',
+  assert.ok(text.startsWith('## ⚠️ __Account Suspensions & Bans__\n'), 'one warning sign in the headline, in front');
+  for (const part of ['## ⚠️ __Account Suspensions & Bans__', '- Being reported for unsportsmanlike behavior (i.e. trash talking, quitting early).', 'Xbox’s Terms of Service',
     '🔗 [Xbox Enforcement History](https://enforcement.xbox.com/)', '🔗 [Xbox Case Review / Appeals](https://support.xbox.com/en-GB/help/family-online-safety/enforcement/how-to-submit-a-case-review)',
     '🔗 [Xbox Support](https://support.xbox.com/contact-us)', '🌐 **Direct Enforcement Portal:** https://enforcement.xbox.com/', 'Our staff cannot remove, reverse or appeal enforcement actions on your behalf.',
     '(where permitted by Xbox’s enforcement rules)', '📋 [Available Services](https://discord.com/channels/999999999999999999/servicesch)', '🎫 [Open a Support Ticket](https://discord.com/channels/999999999999999999/ticketsch)',
@@ -2612,7 +2613,7 @@ test('notices: the Xbox notice goes in its thread and the vouch reminder in the 
   for (const e of xbox.embeds) assert.ok(e.description.length <= 4096);
   assert.ok(xbox.embeds.reduce((sum, e) => sum + e.description.length + (e.title || '').length, 0) < 5900, 'the whole notice fits in one message');
   assert.match(vouch.embeds[0].footer.text, timed('Groovix | Updates'));
-  assert.strictEqual(vouch.content, '<@&pingrole>');
+  assert.strictEqual(vouch.content, '');
   assert.strictEqual(vouch.embeds[0].description, [':OGS_Logo: __**Update!**__ :OGS_Logo:', '', '***If you’ve received a service from an <@&hosterrole>, we’d really appreciate it if you could leave your feedback in the vouch channel here.*** 👇',
     'https://discord.com/channels/999999999999999999/vouchch', '', '***Your vouches help build trust and support in the community.***'].join('\n').replace(/:OGS_Logo:/g, vouch.embeds[0].description.match(/^\S+/)[0]));
   assert.ok(bot('utils/store.js').NAMES.includes('notices'), 'which message is which is part of the backup');
@@ -2625,20 +2626,27 @@ test('notices: a restart edits the same messages without a ping and keeps the da
   const { guild, thread, updates } = noticeGuild();
   await N.ensureAll(guild, { auto: true });
   const footerBefore = updates.sent[0].embeds[0].footer.text;
+  thread.sent[0].content = '<@&pingrole>'; updates.sent[0].content = '<@&pingrole>'; // posted by v1.6.0, which pinged
   fresh(dir); N = bot('utils/notices.js'); // the bot restarts with the same storage folder
   await N.ensureAll(guild, { auto: true });
   assert.strictEqual(thread.sent.length, 1); assert.strictEqual(updates.sent.length, 1);
   assert.strictEqual(updates.sent[0].edits, 1);
   assert.deepStrictEqual(updates.sent[0].editPings, { parse: [] }, 'an edit pings nobody');
+  assert.strictEqual(thread.sent[0].content, '', 'the old ping line is taken off the Xbox notice');
+  assert.strictEqual(updates.sent[0].content, '', 'and off the vouch reminder');
   assert.strictEqual(updates.sent[0].embeds[0].footer.text, footerBefore, 'the notice keeps the date it was posted');
   await updates.sent[0].delete();
   assert.match(await N.ensure(guild, 'vouch', { auto: true }), /was deleted/);
   assert.strictEqual(updates.sent.length, 0, 'a notice an admin deleted is not posted again by itself');
   assert.match(await N.ensure(guild, 'vouch', { onlyIfPosted: true }), /has not been posted/);
-  assert.match(await N.ensure(guild, 'vouch', { fresh: true, ping: false }), /posted in/);
+  assert.match(await N.ensure(guild, 'vouch', { fresh: true }), /posted in/);
   assert.strictEqual(updates.sent.length, 1);
-  assert.strictEqual(updates.sent[0].content, '');
+  assert.strictEqual(updates.sent[0].content, '', 'posting again does not ping unless an admin asks for it');
   assert.deepStrictEqual(updates.sent[0].pings, { parse: [] });
+  assert.match(await N.ensure(guild, 'vouch', { fresh: true, ping: true }), /posted in/);
+  assert.strictEqual(updates.sent[0].content, '<@&pingrole>', '/notice post ping:True is the only ping');
+  assert.deepStrictEqual(updates.sent[0].pings, { roles: ['pingrole'] });
+  assert.strictEqual(bot('commands/notice.js').data.toJSON().options.find(o => o.name === 'post').options.find(o => o.name === 'ping').description, 'Ping the notice role above it (default: no)');
   // storage lost but the message is still there: found by its footer and edited, never doubled
   fresh(); noticeEnv(); N = bot('utils/notices.js');
   await N.ensureAll(guild, { auto: true });
@@ -2810,7 +2818,7 @@ test('server layout: roles, channels and permissions are saved, and a damaged or
   assert.ok(!JSON.stringify(S.latest()).match(/token|secret/i), 'no secret is part of the layout');
 });
 
-test('command visibility: a hoster role without a staff permission is reported until the owner adds it to /ticket in Integrations', async () => {
+test('command visibility: a hoster role without /ticket is pointed to the ticket buttons, and only the Giveaways role is sent to Integrations', async () => {
   fresh();
   Object.assign(process.env, { HOSTER_ROLE_ID: 'hosterrole', STAFF_ROLE_IDS: 'staffrole', GIVEAWAY_ROLE_IDS: 'giveawayrole' });
   const A = bot('utils/access.js');
@@ -2827,7 +2835,10 @@ test('command visibility: a hoster role without a staff permission is reported u
   await A.loadOverrides(guild);
   assert.deepStrictEqual(A.hiddenFrom(guild).map(x => `${x.role.name}:${x.command}`), ['Old Gen Hoster:ticket', 'Giveaways:giveaway'], 'the moderator has Manage Messages and is fine');
   const H = bot('utils/health.js');
-  assert.ok(H.checkCommands(guild).some(i => i.level === 'warn' && /\*\*Old Gen Hoster\*\* can't see `\/ticket`.*Integrations > Groovix/.test(i.text)));
+  const lines = H.checkCommands(guild);
+  assert.ok(lines.some(i => i.level === 'ok' && /\*\*Old Gen Hoster\*\* use the buttons inside a ticket.*\*\*Manage\*\*/.test(i.text)), 'hosters need nothing set up');
+  assert.ok(!lines.some(i => i.level !== 'ok' && /Old Gen Hoster/.test(i.text)), 'no warning for a hoster role');
+  assert.ok(lines.some(i => i.level === 'warn' && /\*\*Giveaways\*\* can't see `\/giveaway`.*On a computer or in a web browser.*Integrations > Groovix/.test(i.text)));
   rules = [{ id: 'c1', permissions: [{ id: 'hosterrole', type: 1, permission: true }] }, { id: 'c2', permissions: [{ id: 'giveawayrole', type: 1, permission: false }] }];
   await A.loadOverrides(guild);
   assert.deepStrictEqual(A.hiddenFrom(guild).map(x => `${x.role.name}:${x.command}`), ['Giveaways:giveaway']);
@@ -3099,7 +3110,7 @@ test('server recovery: /recovery is an admin command, the version entry names it
   const example = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
   assert.match(example, /^CLIENT_SECRET=$/m, 'the client secret is left empty for the owner to paste on the host');
   assert.ok(example.split('\n').includes(`RECOVERY_URL=${'http://your-bot.example.com:9301'}`));
-  const log = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/changelog.json'), 'utf8')).at(-1);
+  const log = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/changelog.json'), 'utf8')).find(v => v.version === '1.6.0');
   assert.ok(log.changes.some(c => /\/recovery/.test(c)));
   const H = bot('utils/health.js');
   assert.match(H.checkRecovery(null)[0].text, /CLIENT_SECRET/);
@@ -3140,4 +3151,44 @@ test('backup server: only a real Discord invite is accepted, and the notice goes
   const stopped = await R.notify(backup, { pauseMs: 0 });
   assert.match(stopped.stopped, /slow down/, 'the bot stops at once when Discord says it is sending too fast');
   assert.strictEqual(stopped.sent, 0);
+});
+
+// ---- v1.6.1: live reactions board, private boards that close, ticket Manage button ----
+test('leaderboard: a reaction marks the kept message for a redraw, a private board says when it closes, and it is deleted by itself', async () => {
+  fresh();
+  process.env.LEVELS_PRIVATE_CLOSE_SECONDS = '1';
+  const L = bot('utils/levels.js');
+  const P = bot('utils/levelPanels.js');
+  L.takeBoardDirty();
+  L.addReaction('u1', 1);
+  assert.strictEqual(L.takeBoardDirty(), true, 'a reaction asks for the kept leaderboard to be redrawn');
+  assert.strictEqual(L.takeBoardDirty(), false);
+  const guild = fakeGuild();
+  const kept = P.leaderboardPayload(guild, { kept: true });
+  assert.strictEqual(kept.content, undefined, 'the kept message carries no closing note');
+  assert.match(kept.embeds[1].toJSON().description, /^-# Reactions\n🥇 \*\*#1\*\* • <@u1> • \*\*1\*\* reactions/);
+  assert.strictEqual(P.leaderboardPayload(guild, { type: 'reacts', hidden: true }).content, '-# Only you can see this. It closes by itself after 1 seconds.');
+  delete process.env.LEVELS_PRIVATE_CLOSE_SECONDS;
+  assert.strictEqual(P.closingNote(), '-# Only you can see this. It closes by itself after 2 minutes.');
+  process.env.LEVELS_PRIVATE_CLOSE_SECONDS = '1';
+  const deleted = [];
+  P.closeLater({ id: 'i1', deleteReply: async (id) => { deleted.push(id || '@original'); } }, 'm1');
+  P.closeLater({ id: 'i2', message: { id: 'm1' }, deleteReply: async (id) => { deleted.push(`again:${id || '@original'}`); } });
+  await new Promise(resolve => setTimeout(resolve, 1200));
+  assert.deepStrictEqual(deleted, ['again:@original'], 'using the private board again restarts the wait, and it is closed once');
+  delete process.env.LEVELS_PRIVATE_CLOSE_SECONDS;
+  L.boardDrawn(new Error('Missing Access'));
+  assert.strictEqual(L.boardStatus().error, 'Missing Access');
+  L.boardDrawn();
+  assert.strictEqual(L.boardStatus().error, '');
+  assert.match(bot('commands/levelslb.js').data.toJSON().description, /privately/);
+});
+
+test('tickets: the order card has a Manage button, so hosters need no slash command', () => {
+  fresh();
+  const T = bot('utils/tickets.js');
+  const card = T.statusCard({ type: Object.keys(T.TYPES)[0], number: 1, ownerId: 'u1', status: 'pending', createdAt: Date.now() });
+  const ids = card.components.flatMap(row => row.toJSON().components.map(c => c.custom_id));
+  assert.ok(ids.includes('tk:manage'));
+  assert.ok(card.components.every(row => row.toJSON().components.length <= 5));
 });

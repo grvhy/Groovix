@@ -652,7 +652,9 @@ S.onReady = async (client) => {
       const board = messagesIn('LEVELS_LEADERBOARD_CHANNEL_ID').find(m => m.author.id === BOT_ID);
       const weekly = send(3, IDS.MEMBER, board.channel_id, { custom_id: 'lvp:board', component_type: 3, values: ['week'] }, board);
       await settle(weekly, 'Leaderboard ➜ Weekly XP');
-      if (!weekly.ephemeral || !/Weekly XP/.test(JSON.stringify((weekly.reply || {}).embeds || []))) S.problem('Picking Weekly XP on the kept leaderboard should answer privately with the weekly board.');
+      const answer = (weekly.followups || [])[0];
+      if (!answer || !S.hidden.has(answer.id) || !/Weekly XP/.test(JSON.stringify(answer.embeds || [])) || !/closes by itself/.test(answer.content || '')) S.problem('Picking Weekly XP on the kept leaderboard should answer privately with the weekly board, and say it closes by itself.');
+      if (weekly.kind !== 7 || !/Overall XP/.test(JSON.stringify(board.embeds))) S.problem('Picking a board should leave the kept leaderboard message on Overall XP and put its menu back.');
       return `XP kept through opt-out and opt-in: ${kept}`;
     });
     await scenario('/leveladmin import: levels come over from the level roles and the old Arcane messages, nobody is lowered or moved out of a role, and only admins may run it', async (trail) => {
@@ -696,6 +698,11 @@ S.onReady = async (client) => {
       S.react(GENERAL, post.id, IDS.MOD, '👍', { remove: true });
       await until(() => reacts(IDS.MOD) === before + 1);
       if (reacts(IDS.MOD) !== before + 1) S.problem(`Taking a reaction back should take 1 off; the count is ${reacts(IDS.MOD)}.`);
+      // the message everybody sees must catch up by itself, without an admin command
+      await require(path.join(ROOT, 'events/LevelTimers.js')).redraw(S.client); await idle(200);
+      const live = messagesIn('LEVELS_LEADERBOARD_CHANNEL_ID').find(m => m.author.id === BOT_ID).embeds[1].description;
+      if (!new RegExp(`<@${IDS.MOD}> • \\*\\*${before + 1}\\*\\* reactions`).test(live)) S.problem(`After a member reacted, the kept leaderboard should show their reactions on the next redraw; it shows: ${live.slice(0, 200)}`);
+      trail.push(`  kept leaderboard after a reaction → ${live.split('\n').length - 1} member(s) listed under Reactions`);
       S.react(GENERAL, post.id, BOT_ID, '✅');
       await idle(150);
       if (Levels.profile(BOT_ID).reacts) S.problem('A bot\'s reaction was counted.');
@@ -708,11 +715,21 @@ S.onReady = async (client) => {
       if (!shown.startsWith(`-# Reactions\n🥇 **#1** • <@${IDS.MEMBER}> • **250** reactions`)) S.problem(`The kept leaderboard should list the reactions, most first; it shows: ${shown.slice(0, 120)}`);
       const pick = send(3, IDS.MEMBER, board.channel_id, { custom_id: 'lvp:board', component_type: 3, values: ['reacts'] }, board);
       await settle(pick, 'Leaderboard ➜ Reactions');
-      if (!pick.ephemeral || !/-# Reactions/.test(JSON.stringify((pick.reply || {}).embeds || []))) S.problem('Picking Reactions on the kept leaderboard should answer privately with the reactions board.');
+      const priv = (pick.followups || [])[0];
+      if (!priv || !S.hidden.has(priv.id) || !/-# Reactions/.test(JSON.stringify(priv.embeds || []))) S.problem('Picking Reactions on the kept leaderboard should answer privately with the reactions board.');
+      process.env.LEVELS_PRIVATE_CLOSE_SECONDS = '1';
+      const more = send(3, IDS.MEMBER, board.channel_id, { custom_id: 'lvp:board', component_type: 3, values: ['msgs'] }, board);
+      await settle(more, 'Leaderboard ➜ Messages');
+      const short = (more.followups || [])[0];
+      await until(() => short && short.deleted, 4000);
+      delete process.env.LEVELS_PRIVATE_CLOSE_SECONDS;
+      if (!short || !short.deleted) S.problem('A private leaderboard should close by itself.');
+      if (messagesIn('LEVELS_LEADERBOARD_CHANNEL_ID').filter(m => m.author.id === BOT_ID).length !== 1) S.problem('Using the menu left extra messages in the leaderboard channel.');
+      trail.push('  private board → closed by itself, leaderboard channel still has one message');
       Levels.setReactions(IDS.MEMBER, 0); Levels.flush();
       return `hoster ${reacts(IDS.HOSTER)} from history, moderator ${reacts(IDS.MOD)} live, bots ignored`;
     });
-    await scenario('Notices: the Xbox Enforcement Notice is in its thread and the vouch reminder in the updates channel, each posted once with one ping, and /notice refresh edits without pinging', async (trail) => {
+    await scenario('Notices: the Xbox Enforcement Notice is in its thread and the vouch reminder in the updates channel, each posted once without a ping, and /notice refresh edits without pinging', async (trail) => {
       const mine = key => messagesIn(key).filter(m => m.author.id === BOT_ID);
       const xbox = mine('XBOX_NOTICE_THREAD_ID'); const vouch = mine('SERVER_UPDATES_CHANNEL_ID');
       if (xbox.length !== 1 || vouch.length !== 1) { S.problem(`There should be one Xbox notice and one vouch reminder; found ${xbox.length} and ${vouch.length}.`); return ''; }
@@ -724,7 +741,8 @@ S.onReady = async (client) => {
         'Direct Enforcement Portal:** https://enforcement.xbox.com/', `[Available Services](https://discord.com/channels/${GUILD_ID}/${process.env.XBOX_NOTICE_CHANNEL_ID})`, `[Open a Support Ticket](https://discord.com/channels/${GUILD_ID}/${process.env.TICKET_PANEL_CHANNEL_ID})`,
         'where permitted by Xbox’s enforcement rules', 'Our staff cannot remove, reverse or appeal enforcement actions on your behalf.']) if (!text.includes(required)) S.problem(`The Xbox notice is missing: ${required}`);
       if (/\{\w+\}/.test(text)) S.problem('The Xbox notice still has an unfilled {placeholder}.');
-      if (xbox[0].content !== `<@&${role}>` || vouch[0].content !== `<@&${role}>`) S.problem(`Each notice should ping the notice role once above the embed; the contents are "${xbox[0].content}" and "${vouch[0].content}".`);
+      if (!text.includes('## ⚠️ __Account Suspensions & Bans__\\n') || text.includes('Bans__ ⚠️')) S.problem('The Xbox notice headline should have one warning sign, in front.');
+      if (xbox[0].content !== '' || vouch[0].content !== '' || JSON.stringify([xbox[0].mentions, xbox[0].mention_roles, vouch[0].mention_roles]).includes(role)) S.problem(`A notice should be posted without a ping; the contents are "${xbox[0].content}" and "${vouch[0].content}".`);
       const v = vouch[0].embeds[0];
       if (vouch[0].embeds.length !== 1 || !/^Groovix \| Updates \| /.test(v.footer.text)) S.problem(`The vouch reminder footer is "${v.footer.text}".`);
       for (const required of ['<a:OGS_Logo:100000000000064000> __**Update!**__ <a:OGS_Logo:100000000000064000>', `<@&${process.env.OLD_GEN_HOSTER_ROLE_ID}>`, `https://discord.com/channels/${GUILD_ID}/${process.env.VOUCH_CHANNEL_ID}`, 'Your vouches help build trust and support in the community.']) if (!v.description.includes(required)) S.problem(`The vouch reminder is missing: ${required}`);
@@ -886,6 +904,38 @@ S.onReady = async (client) => {
         if (!/Claimed by/.test(JSON.stringify(card().embeds)) || !JSON.stringify(card().embeds).includes(HOSTER_TWO)) S.problem('The order card does not show the new hoster after /ticket transfer.');
         const logged = messagesIn('TICKET_LOG_CHANNEL_ID').some(m => (m.embeds[0] || {}).title === '🎫 Ticket Transferred' && m.embeds[0].fields.some(f => f.name === 'Reason' && f.value === 'Going offline'));
         if (!logged) S.problem('The transfer and its reason were not written to the ticket logs channel.');
+        // Manage: what /ticket does, from buttons, for hosters who do not see /ticket in their command list
+        const pickUser = async (userId, id, targetId, what) => {
+          const resolved = { users: { [targetId]: S.users.get(targetId) }, members: { [targetId]: { ...noUser(S.members.get(targetId)), permissions: permsOf(targetId) } } };
+          const it = send(3, userId, ticketChannel, { custom_id: id, component_type: 5, values: [targetId], resolved }, card());
+          await settle(it, `Ticket ➜ ${what}`); await idle(150);
+          const said = String((it.reply && it.reply.content) || '');
+          trail.push(`  ${what} → "${said.slice(0, 90)}"`);
+          return said;
+        };
+        const menuIt = send(3, HOSTER_TWO, ticketChannel, { custom_id: 'tk:manage', component_type: 2 }, card());
+        await settle(menuIt, 'Ticket ➜ hoster presses Manage');
+        const menuIds = ((menuIt.reply || {}).components || []).flatMap(r => r.components.map(c => c.custom_id));
+        if (!menuIt.ephemeral || JSON.stringify(menuIds) !== JSON.stringify(['tk:m:add', 'tk:m:remove', 'tk:m:transfer', 'tk:rename', 'tk:m:transcript'])) S.problem(`Manage should open privately with add, remove, transfer, rename and transcript; it has ${menuIds.join(', ')}.`);
+        trail.push(`  hoster presses Manage → ${menuIds.length} choices, private: ${!!menuIt.ephemeral}`);
+        const nope = await press(IDS.TARGET, 'tk:manage', 'a member who is not a hoster presses Manage');
+        if (!/Only staff and hosters/.test(nope)) S.problem('Someone who is not a hoster could open Manage.');
+        const seesTicket = id => (S.channels.get(ticketChannel).permission_overwrites || []).some(o => o.id === id);
+        await pickUser(HOSTER_TWO, 'tk:m:add', IDS.TARGET, 'Manage: add a member');
+        if (!seesTicket(IDS.TARGET)) S.problem('Manage ➜ add did not let the picked member into the ticket.');
+        await pickUser(HOSTER_TWO, 'tk:m:remove', IDS.TARGET, 'Manage: remove that member');
+        if (seesTicket(IDS.TARGET)) S.problem('Manage ➜ remove did not take the member out of the ticket.');
+        await pickUser(HOSTER_TWO, 'tk:m:transfer', IDS.HOSTER, 'Manage: hand the ticket back to the first hoster');
+        if (saved().claimedBy !== IDS.HOSTER) S.problem('Manage ➜ transfer did not hand the ticket over.');
+        const nameBefore = S.channels.get(ticketChannel).name;
+        const renameIt = send(3, IDS.HOSTER, ticketChannel, { custom_id: 'tk:rename', component_type: 2 }, card());
+        await settle(renameIt, 'Ticket ➜ Manage: Rename');
+        if (renameIt.kind !== 9) S.problem('Manage ➜ Rename should open a pop-up.');
+        const form = name => ({ custom_id: 'tk:renamemodal', components: [{ type: 1, components: [{ type: 4, custom_id: 'name', value: name }] }] });
+        await settle(send(5, IDS.HOSTER, ticketChannel, form('Priority Order')), 'Rename pop-up'); await idle(200);
+        if (S.channels.get(ticketChannel).name !== 'priority-order') S.problem(`Manage ➜ Rename should rename the ticket to priority-order; it is ${S.channels.get(ticketChannel).name}.`);
+        trail.push(`  Manage: rename → #${S.channels.get(ticketChannel).name}`);
+        await settle(send(5, IDS.HOSTER, ticketChannel, form(nameBefore)), 'Rename pop-up (back)'); await idle(200);
         await press(IDS.MOD, 'tk:unclaim', 'a moderator unclaims the other hoster\'s ticket');
         if (saved().claimedBy) S.problem('A moderator could not unclaim someone else\'s ticket.');
         return `ticket logs channel #${S.channels.get(process.env.TICKET_LOG_CHANNEL_ID).name}: ${messagesIn('TICKET_LOG_CHANNEL_ID').length} entries`;

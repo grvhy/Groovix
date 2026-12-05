@@ -258,7 +258,7 @@ function checkRecovery(guild) {
   const out = [];
   if (!web.listening) out.push(item('fail', `The approval page is not running on port ${web.port}${web.listenError ? ` (${web.listenError})` : ''}. Members are verified without the approval step.`));
   else if (web.selfTestOk || Date.now() - web.outsideAt < 7 * 86400000) out.push(item('ok', `The approval page answers at ${web.url}.`));
-  else out.push(item('warn', `I could not load my own page at ${web.url}, so members are verified without the approval step. Check the address (RECOVERY_URL) and the port (${web.port}) on the host.`));
+  else out.push(item('warn', `I could not load my own page at ${web.url}, so members are verified without the approval step. Open that link in your phone's browser: if a Groovix page appears the address is fine and this line clears by itself; if nothing loads, check the address (RECOVERY_URL) and the port (${web.port}) on the host.`));
   out.push(item('ok', `${R.approvedCount()} member(s) have approved Groovix and can be added back. The Developer Portal redirect must be \`${web.redirect}\`.`));
   if (guild && !guild.members.me.permissions.has(P.CreateInstantInvite)) out.push(item('warn', 'Without **Create Invite** I cannot add members back to this server.'));
   return out;
@@ -293,6 +293,8 @@ function checkLevels(guild) {
   const noEmoji = L.TIERS.filter(t => !L.emojiFor(t, guild));
   if (noEmoji.length) out.push(item('warn', `No badge emoji yet for level ${noEmoji.map(t => t.level).join(', ')}. Run \`/leveladmin setup\` and I add them.`));
   else out.push(item('ok', 'Every level has its badge emoji.'));
+  const drawn = L.boardStatus();
+  if (drawn.error && drawn.errorAt > drawn.okAt) out.push(item('warn', `The leaderboard message could not be redrawn <t:${Math.floor(drawn.errorAt / 1000)}:R> (${drawn.error}), so it may show old totals. \`/leveladmin panels\` posts it again.`));
   const exempt = L.exemptRole(guild);
   if (exempt && !L.canGive(guild, exempt)) out.push(item('warn', `I can't give or remove **${exempt.name}** (it is above my role), so opting out is remembered by me but the role is not changed.`));
   out.push(item('ok', `Levels remembered for ${L.size().toLocaleString('en-US')} member(s); they are part of the backup.`));
@@ -304,7 +306,7 @@ function checkLevels(guild) {
   if (!lost.length && !risky.length) out.push(item('ok', 'Every self role exists and is safe to hand out.'));
   const N = require('./notices');
   if (N.enabled()) {
-    if (!guild.roles.cache.has(N.pingRoleId())) out.push(item('warn', `The notice role ${N.pingRoleId()} was not found, so notices are posted without a ping. Check NOTICE_PING_ROLE_ID.`));
+    if (!guild.roles.cache.has(N.pingRoleId())) out.push(item('warn', `The notice role ${N.pingRoleId()} was not found, so \`/notice post ping:True\` cannot ping it. Check NOTICE_PING_ROLE_ID.`));
   }
   return out;
 }
@@ -315,7 +317,10 @@ function checkCommands(guild) {
   out.push(item('ok', `Members see and can use only: ${require('./access').MEMBER_COMMANDS.map(n => (n === 'levels' ? '`/levels opt in`, `/levels opt out`' : `\`/${n}\``)).join(', ')}.`));
   try {
     const hidden = require('./access').hiddenFrom(guild);
-    for (const { command, role } of hidden) out.push(item('warn', `**${role.name}** can't see \`/${command}\` in Discord's command list (members are only shown their own commands). Open Server Settings > Integrations > Groovix > \`/${command}\` and add that role.`));
+    // Hosters need nothing set up: the Manage button inside every ticket does what /ticket does.
+    const viaButtons = hidden.filter(h => h.command === 'ticket').map(h => `**${h.role.name}**`);
+    if (viaButtons.length) out.push(item('ok', `${viaButtons.join(', ')} use the buttons inside a ticket (Claim, Close, **Manage**: add, remove, transfer, rename, transcript), so they need no slash command.`));
+    for (const { command, role } of hidden.filter(h => h.command !== 'ticket')) out.push(item('warn', `**${role.name}** can't see \`/${command}\` in Discord's command list (members are only shown their own commands). On a computer or in a web browser (the phone app does not have this page) open Server Settings > Integrations > Groovix > \`/${command}\` and add that role.`));
   } catch { /* the line above still stands */ }
   return out;
 }

@@ -42,12 +42,25 @@ module.exports = {
           ? '🚫 You opted out: you no longer earn XP or get level-up messages, and you are off the leaderboard. What you earned so far is kept. Press the button again to opt back in.'
           : '✅ You opted back in: you earn XP and level up again, right where you left off.', ...eph });
       }
-      if (action === 'rank') return await interaction.reply({ ...Panels.rankPayload(interaction.guild, interaction.member), ...eph });
-      if (action === 'board') {
-        const payload = Panels.leaderboardPayload(interaction.guild, { type: interaction.values[0] });
-        return kept ? await interaction.reply({ ...payload, ...eph }) : await interaction.update(payload);
+      if (action === 'rank') {
+        await interaction.reply({ ...Panels.rankPayload(interaction.guild, interaction.member), content: Panels.closingNote(), ...eph });
+        return Panels.closeLater(interaction, '@original');
       }
-      if (action === 'pg') return await interaction.update(Panels.leaderboardPayload(interaction.guild, { type: rest[0], page: Number(rest[1]) || 0 }));
+      if (action === 'board') {
+        // On the kept message: redraw it with the newest totals (which also puts its menu back), then answer privately.
+        // On a private answer: swap the board in place. Either way the private answer closes by itself.
+        const payload = Panels.leaderboardPayload(interaction.guild, { type: interaction.values[0], hidden: true });
+        if (!kept) { await interaction.update(payload); return Panels.closeLater(interaction); }
+        await interaction.update(Panels.leaderboardPayload(interaction.guild, { kept: true }));
+        Levels.boardDrawn();
+        const sent = await interaction.followUp({ ...payload, ...eph });
+        return Panels.closeLater(interaction, sent.id);
+      }
+      if (action === 'pg') {
+        const hidden = !!interaction.message?.flags?.has?.(MessageFlags.Ephemeral);
+        await interaction.update(Panels.leaderboardPayload(interaction.guild, { type: rest[0], page: Number(rest[1]) || 0, hidden }));
+        return hidden ? Panels.closeLater(interaction) : null;
+      }
       if (action === 'imp') {
         if (!isAdmin(interaction)) return await interaction.reply({ content: '🚫 Only admins can import levels.', ...eph });
         if (rest[0] !== 'go') return await interaction.update({ content: 'Import cancelled. Nothing was changed.', embeds: [], components: [] });

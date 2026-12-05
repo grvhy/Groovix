@@ -79,6 +79,21 @@ async function ensureRoadmap(guild, { fresh = false, onlyIfPosted = false } = {}
 }
 
 // ---- leaderboard ----
+// Private answers (a board picked from the kept message, /levelslb, My Level) close by themselves so nothing piles up.
+const closeAfterMs = () => { const n = Number((process.env.LEVELS_PRIVATE_CLOSE_SECONDS || '').trim()); return (Number.isFinite(n) && n >= 1 ? Math.min(n, 840) : 120) * 1000; };
+const closingNote = () => { const s = Math.round(closeAfterMs() / 1000); return `-# Only you can see this. It closes by itself after ${s >= 120 ? `${Math.round(s / 60)} minutes` : s === 60 ? '1 minute' : `${s} seconds`}.`; };
+const closers = new Map(); // message id -> timer
+// Deletes a private answer later. Using it again (another board, next page) starts the wait again.
+function closeLater(interaction, messageId = null) {
+  const key = messageId && messageId !== '@original' ? messageId : (!messageId && interaction.message?.id) || interaction.id;
+  if (closers.has(key)) clearTimeout(closers.get(key));
+  const timer = setTimeout(() => {
+    closers.delete(key);
+    Promise.resolve().then(() => (messageId ? interaction.deleteReply(messageId) : interaction.deleteReply())).catch(() => { /* already dismissed, or Discord's 15 minutes ran out */ });
+  }, closeAfterMs());
+  if (timer.unref) timer.unref();
+  closers.set(key, timer);
+}
 const MEDALS = ['🥇', '🥈', '🥉'];
 function boardLines(rows, type, start) {
   return rows.map((r, i) => {
@@ -92,8 +107,9 @@ function boardMenu(customId, type) {
   return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(customId).setPlaceholder('View another leaderboard')
     .addOptions(Object.entries(L.BOARDS).map(([value, label]) => ({ label, value, default: value === type }))));
 }
-// kept = the message that stays in the leaderboard channel (its menu answers privately, so the message itself always shows Overall XP).
-function leaderboardPayload(guild, { type = 'xp', page = 0, kept = false } = {}) {
+// kept = the message that stays in the leaderboard channel: it always shows Overall XP and Reactions, and its menu
+// answers privately (hidden = a private answer, which says when it closes by itself).
+function leaderboardPayload(guild, { type = 'xp', page = 0, kept = false, hidden = false } = {}) {
   const kind = L.BOARDS[type] ? type : 'xp';
   const all = L.board(kind, { guild }).slice(0, PAGE * MAX_PAGES);
   const pages = Math.max(1, Math.ceil(all.length / PAGE));
@@ -118,7 +134,7 @@ function leaderboardPayload(guild, { type = 'xp', page = 0, kept = false } = {})
       new ButtonBuilder().setCustomId(`lv:pg:${kind}:${at + 1}:n`).setLabel('Next').setStyle(ButtonStyle.Secondary).setDisabled(at >= pages - 1),
     ));
   }
-  return { embeds, components, allowedMentions: { parse: [] } };
+  return { ...(hidden ? { content: closingNote() } : {}), embeds, components, allowedMentions: { parse: [] } };
 }
 async function ensureLeaderboard(guild, { fresh = false, onlyIfPosted = false } = {}) {
   const ch = guild.channels.cache.get(L.leaderboardChannelId());
@@ -164,4 +180,4 @@ function rankPayload(guild, member) {
   return { embeds: [embed], allowedMentions: { parse: [] } };
 }
 
-module.exports = { ROADMAP_FOOTER, BOARD_FOOTER, BANNER, roadmapPayload, ensureRoadmap, leaderboardPayload, ensureLeaderboard, rankPayload, bar };
+module.exports = { ROADMAP_FOOTER, BOARD_FOOTER, BANNER, roadmapPayload, ensureRoadmap, leaderboardPayload, ensureLeaderboard, rankPayload, bar, closeLater, closingNote, closeAfterMs };

@@ -1,8 +1,9 @@
 // Notices: messages the bot posts once and then keeps (wording in data/notice-texts.json).
 //  - xbox:  the Xbox Enforcement Notice, inside its thread in the services channel. Footer "Groovix | Notice".
 //  - vouch: the "leave a vouch" update, in the server's updates channel. Footer "Groovix | Updates".
-// Each one is posted the first time the bot starts with it, with one ping of the notice role above the embed.
-// After that it is only ever edited (new avatar, new wording in an update), which never pings again. A notice
+// Each one is posted the first time the bot starts with it, without a ping (the user asked for the Update Pings
+// mention to go). After that it is only ever edited (new avatar, new wording in an update); an edit also takes an
+// old ping line off. Only `/notice post ping:True` pings, and only when an admin picks it. A notice
 // somebody deleted is not posted again by itself: /notice post does that.
 // Which message is which is saved in storage/notices.json through utils/store.js, so it is part of the backup.
 const { EmbedBuilder, PermissionsBitField } = require('discord.js');
@@ -81,10 +82,10 @@ async function existing(guild, ch, def) {
 }
 
 // Posts a notice or brings it up to date. Returns a short note.
-//  fresh:        delete the old one and post it again (pings the notice role again when ping is true)
+//  fresh:        delete the old one and post it again (pings the notice role only when ping is true)
 //  onlyIfPosted: never post, only redraw (used when the avatar changes)
 //  auto:         start-up: post when it has never been posted, redraw when it is there, leave a deleted one alone
-async function ensure(guild, key, { fresh = false, onlyIfPosted = false, auto = false, ping = true } = {}) {
+async function ensure(guild, key, { fresh = false, onlyIfPosted = false, auto = false, ping = false } = {}) {
   const def = find(key);
   if (!def) return `There is no notice called "${key}".`;
   const ch = await channelFor(guild, key);
@@ -96,7 +97,7 @@ async function ensure(guild, key, { fresh = false, onlyIfPosted = false, auto = 
   if (message && !fresh) {
     const at = (entry && entry.at) || message.createdTimestamp || Date.now();
     const p = await payload(guild, key, { at });
-    await message.edit({ content: message.content || '', embeds: p.embeds, allowedMentions: { parse: [] } });
+    await message.edit({ content: '', embeds: p.embeds, allowedMentions: { parse: [] } });
     if (!entry) remember(key, { channelId: ch.id, messageId: message.id, at });
     return `${def.name} is already in <#${ch.id}> (refreshed).`;
   }

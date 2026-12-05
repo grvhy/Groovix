@@ -515,7 +515,7 @@ the Developer Portal for this.
 new level; the logo goes in front and the siren at the end.
 
 **Notices.** The Xbox Enforcement Notice is posted in its thread (`XBOX_NOTICE_THREAD_ID`) and the vouch reminder in the
-updates channel (`SERVER_UPDATES_CHANNEL_ID`). Each is posted once, with one ping of `NOTICE_PING_ROLE_ID` above it, and
+updates channel (`SERVER_UPDATES_CHANNEL_ID`). Each is posted once, without a ping (only `/notice post ping:True` pings `NOTICE_PING_ROLE_ID`), and
 only edited after that. A notice you delete is not posted again by itself: `/notice post` does that. The wording is in
 `data/notice-texts.json`. The bot needs Send Messages in Threads in the services channel.
 
@@ -574,3 +574,17 @@ secret, on the host only: they are never copied into the Discord backup, so keep
 the client secret makes the saved approvals unusable. The address is plain `http`, so a browser may call the page
 "not secure"; no password is ever typed on it.
 
+
+## v1.6.1: live reactions board, quieter notice, ticket Manage button
+
+Upload as usual, keeping `.env` and `storage`. Nothing new to set up.
+
+- **Leaderboard:** the kept message is redrawn at most `LEVELS_BOARD_REFRESH_SECONDS` (30) seconds after XP or a
+  reaction count changed. Its menu, `/levelslb` and My Level answer privately and close by themselves after
+  `LEVELS_PRIVATE_CLOSE_SECONDS` (120). `/healthcheck` warns when a redraw failed.
+- **Notices:** posted without a ping; the next start takes the old ping line off the Xbox notice and the vouch
+  reminder. `/notice post ping:True` is the only way to ping `NOTICE_PING_ROLE_ID`.
+- **Tickets:** every ticket has a **Manage** button (add, remove, transfer, rename, transcript) for hosters, who do
+  not see `/ticket` in Discord's command list. Open tickets get the button on the next start.
+- **Command list:** unchanged from v1.6.0. Server Settings > Integrations only exists on a computer or in a web
+  browser, and is only needed for the Giveaways role and `/giveaway`.

@@ -1,4 +1,4 @@
-// On start-up, in this order: repair the counts from the server, shorten old ticket names, make sure the server log
+// On start-up, in this order: repair the counts from the server, shorten old ticket names, redraw the buttons of open tickets, make sure the server log
 // channels exist, close polls and end giveaways that ran out while the bot was off, refresh the invite and rules messages,
 // make the level roles, badge emojis and role icons that are missing (nobody is moved in or out of a role), refresh
 // the roadmap, leaderboard and self role messages, post the notices (Xbox Enforcement Notice, vouch reminder) once and keep them,
@@ -30,6 +30,17 @@ module.exports = {
         if (r.mode === 'rebuilt') return `Vouch counts were missing, so I rebuilt them from the vouches channel (${r.added} vouches from ${r.scanned} messages).`;
         if (r.mode === 'caught-up') return r.added ? `Counted ${r.added} vouch(es) posted while I was offline.` : 'Vouch counts are up to date.';
         return null;
+      });
+      await step('Ticket buttons', async () => {
+        // Open tickets get the newest set of buttons (the Manage button) without anyone having to press something first.
+        const T = require('../utils/tickets');
+        let done = 0;
+        for (const [channelId, t] of Object.entries(T.load().tickets || {})) {
+          const ch = !t.closed && guild.channels.cache.get(channelId);
+          if (!ch) continue;
+          await T.refreshCard(ch); done++;
+        }
+        return done ? `Refreshed the buttons in ${done} open ticket(s).` : null;
       });
       await step('Server log channels', () => require('../utils/serverlogs').ensureChannels(guild));
       await step('Polls', async () => { await require('../utils/polls').sweep(client); return null; });

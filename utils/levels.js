@@ -79,6 +79,11 @@ function save({ now = false } = {}) {
   return undefined;
 }
 const takeBoardDirty = () => { const was = boardDirty; boardDirty = false; return was; };
+const markBoardDirty = () => { boardDirty = true; };
+// How the last redraw of the kept leaderboard message went (/healthcheck reports a redraw that keeps failing).
+const boardState = { okAt: 0, error: '', errorAt: 0 };
+const boardDrawn = (error = null) => { if (error) { boardState.error = String(error.message || error); boardState.errorAt = Date.now(); } else { boardState.okAt = Date.now(); boardState.error = ''; } };
+const boardStatus = () => ({ ...boardState });
 
 // Weekly and monthly boards: XP earned since Monday, and since the 1st (UTC).
 function periodKeys(now = Date.now()) {
@@ -506,7 +511,7 @@ const clearCooldowns = () => lastGain.clear();
 
 module.exports = {
   TIERS, MAX_LEVEL, BOARDS, enabled, channelId, roadmapChannelId, leaderboardChannelId, importChannelId, xpMin, xpMax, cooldownMs, boostWeekday, boostWeekend,
-  xpFor, levelOf, tierFor, nextTier, roleName, profile, addXp, setLevel, reset, flush, takeBoardDirty, periodKeys,
+  xpFor, levelOf, tierFor, nextTier, roleName, profile, addXp, setLevel, reset, flush, takeBoardDirty, markBoardDirty, boardDrawn, boardStatus, periodKeys,
   isWeekend, isBooster, multiplier, exemptRole, isOut, setOut, roleFor, emojiFor, usableEmoji, ensureEmojis, ensureIcons, ensureRoles, colorsFor, canGive, syncRoles, syncAll,
   announce, onMessage, levelUp, board, rankOf, parseLevelUps, importLevels, size, clearCooldowns,
   lines, nextLine, addReaction, setReactions, onReaction, parseReactionCounts, importReactions,

@@ -1,7 +1,9 @@
-// Ticket buttons: open, claim/unclaim, details, status, close flow, transcript, reopen, delete.
+// Ticket buttons: open, claim/unclaim, details, status, close flow, transcript, reopen, delete, and Manage:
+// add or remove a member, hand the ticket to another hoster, rename it, send the transcript. Manage runs the same
+// code as /ticket, so hosters who do not see /ticket in Discord's command list can still do all of it.
 const {
   Events, ChannelType, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags,
-  ModalBuilder, TextInputBuilder, TextInputStyle,
+  ModalBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder,
 } = require('discord.js');
 const T = require('../utils/tickets');
 
@@ -65,6 +67,35 @@ function needHoster(interaction, t) {
   return false;
 }
 
+// Runs a /ticket subcommand for somebody who pressed a button or picked from a menu instead of typing it.
+function asCommand(interaction, sub, { user = null, strings = {} } = {}) {
+  interaction.options = {
+    getSubcommand: () => sub,
+    getUser: () => user,
+    getString: name => (strings[name] === undefined ? null : strings[name]),
+    getBoolean: () => null,
+  };
+  return require('../commands/ticket').execute(interaction);
+}
+function managePayload(t) {
+  const menu = (id, text) => new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId(`tk:m:${id}`).setPlaceholder(text).setMinValues(1).setMaxValues(1));
+  const rows = [];
+  if (!t.closed) rows.push(menu('add', '➕ Add a member to this ticket'), menu('remove', '➖ Remove a member from this ticket'), menu('transfer', '🔁 Hand this ticket to another hoster'));
+  rows.push(new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('tk:rename').setLabel('Rename').setEmoji('✏️').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('tk:m:transcript').setLabel('Send transcript').setEmoji('📑').setStyle(ButtonStyle.Secondary),
+  ));
+  return { content: '🛠️ **Manage this ticket**\n-# Pick from a list or press a button. Only you can see this.', components: rows, ...eph };
+}
+async function handleSelect(interaction) {
+  const t = needTicket(interaction); if (!t) return null;
+  const sub = interaction.customId.split(':')[2];
+  if (!['add', 'remove', 'transfer'].includes(sub)) return null;
+  const user = interaction.users.first();
+  if (!user) return interaction.reply({ content: 'Nobody was picked.', ...eph });
+  return asCommand(interaction, sub, { user });
+}
+
 async function handleButton(interaction) {
   const [, action, arg] = interaction.customId.split(':');
   if (action === 'open') return openTicket(interaction, arg);
@@ -101,6 +132,21 @@ async function handleButton(interaction) {
         new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('details').setLabel('Game / what you want done')
           .setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(1000).setValue(t.details || '')),
       );
+      return interaction.showModal(modal);
+    }
+    case 'manage': {
+      if (!needHoster(interaction, t)) return;
+      return interaction.reply(managePayload(t));
+    }
+    case 'm': {
+      if (arg !== 'transcript') return;
+      return asCommand(interaction, 'transcript');
+    }
+    case 'rename': {
+      if (!needHoster(interaction, t)) return;
+      const modal = new ModalBuilder().setCustomId('tk:renamemodal').setTitle('Rename this ticket').addComponents(
+        new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('name').setLabel('New channel name')
+          .setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(90).setValue(String(ch.name || '').slice(0, 90))));
       return interaction.showModal(modal);
     }
     case 'status': {
@@ -180,7 +226,12 @@ module.exports = {
     try {
       if (!interaction.guild) return;
       if (interaction.isButton() && interaction.customId.startsWith('tk:')) return await handleButton(interaction);
+      if (interaction.isUserSelectMenu() && interaction.customId.startsWith('tk:m:')) return await handleSelect(interaction);
       if (interaction.isModalSubmit() && interaction.customId === 'tk:detailsmodal') return await handleModal(interaction);
+      if (interaction.isModalSubmit() && interaction.customId === 'tk:renamemodal') {
+        if (!needTicket(interaction)) return null;
+        return await asCommand(interaction, 'rename', { strings: { 'new-name': interaction.fields.getTextInputValue('name') } });
+      }
     } catch (error) {
       console.error('Ticket error:', error);
       const msg = { content: 'Something went wrong with your ticket. Please contact staff.', ...eph };

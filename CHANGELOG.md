@@ -2,6 +2,14 @@
 
 Newest first. The bot posts the same entries in its updates channel.
 
+## v1.6.1 — Live Reactions Board, Quieter Notice & Ticket Manage Button
+
+- **Reactions on the leaderboard:** the leaderboard message now catches up within about half a minute of a reaction or new XP, instead of waiting several minutes
+- **Private boards:** picking a board from the leaderboard message, `/levelslb` and My Level answer only to you and close by themselves after 2 minutes. The leaderboard message stays the place everyone looks at, and its menu resets after each use
+- **Xbox Enforcement Notice:** one warning sign in the headline instead of two, and no role ping above it. Notices are now posted without a ping
+- **Ticket Manage button:** hosters can add or remove a member, hand a ticket to another hoster, rename it and send the transcript from a new Manage button inside the ticket, so they no longer need `/ticket` in their command list
+- **Health check:** no more Integrations steps for hoster roles, clearer advice for the approval page, and a warning if the leaderboard message ever fails to update
+
 ## v1.6.0 — Reactions, Notices, Cleaner Commands & Server Recovery
 
 - **Reactions leaderboard:** every reaction you add is counted, and taken off again if you remove it. The leaderboard channel now shows Overall XP and Most Reactions together, and `/levelslb` has a Reactions board

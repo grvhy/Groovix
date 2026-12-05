@@ -408,6 +408,7 @@ on('DELETE', `/webhooks/${ID}/([^/]+)/messages/${ID}`, (req, [, token, mid]) => 
     const m = interactionMessage(req, token, mid);
     const store = S.messages.get(it.channelId) || [];
     if (store.includes(m)) store.splice(store.indexOf(m), 1);
+    S.hidden.delete(m.id); m.deleted = true;
     if (mid === '@original') { it.reply = null; it.deferred = false; }
     return null;
   }

@@ -256,6 +256,8 @@ function statusCard(t) {
     new ButtonBuilder().setCustomId('tk:unclaim').setLabel('Unclaim').setEmoji('↩️').setStyle(ButtonStyle.Secondary).setDisabled(!t.claimedBy),
     new ButtonBuilder().setCustomId('tk:details').setLabel('Set Gamertag / Details').setEmoji('📝').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('tk:close').setLabel('Close').setEmoji('🔒').setStyle(ButtonStyle.Danger),
+    // Hosters do not see /ticket in Discord's command list, so everything it does is behind this button too.
+    new ButtonBuilder().setCustomId('tk:manage').setLabel('Manage').setEmoji('🛠️').setStyle(ButtonStyle.Secondary),
   );
   const rowB = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('tk:status:pending').setLabel('Pending').setEmoji('⏳').setStyle(ButtonStyle.Secondary).setDisabled(t.status === 'pending'),
