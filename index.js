@@ -40,8 +40,9 @@ const client = new Client({
     IntentsBitField.Flags.AutoModerationConfiguration, // auto-mod rule changes
     IntentsBitField.Flags.AutoModerationExecution, // messages blocked by auto-mod
     IntentsBitField.Flags.GuildMessagePolls, // Discord's own polls
+    IntentsBitField.Flags.GuildMessageReactions, // the Reactions leaderboard
   ],
-  partials: [Partials.Message, Partials.Channel],
+  partials: [Partials.Message, Partials.Channel, Partials.Reaction],
 });
 
 // Each events/ file listens for itself, and several share one Discord event (start-up, buttons), so the usual
@@ -59,6 +60,8 @@ for (const file of commandFiles) {
     client.commands.set(command.data.name, command);
   }
 }
+// Members see and may use only their own commands (utils/access.js).
+require('./utils/access').applyVisibility(client.commands);
 
 const eventsPath = path.join(__dirname, 'events');
 const eventFiles = fs.readdirSync(eventsPath).filter(file => file.endsWith('.js'));

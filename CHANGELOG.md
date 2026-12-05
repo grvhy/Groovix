@@ -2,6 +2,20 @@
 
 Newest first. The bot posts the same entries in its updates channel.
 
+## v1.6.0 — Reactions, Notices & Cleaner Commands
+
+- **Reactions leaderboard:** every reaction you add is counted, and taken off again if you remove it. The leaderboard channel now shows Overall XP and Most Reactions together, and `/levelslb` has a Reactions board
+- **Reaction history:** the Arcane import also counts the reactions already on the server's messages, so nobody starts from zero
+- **100 level-up messages:** a different line for every level-up, always with the logo, your mention, your new level and the siren
+- **Member commands:** members now see and use only `/vouch`, `/vouchlb`, `/levelslb`, `/levels opt in`, `/levels opt out` and `/commands`. `/banner`, `/info` and `/ping` are for staff
+- **Cleaner command list:** staff see staff commands, admins see admin commands, and the developer command answers the operator only. `/commands` now ends with Groovix | Commands and the time
+- **Level management moved:** the admin level tools are now `/leveladmin` (status, setup, import, set, addxp, reactions, reset, sync, panels)
+- **Xbox Enforcement Notice:** kept in its thread with the official Xbox enforcement history, case review and support links
+- **Vouch reminder:** posted in the updates channel, asking for a vouch after a service. `/notice list`, `refresh` and `post` manage both notices
+- **Verification watch:** if another bot hands out the Member role, Groovix logs it, makes sure the member is let in properly, and `/healthcheck` names that bot
+- **Stronger anti-nuke:** handing out dangerous permissions or an Administrator role now counts towards the limit, like deleting channels does
+- **Server layout saved:** roles, channels and permissions are saved on the host every day, ready for a rebuild if the server is ever damaged
+
 ## v1.5.9 — Levels, Roadmap & Self Roles
 
 - **Levels:** every message earns XP (text, photos, emojis, stickers and GIFs), once a minute. XP, levels and the leaderboard are saved and backed up, so nothing resets
@@ -47,12 +61,12 @@ Newest first. The bot posts the same entries in its updates channel.
 - **Giveaways:** `/giveaway start` posts a blurple giveaway with one **Enter** button; pressing it again withdraws. When it ends the message turns dark slate, the button switches off and the winners are pinged
 - **Giveaway tools:** `/giveaway edit` (prize, time, winners, role), `/giveaway end`, `/giveaway reroll`, `/giveaway cancel` and `/giveaway list`; giveaways keep their entries and still end on time after a restart
 - **Giveaway footer:** shows the avatar and display name of whoever started it, then `| Giveaways` and the date
-- **Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000049000> role can use `/giveaway`
-- **Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000115000> with the Giveaway ID
+- **Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000056000> role can use `/giveaway`
+- **Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000124000> with the Giveaway ID
 - **Ticket names:** channels are now `oldgen-user-0001`, `nextgen-user-0001` and `support-user-0001`; open tickets are renamed on start and the numbers carry on
 - **Claims:** a hoster can unclaim their own ticket; only the Owner, Co-Owner, Admins and Moderators can unclaim someone else's
 - **Transfer:** `/transfer` hands your claimed ticket to another hoster, with the reason saved in the ticket logs
-- **Ticket logs:** now posted in <#100000000000111000>
+- **Ticket logs:** now posted in <#100000000000120000>
 - **Say:** `/say` shows custom emojis typed as `:name:`
 - **Polls:** the colour option has a list to pick from and still takes your own hex code; a poll picture no longer appears twice after a vote
 - **Status:** 50 rotating status lines
@@ -77,13 +91,13 @@ Newest first. The bot posts the same entries in its updates channel.
 - **Ping:** `/ping` now ends with the bot avatar and `Groovix | Ping Status`, with the date kept
 - **Rules:** admins can now change the rules message from Discord with `/rules edit`, `/rules add`, `/rules remove` and `/rules text`; `/rules reset` puts the original wording back
 - **Embed creator:** `/embedcreator` now follows the same access as `/webhook`
-- **Backups:** the saved-data backup in <#100000000000100000> is now posted through a webhook named **Groovix Backup**
+- **Backups:** the saved-data backup in <#100000000000109000> is now posted through a webhook named **Groovix Backup**
 - **Health check:** `/healthcheck` also checks the log channels
 - **Environment example:** every setting is filled in; only the bot token needs pasting
 
 ## v1.5.3 — Server Rules Panel
 
-- **Rules message:** a clean, numbered rules panel is kept in <#100000000000030000>, with clickable ticket and vouch channels
+- **Rules message:** a clean, numbered rules panel is kept in <#100000000000035000>, with clickable ticket and vouch channels
 - **Readable layout:** two matching embeds hold all twelve rules and the reminder without exceeding Discord's limits
 - **Groovix branding:** bot avatar and `Groovix | Rules` footer, refreshed automatically when the avatar changes
 - **Admin control:** `/rules panel` replaces the rules message with a fresh copy

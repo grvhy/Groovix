@@ -8,7 +8,7 @@ const store = require('./store');
 const P = PermissionsBitField.Flags;
 const FOOTER = 'Groovix | Rules';
 const COLOR = 0x5865f2;
-const channelId = () => (process.env.RULES_CHANNEL_ID || '100000000000030000').trim();
+const channelId = () => (process.env.RULES_CHANNEL_ID || '100000000000035000').trim();
 
 const RULES = [
   {
@@ -29,11 +29,11 @@ const RULES = [
   },
   {
     name: '5. Use the Ticket System ONLY!',
-    value: '> **5.1** All service requests must go through the ticket system in <#100000000000028000>.\n> **5.2** Do **not** DM Staff or Hosters unless told to.\n> **5.3** Inactive tickets may be closed after 24 hours. Create another ticket when you are next available.',
+    value: '> **5.1** All service requests must go through the ticket system in <#100000000000033000>.\n> **5.2** Do **not** DM Staff or Hosters unless told to.\n> **5.3** Inactive tickets may be closed after 24 hours. Create another ticket when you are next available.',
   },
   {
     name: '6. Vouch & Give Credit!',
-    value: '> **6.1** After your service is completed, leave a vouch in <#100000000000029000>.\n> **6.2** Credit is appreciated — it helps grow trust in the community and supports the hosters.',
+    value: '> **6.1** After your service is completed, leave a vouch in <#100000000000034000>.\n> **6.2** Credit is appreciated — it helps grow trust in the community and supports the hosters.',
   },
   {
     name: '7. No Reselling Allowed!',

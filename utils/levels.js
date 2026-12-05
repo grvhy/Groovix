@@ -3,14 +3,16 @@
 //  - Saved in storage/levels.json through utils/store.js, so nothing resets on a restart or an update, and it
 //    is part of the Discord backup.
 //  - Server boosters earn more: x1.5 on weekdays and x2.5 at weekends.
-//  - A member can opt out (button under the roadmap, /xp optout, or the "XP & Level Exempt" role): no XP, no
+//  - A member can opt out (button under the roadmap, /levels opt out, or the "XP & Level Exempt" role): no XP, no
 //    level-up messages, and they are left off the leaderboard. What they earned before is kept.
-//  - /levels import reads the level roles members already hold and the old Arcane level-up messages, so nobody
+//  - /leveladmin import reads the level roles members already hold and the old Arcane level-up messages, so nobody
 //    starts again from zero. It only ever raises a member, never lowers.
+//  - Reactions are counted as well (one per reaction a member adds, taken off again when they remove it) for the
+//    Reactions leaderboard. /leveladmin import counts the reactions already on the server's messages.
 //  - Roles, badge emojis and role icons a server does not have yet are made by the bot. Starting the level
 //    system never adds anyone to a level role or removes anyone from one.
 const path = require('path');
-const { PermissionsBitField } = require('discord.js');
+const { PermissionsBitField, ChannelType } = require('discord.js');
 const store = require('./store');
 
 const P = PermissionsBitField.Flags;
@@ -23,19 +25,19 @@ const env = (key, fallback = '') => (process.env[key] || fallback).trim();
 const number = (key, fallback) => { const typed = env(key); const n = Number(typed); return typed !== '' && Number.isFinite(n) && n >= 0 ? n : fallback; };
 const ids = text => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
 const enabled = () => env('LEVELS', 'on').toLowerCase() !== 'off';
-const channelId = () => env('LEVELS_CHANNEL_ID', '100000000000118000');
-const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000120000');
-const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000119000');
-const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000060000');
+const channelId = () => env('LEVELS_CHANNEL_ID', '100000000000127000');
+const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000129000');
+const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000128000');
+const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000069000');
 const xpMin = () => Math.max(1, Math.round(number('LEVEL_XP_MIN', 15)));
 const xpMax = () => Math.max(xpMin(), Math.round(number('LEVEL_XP_MAX', 25)));
 const cooldownMs = () => number('LEVEL_XP_COOLDOWN_SECONDS', 60) * 1000;
 const boostWeekday = () => Math.max(1, number('LEVEL_BOOST_WEEKDAY', 1.5));
 const boostWeekend = () => Math.max(1, number('LEVEL_BOOST_WEEKEND', 2.5));
-const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000045000>');
-const SIREN = () => env('LEVEL_UP_END_EMOJI', '<a:siren:100000000000042000>');
+const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000052000>');
+const SIREN = () => env('LEVEL_UP_END_EMOJI', '<a:siren:100000000000049000>');
 // Channels where writing earns nothing: the spam trap, the verify channel and anything listed in .env.
-const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000059000'), env('VERIFY_CHANNEL_ID', '100000000000038000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
+const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000068000'), env('VERIFY_CHANNEL_ID', '100000000000043000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
 
 // ---- the maths: level L needs 50 x L x L XP in total (level 5 = 1,250, level 100 = 500,000) ----
 const xpFor = level => 50 * level * level;
@@ -92,7 +94,7 @@ function record(userId, { create = false } = {}) {
 const profile = (userId) => {
   const r = record(userId) || { xp: 0, msgs: 0 };
   const level = levelOf(r.xp);
-  return { xp: r.xp || 0, msgs: r.msgs || 0, level, out: !!r.out, into: (r.xp || 0) - xpFor(level), need: xpFor(level + 1) - xpFor(level), tier: tierFor(level), next: nextTier(level) };
+  return { xp: r.xp || 0, msgs: r.msgs || 0, reacts: r.reacts || 0, level, out: !!r.out, into: (r.xp || 0) - xpFor(level), need: xpFor(level + 1) - xpFor(level), tier: tierFor(level), next: nextTier(level) };
 };
 
 // Adds XP to a member's total. Returns the level before and after.
@@ -118,6 +120,38 @@ function setLevel(userId, level, { atLeast = false } = {}) {
   r.xp = xpFor(target);
   save();
   return { before, after: target, changed: before !== target };
+}
+// ---- reactions ----
+// One reaction added = +1, one taken back = -1 (never below zero), so adding and removing the same emoji gains nothing.
+function addReaction(userId, delta = 1) {
+  const existing = record(userId);
+  if (!existing && delta <= 0) return 0;
+  const r = existing || record(userId, { create: true });
+  r.reacts = Math.max(0, (r.reacts || 0) + delta);
+  save();
+  return r.reacts;
+}
+// Puts a member's reaction count on a number (admin command), or at least on it (import: never lowers anyone).
+function setReactions(userId, count, { atLeast = false } = {}) {
+  const target = Math.max(0, Math.floor(Number(count) || 0));
+  const r = record(userId, { create: true });
+  const before = r.reacts || 0;
+  if (atLeast && before >= target) return { before, after: before, changed: false };
+  r.reacts = target;
+  save();
+  return { before, after: target, changed: before !== target };
+}
+async function onReaction(reaction, user, delta) {
+  if (!enabled() || !reaction || !user) return null;
+  const message = reaction.message;
+  const guild = message && message.guild;
+  if (!guild || ignoredChannels().has(message.channelId)) return null;
+  let who = user;
+  if (who.partial) { try { who = await who.fetch(); } catch { return null; } }
+  if (who.bot) return null;
+  const member = guild.members.cache.get(who.id);
+  if (member ? isOut(member) : (record(who.id) || {}).out) return null;
+  return addReaction(who.id, delta);
 }
 function reset(userId) {
   const users = load().users;
@@ -270,11 +304,29 @@ async function syncRoles(member, level) {
 }
 
 // ---- level-up message ----
+// 100 different lines in data/levelup-messages.json, used in order, one per level-up, starting again from the top
+// when the list runs out. {user} is the member's mention and {level} the new level. The place is saved with the levels.
+const FIRST_LINE = '{user} is climbing the leaderboard — **Level {level}** unlocked!';
+function lines() {
+  try {
+    const items = require('../data/levelup-messages.json');
+    const clean = Array.isArray(items) ? items.filter(s => typeof s === 'string' && s.includes('{user}') && s.includes('{level}')) : [];
+    return clean.length ? clean : [FIRST_LINE];
+  } catch { return [FIRST_LINE]; }
+}
+function nextLine() {
+  const items = lines();
+  const d = load();
+  const index = (Number.isInteger(d.line) && d.line >= 0 ? d.line : 0) % items.length;
+  d.line = (index + 1) % items.length;
+  save();
+  return items[index];
+}
 async function announce(guild, member, level, tierChanged) {
   const ch = guild.channels.cache.get(channelId());
   if (!ch || !ch.isTextBased?.()) return false;
   const tier = tierFor(level);
-  let text = `${LOGO()} | <@${member.id}> is climbing the leaderboard — **Level ${level}** unlocked! ${SIREN()}`;
+  let text = `${LOGO()}︱${nextLine().replaceAll('{user}', `<@${member.id}>`).replaceAll('{level}', String(level))} ${SIREN()}`;
   if (tierChanged && tier) {
     const role = roleFor(tier, guild);
     text += `\n${emojiFor(tier, guild) || '🎨'} New name colour: ${role ? `<@&${role.id}>` : `**${tier.name}**`}`;
@@ -306,7 +358,7 @@ async function levelUp(member, before, after, { quiet = false } = {}) {
 }
 
 // ---- leaderboards ----
-const BOARDS = { xp: 'Overall XP', week: 'Weekly XP', month: 'Monthly XP', msgs: 'Messages' };
+const BOARDS = { xp: 'Overall XP', week: 'Weekly XP', month: 'Monthly XP', msgs: 'Messages', reacts: 'Reactions' };
 function board(type = 'xp', { guild = null, now = Date.now() } = {}) {
   const keys = periodKeys(now);
   const exempt = guild ? exemptRole(guild) : null;
@@ -314,7 +366,7 @@ function board(type = 'xp', { guild = null, now = Date.now() } = {}) {
   for (const [id, r] of Object.entries(load().users)) {
     if (r.out) continue;
     if (exempt && guild.members.cache?.get?.(id)?.roles.cache.has(exempt.id)) continue;
-    const value = type === 'week' ? (r.wk === keys.week ? r.wxp || 0 : 0) : type === 'month' ? (r.mo === keys.month ? r.mxp || 0 : 0) : type === 'msgs' ? r.msgs || 0 : r.xp || 0;
+    const value = type === 'week' ? (r.wk === keys.week ? r.wxp || 0 : 0) : type === 'month' ? (r.mo === keys.month ? r.mxp || 0 : 0) : type === 'msgs' ? r.msgs || 0 : type === 'reacts' ? r.reacts || 0 : r.xp || 0;
     if (value > 0) rows.push({ id, value, xp: r.xp || 0, level: levelOf(r.xp || 0) });
   }
   return rows.sort((a, b) => b.value - a.value || b.xp - a.xp || (a.id < b.id ? -1 : 1));
@@ -337,8 +389,21 @@ function parseLevelUps(message) {
   }
   return found;
 }
+// A leaderboard Arcane posted with reaction totals: "@member ... 1,234 reactions".
+function parseReactionCounts(message) {
+  const texts = [message.content || '', ...(message.embeds || []).map(e => `${e.description || ''}\n${(e.fields || []).map(f => `${f.name}\n${f.value}`).join('\n')}`)];
+  const found = [];
+  for (const text of texts) {
+    for (const m of text.matchAll(/<@!?(\d{17,20})>[^\n]{0,120}?\b(\d[\d,.]{0,11})\**\s*reactions?\b/gi)) {
+      const count = Number(m[2].replace(/[,.]/g, ''));
+      if (Number.isFinite(count) && count > 0) found.push({ id: m[1], count });
+    }
+  }
+  return found;
+}
 async function importLevels(guild, { maxMessages = 20000 } = {}) {
   const best = new Map();
+  const reactionHints = new Map();
   const raise = (id, level) => { if (level > (best.get(id) || 0)) best.set(id, level); };
   const report = { members: 0, fromRoles: 0, messages: 0, fromHistory: 0, raised: 0, channel: null };
   // 1. the level roles members already wear
@@ -362,6 +427,7 @@ async function importLevels(guild, { maxMessages = 20000 } = {}) {
         report.messages++;
         if (!message.author?.bot) continue;
         for (const hit of parseLevelUps(message)) { raise(hit.id, hit.level); seen.add(hit.id); }
+        for (const hit of parseReactionCounts(message)) if (hit.count > (reactionHints.get(hit.id) || 0)) reactionHints.set(hit.id, hit.count);
       }
       before = page.last().id;
       if (page.size < 100) break;
@@ -372,10 +438,56 @@ async function importLevels(guild, { maxMessages = 20000 } = {}) {
   load().imported = { at: Date.now(), members: report.members, raised: report.raised };
   save({ now: true });
   report.profiles = best.size;
+  report.reactionHints = reactionHints;
   return report;
 }
 
-// Gives every member who has XP the role for their level (only when an admin asks: /levels sync).
+// Reaction history: counts who reacted on the messages that are still in the server (the newest messages of every
+// channel the bot can read), plus any reaction totals Arcane posted. A member's count is only ever raised to what
+// was found, so reactions counted live are not added twice and running it again is safe.
+async function importReactions(guild, { hints = null, perChannel = Math.min(5000, Math.max(100, number('LEVEL_REACTION_SCAN_MESSAGES', 1000))), budgetMs = 8 * 60000 } = {}) {
+  const counts = new Map();
+  const report = { channels: 0, messages: 0, reacted: 0, members: 0, raised: 0, partial: false };
+  const started = Date.now();
+  const me = guild.members.me;
+  const skip = ignoredChannels();
+  const channels = [...guild.channels.cache.values()].filter(c => (c.type === ChannelType.GuildText || c.type === ChannelType.GuildAnnouncement)
+    && !skip.has(c.id) && c.permissionsFor(me)?.has([P.ViewChannel, P.ReadMessageHistory]));
+  scan: for (const ch of channels) {
+    report.channels++;
+    let before; let read = 0;
+    while (read < perChannel) {
+      if (Date.now() - started > budgetMs) { report.partial = true; break scan; }
+      const page = await ch.messages.fetch({ limit: 100, ...(before ? { before } : {}) }).catch(() => null);
+      if (!page || !page.size) break;
+      for (const message of page.values()) {
+        read++; report.messages++;
+        if (!message.reactions?.cache?.size) continue;
+        report.reacted++;
+        for (const reaction of message.reactions.cache.values()) {
+          let after;
+          for (let pages = 0; pages < 50; pages++) {
+            const users = await reaction.users.fetch({ limit: 100, ...(after ? { after } : {}) }).catch(() => null);
+            if (!users || !users.size) break;
+            for (const u of users.values()) if (!u.bot) counts.set(u.id, (counts.get(u.id) || 0) + 1);
+            if (users.size < 100) break;
+            after = [...users.keys()].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1)).at(-1);
+          }
+        }
+      }
+      before = page.last().id;
+      if (page.size < 100) break;
+    }
+  }
+  for (const [id, count] of hints || []) if (count > (counts.get(id) || 0)) counts.set(id, count);
+  for (const [id, count] of counts) if (setReactions(id, count, { atLeast: true }).changed) report.raised++;
+  report.members = counts.size;
+  load().reactionsImported = { at: Date.now(), members: report.members, raised: report.raised };
+  save({ now: true });
+  return report;
+}
+
+// Gives every member who has XP the role for their level (only when an admin asks: /leveladmin sync).
 async function syncAll(guild) {
   let changed = 0; let checked = 0;
   for (const [id, r] of Object.entries(load().users)) {
@@ -397,4 +509,5 @@ module.exports = {
   xpFor, levelOf, tierFor, nextTier, roleName, profile, addXp, setLevel, reset, flush, takeBoardDirty, periodKeys,
   isWeekend, isBooster, multiplier, exemptRole, isOut, setOut, roleFor, emojiFor, usableEmoji, ensureEmojis, ensureIcons, ensureRoles, colorsFor, canGive, syncRoles, syncAll,
   announce, onMessage, levelUp, board, rankOf, parseLevelUps, importLevels, size, clearCooldowns,
+  lines, nextLine, addReaction, setReactions, onReaction, parseReactionCounts, importReactions,
 };

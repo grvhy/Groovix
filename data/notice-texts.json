@@ -1,0 +1,82 @@
+{
+  "notices": [
+    {
+      "key": "xbox",
+      "name": "Xbox Enforcement Notice",
+      "area": "Notice",
+      "embeds": [
+        {
+          "title": "Read Before Using Our Services",
+          "lines": [
+            "## ⚠️ __Account Suspensions & Bans__ ⚠️",
+            "We are **not responsible** for any suspensions or permanent bans that may occur on your account. Xbox enforcement actions can happen for a wide variety of reasons **including but not limited to**:",
+            "",
+            "- Use of mod menus or infections.",
+            "- Enabling Godmode or similar exploits.",
+            "- Unlocking achievements illegitimately.",
+            "- Being reported for unsportsmanlike behavior (i.e. trash talking, quitting early).",
+            "- Violations of Xbox’s **Terms of Use** and **Community Standards**.",
+            "",
+            "Over the years, Xbox has significantly improved its online safety systems. As a result, enforcement actions are more frequent and more automated than ever. We strongly recommend that all users **read and understand Xbox’s Terms of Service** to avoid violations.",
+            "",
+            "We **do not offer replacements or “handouts”** if your account is __***suspended***__ or __***banned***__. Providing replacements in such cases would not be fair to other members in the community. If we were to give one person a new account, why not give everyone else a new account? To avoid this issue entirely, we have a **strict policy against replacing suspended/banned accounts.**"
+          ]
+        },
+        {
+          "lines": [
+            "## 🛡️ __Xbox Enforcement & Support__",
+            "If you receive an enforcement notice or believe your account has been suspended incorrectly, use the official Xbox resources below:",
+            "",
+            "🔗 [Xbox Enforcement History](https://enforcement.xbox.com/)",
+            "> View current and previous enforcement actions on your account.",
+            "",
+            "🔗 [Xbox Case Review / Appeals](https://support.xbox.com/en-GB/help/family-online-safety/enforcement/how-to-submit-a-case-review)",
+            "> Challenge an eligible enforcement action through Xbox’s case review process.",
+            "",
+            "🔗 [Xbox Support](https://support.xbox.com/contact-us)",
+            "> Get assistance with your Xbox account and general support enquiries.",
+            "",
+            "🌐 **Direct Enforcement Portal:** https://enforcement.xbox.com/",
+            "",
+            "**Please note:** Enforcement decisions are handled by Xbox. Our staff cannot remove, reverse or appeal enforcement actions on your behalf."
+          ]
+        },
+        {
+          "lines": [
+            "## __What Should You Do If You’re Banned?__",
+            "**If your account is suspended or permanently banned, follow these steps to move forward:**",
+            "",
+            "> 1. **Create a new Xbox account** (where permitted by Xbox’s enforcement rules).",
+            "",
+            "> 2. **Check out the services we offer:**",
+            "> 📋 [Available Services](https://discord.com/channels/{guild}/{services})",
+            "",
+            "> 3. **Open a support ticket through our system:**",
+            "> 🎫 [Open a Support Ticket](https://discord.com/channels/{guild}/{tickets})",
+            "",
+            "Our staff members are here to help. If you encounter any issues, please **contact a staff member or admin**. Your issue will be handled respectfully and appropriately.",
+            "",
+            "__**Thank you**__ _for your understanding and continued support._"
+          ]
+        }
+      ]
+    },
+    {
+      "key": "vouch",
+      "name": "Vouch reminder",
+      "area": "Updates",
+      "embeds": [
+        {
+          "lines": [
+            "{logo} __**Update!**__ {logo}",
+            "",
+            "***If you’ve received a service from an <@&{hoster}>, we’d really appreciate it if you could leave your feedback in the vouch channel here.*** 👇",
+            "https://discord.com/channels/{guild}/{vouches}",
+            "",
+            "***Your vouches help build trust and support in the community.***"
+          ]
+        }
+      ]
+    }
+  ]
+}

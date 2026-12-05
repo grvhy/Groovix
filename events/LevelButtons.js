@@ -1,5 +1,5 @@
 // Buttons and menus of the level system: Opt-Out / Opt-In and My Level under the roadmap, the leaderboard
-// menu and its pages, and Import / Cancel under /levels import.
+// menu and its pages, and Import / Cancel under /leveladmin import.
 const { Events, MessageFlags, PermissionsBitField } = require('discord.js');
 const Levels = require('../utils/levels');
 const Panels = require('../utils/levelPanels');
@@ -16,8 +16,14 @@ function importText(r) {
     `• ${n(r.members)} members checked, ${n(r.fromRoles)} already wearing a level role`,
     r.channel ? `• ${n(r.messages)} messages read in <#${r.channel}>, level-ups found for ${n(r.fromHistory)} members` : '• The old rankings channel was not found (or I can\'t read it), so only the level roles were used. Check LEVELS_IMPORT_CHANNEL_ID.',
     `• ${n(r.profiles)} level profiles in total, ${n(r.raised)} raised just now`,
-    'Nobody was added to or removed from a level role. Run `/levels sync` only if you want every name colour checked against its level.',
+    'Nobody was added to or removed from a level role. Run `/leveladmin sync` only if you want every name colour checked against its level.',
   ];
+  const x = r.reactions;
+  if (x) {
+    lines.push('', `✅ **Reactions counted.** ${n(x.messages)} messages read in ${n(x.channels)} channels, ${n(x.reacted)} of them had reactions`);
+    lines.push(`• ${n(x.members)} members have reacted, ${n(x.raised)} reaction counts raised just now`);
+    if (x.partial) lines.push('⚠️ I ran out of time before every channel was read. Run `/leveladmin import` again to carry on; nothing is counted twice.');
+  }
   return lines.join('\n');
 }
 
@@ -45,8 +51,9 @@ module.exports = {
       if (action === 'imp') {
         if (!isAdmin(interaction)) return await interaction.reply({ content: '🚫 Only admins can import levels.', ...eph });
         if (rest[0] !== 'go') return await interaction.update({ content: 'Import cancelled. Nothing was changed.', embeds: [], components: [] });
-        await interaction.update({ content: '⏳ Importing: reading the level roles and the old level-up messages. This can take a minute…', embeds: [], components: [] });
+        await interaction.update({ content: '⏳ Importing: reading the level roles, the old level-up messages and the reactions already on messages. This can take a few minutes…', embeds: [], components: [] });
         const report = await Levels.importLevels(interaction.guild);
+        report.reactions = await Levels.importReactions(interaction.guild, { hints: report.reactionHints }).catch(() => null);
         await Panels.ensureLeaderboard(interaction.guild, { onlyIfPosted: true }).catch(() => {});
         return await interaction.editReply({ content: importText(report) });
       }

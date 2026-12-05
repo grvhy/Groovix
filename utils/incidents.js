@@ -74,7 +74,7 @@ async function securityChannel(guild) {
   if (creating.has(guild.id)) return creating.get(guild.id);
 
   const job = (async () => {
-    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000039000').trim();
+    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000044000').trim();
     const category = guild.channels.cache.get(categoryId);
     const parent = category && category.type === ChannelType.GuildCategory ? category.id : null;
     let ch = guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === CHANNEL_NAME && (!parent || c.parentId === parent));

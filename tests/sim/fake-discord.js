@@ -14,16 +14,16 @@ let counter = 0n;
 const snow = () => String(((BigInt(Date.now()) - 1420070400000n) << 22n) + (counter++));
 const oldSnow = daysAgo => String(((BigInt(Date.now() - daysAgo * 86400000) - 1420070400000n) << 22n) + (counter++));
 
-const BOT_ID = env('CLIENT_ID', '100000000000076000');
-const GUILD_ID = '100000000000023000';
+const BOT_ID = env('CLIENT_ID', '100000000000085000');
+const GUILD_ID = '100000000000028000';
 const OWNER = env('OPERATOR', '100000000000003000');
-const IDS = { OWNER, MOD: '100000000000005000', HOSTER: '100000000000006000', MEMBER: '100000000000007000', TARGET: '100000000000008000', NEWBIE: '100000000000009000', SPAMMER: '100000000000010000', OUTSIDER: '100000000000015000' };
-const BOT_ROLE = '100000000000021000';
-const BOOSTER_ROLE = '100000000000022000';
-const GENERAL = '100000000000018000';
-const VOICE = '100000000000019000';
-const SHIELD_EMOJI = '100000000000052000';
-const GIVEAWAYS = '100000000000020000';
+const IDS = { OWNER, MOD: '100000000000005000', HOSTER: '100000000000006000', MEMBER: '100000000000007000', TARGET: '100000000000008000', NEWBIE: '100000000000009000', SPAMMER: '100000000000010000', OUTSIDER: '100000000000017000' };
+const BOT_ROLE = '100000000000026000';
+const BOOSTER_ROLE = '100000000000027000';
+const GENERAL = '100000000000023000';
+const VOICE = '100000000000024000';
+const SHIELD_EMOJI = '100000000000060000';
+const GIVEAWAYS = '100000000000025000';
 const ARCANE = '100000000000014000';
 const PNG = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'groovix-shield.png'));
 
@@ -58,13 +58,13 @@ function member(id, roles = [], extra = {}) {
 
 function build() {
   const staff = list('STAFF_ROLE_IDS');
-  const memberRole = env('MEMBER_ROLE_ID', '100000000000026000');
-  const unverified = env('UNVERIFIED_ROLE_ID', '100000000000037000');
+  const memberRole = env('MEMBER_ROLE_ID', '100000000000031000');
+  const unverified = env('UNVERIFIED_ROLE_ID', '100000000000042000');
   role(GUILD_ID, '@everyone', 0, String(1024n | 2048n | 65536n | 64n));
   let pos = 1;
   role(unverified, 'Unverified', pos++);
   role(memberRole, 'Member', pos++);
-  role(env('TICKET_BLACKLIST_ROLE_ID', '100000000000043000'), 'Ticket Blacklist', pos++);
+  role(env('TICKET_BLACKLIST_ROLE_ID', '100000000000050000'), 'Ticket Blacklist', pos++);
   for (const id of list('VOUCH_ROLE_IDS')) if (!S.roles.has(id)) role(id, `Vouch role ${pos}`, pos++);
   for (const id of [env('OLD_GEN_HOSTER_ROLE_ID'), env('NEXT_GEN_HOSTER_ROLE_ID'), ...list('HOSTER_ROLE_ID')].filter(Boolean)) if (!S.roles.has(id) && !staff.includes(id)) role(id, `Hoster ${pos}`, pos++);
   const modPerms = String((1n << 1n) | (1n << 2n) | (1n << 13n) | (1n << 40n) | (1n << 28n) | (1n << 4n));
@@ -81,7 +81,7 @@ function build() {
   member(BOT_ID, [BOT_ROLE]);
   member(IDS.OWNER, [staff[0], memberRole].filter(Boolean));
   member(IDS.MOD, [staff[3] || staff[0], memberRole].filter(Boolean));
-  member(IDS.HOSTER, [env('OLD_GEN_HOSTER_ROLE_ID', '100000000000027000'), memberRole, '100000000000062000']); // already wears Ash | Level 10
+  member(IDS.HOSTER, [env('OLD_GEN_HOSTER_ROLE_ID', '100000000000032000'), memberRole, '100000000000071000']); // already wears Ash | Level 10
   member(IDS.MEMBER, [memberRole]);
   member(IDS.TARGET, [memberRole]);
   member(IDS.SPAMMER, [memberRole]);
@@ -92,27 +92,34 @@ function build() {
   const logs = cat('SERVER_LOGS_CATEGORY_ID', 'Server Logs');
   const verify = cat('VERIFY_CATEGORY_ID', 'Verification');
   const activity = cat('MEMBER_ACTIVITY_CATEGORY_ID', 'Member Activity');
-  channel('100000000000017000', 'Community', 4);
-  channel(GENERAL, 'general', 0, '100000000000017000');
-  channel(VOICE, 'Lounge', 2, '100000000000017000');
+  channel('100000000000022000', 'Community', 4);
+  channel(GENERAL, 'general', 0, '100000000000022000');
+  channel(VOICE, 'Lounge', 2, '100000000000022000');
   txt('TICKET_PANEL_CHANNEL_ID', 'support', tickets); txt('TICKET_TRANSCRIPT_CHANNEL_ID', 'transcripts', logs); txt('TICKET_LOG_CHANNEL_ID', 'ticket-logs', logs);
-  txt('VOUCH_CHANNEL_ID', 'vouches', '100000000000017000'); txt('DETECT_LOG_CHANNEL_ID', 'detect-log', logs);
+  txt('VOUCH_CHANNEL_ID', 'vouches', '100000000000022000'); txt('DETECT_LOG_CHANNEL_ID', 'detect-log', logs);
   txt('VERIFY_CHANNEL_ID', 'verify', verify); txt('WELCOME_CHANNEL_ID', 'welcome', activity); txt('EXIT_CHANNEL_ID', 'exit', activity);
-  txt('HONEYPOT_CHANNEL_ID', 'spam-trap', '100000000000017000'); txt('BOOSTER_CHANNEL_ID', 'boosters', '100000000000017000');
-  txt('INVITE_CHANNEL_ID', 'server-invite', '100000000000017000'); txt('RULES_CHANNEL_ID', 'rules', '100000000000017000');
-  txt('UPDATES_CHANNEL_ID', 'groovix-updates', '100000000000017000');
-  txt('GIVEAWAY_LOG_CHANNEL_ID', 'giveaway-logs', logs); channel(GIVEAWAYS, 'giveaways', 0, '100000000000017000');
+  txt('HONEYPOT_CHANNEL_ID', 'spam-trap', '100000000000022000'); txt('BOOSTER_CHANNEL_ID', 'boosters', '100000000000022000');
+  txt('INVITE_CHANNEL_ID', 'server-invite', '100000000000022000'); txt('RULES_CHANNEL_ID', 'rules', '100000000000022000');
+  txt('UPDATES_CHANNEL_ID', 'groovix-updates', '100000000000022000');
+  txt('GIVEAWAY_LOG_CHANNEL_ID', 'giveaway-logs', logs); channel(GIVEAWAYS, 'giveaways', 0, '100000000000022000');
   const xp = cat('LEVELS_CATEGORY_ID', 'XP Stats');
   txt('LEVELS_CHANNEL_ID', 'groovix-levels', xp); txt('LEVELS_ROADMAP_CHANNEL_ID', 'groovix-roadmap', xp); txt('LEVELS_LEADERBOARD_CHANNEL_ID', 'groovix-leaderboard', xp);
-  txt('LEVELS_IMPORT_CHANNEL_ID', 'rankings', xp); txt('SELF_ROLES_CHANNEL_ID', 'roles', '100000000000017000');
+  txt('LEVELS_IMPORT_CHANNEL_ID', 'rankings', xp); txt('SELF_ROLES_CHANNEL_ID', 'roles', '100000000000022000');
   // What Arcane left behind in its rankings channel.
   if (env('LEVELS_IMPORT_CHANNEL_ID')) {
     const arcane = user(ARCANE, 'Arcane', { bot: true });
     for (const [id, level] of [[IDS.MOD, 3], [IDS.MEMBER, 7], [IDS.HOSTER, 11], [IDS.MOD, 4], [IDS.HOSTER, 12]]) {
-      S.messages.get(env('LEVELS_IMPORT_CHANNEL_ID')).push(mkMessage(env('LEVELS_IMPORT_CHANNEL_ID'), { content: `<:xbox:100000000000053000> | <@${id}> is climbing the leaderboard — **Level ${level}** unlocked! <a:siren:100000000000042000>` }, [], arcane));
+      S.messages.get(env('LEVELS_IMPORT_CHANNEL_ID')).push(mkMessage(env('LEVELS_IMPORT_CHANNEL_ID'), { content: `<:xbox:100000000000061000> | <@${id}> is climbing the leaderboard — **Level ${level}** unlocked! <a:siren:100000000000049000>` }, [], arcane));
     }
   }
   txt('SECURITY_LOG_CHANNEL_ID', 'security-log', logs); txt('BACKUP_CHANNEL_ID', 'groovix-backup', logs);
+  // Notices: the server's updates channel, and the Xbox Enforcement Notice thread inside the services channel.
+  txt('SERVER_UPDATES_CHANNEL_ID', 'updates', '100000000000022000'); txt('XBOX_NOTICE_CHANNEL_ID', 'old-gen-services', '100000000000022000');
+  if (env('NOTICE_PING_ROLE_ID') && !S.roles.has(env('NOTICE_PING_ROLE_ID'))) role(env('NOTICE_PING_ROLE_ID'), 'Service Pings', 1);
+  if (env('XBOX_NOTICE_THREAD_ID') && env('XBOX_NOTICE_CHANNEL_ID')) {
+    channel(env('XBOX_NOTICE_THREAD_ID'), 'XBOX Enforcement Notice', 11, env('XBOX_NOTICE_CHANNEL_ID'), { owner_id: OWNER, message_count: 0, member_count: 1, total_message_sent: 0,
+      thread_metadata: { archived: false, auto_archive_duration: 10080, archive_timestamp: new Date().toISOString(), locked: false, create_timestamp: new Date().toISOString() } });
+  }
 }
 
 // Every custom emoji the bot's code refers to exists in the pretend server (as they do in the real one).
@@ -126,7 +133,7 @@ const KNOWN_EMOJIS = new Map([[SHIELD_EMOJI, { name: 'Groovix_Shield', animated:
     for (const m of fs.readFileSync(full, 'utf8').matchAll(/<(a?):(\w{2,32}):(\d{17,20})>/g)) KNOWN_EMOJIS.set(m[3], { name: m[2], animated: m[1] === 'a' });
   }
 }(path.join(__dirname, '..', '..')));
-KNOWN_EMOJIS.set('100000000000123000', { name: 'CrowLove', animated: false }); // a plain server emoji no bot file mentions
+KNOWN_EMOJIS.set('100000000000133000', { name: 'CrowLove', animated: false }); // a plain server emoji no bot file mentions
 const EMOJIS = () => [...KNOWN_EMOJIS].map(([id, e]) => ({ id, name: e.name, animated: e.animated, available: true, roles: [], require_colons: true, managed: false }));
 const rawGuild = () => ({
   id: GUILD_ID, name: 'Old Gen / Next Gen Services', icon: null, owner_id: OWNER, features: ['VANITY_URL', 'ENHANCED_ROLE_COLORS', 'ROLE_ICONS'], vanity_url_code: 'xb360',
@@ -316,6 +323,24 @@ function userMessage(channelId, authorId, content, extra = {}) {
   return msg;
 }
 
+// A member adds (or takes back) a reaction. quiet = it was already on the message before the bot was watching.
+const reactionKey = (messageId, emoji) => `${messageId}:${emoji}`;
+function react(channelId, messageId, userId, emoji = '👍', { remove = false, quiet = false } = {}) {
+  const msg = findMessage(channelId, messageId);
+  if (!msg) throw new Error(`react: no message ${messageId}`);
+  S.reactors = S.reactors || new Map();
+  const key = reactionKey(messageId, emoji);
+  const who = S.reactors.get(key) || new Set();
+  if (remove) who.delete(userId); else who.add(userId);
+  S.reactors.set(key, who);
+  msg.reactions = (msg.reactions || []).filter(r => r.emoji.name !== emoji);
+  if (who.size) msg.reactions.push({ count: who.size, count_details: { burst: 0, normal: who.size }, me: false, me_burst: false, emoji: { id: null, name: emoji }, burst_colors: [] });
+  if (quiet) return;
+  const base = { user_id: userId, channel_id: channelId, message_id: messageId, guild_id: GUILD_ID, emoji: { id: null, name: emoji }, burst: false, type: 0 };
+  if (remove) act('MessageReactionRemove', base);
+  else act('MessageReactionAdd', { ...base, message_author_id: msg.author.id, member: { ...S.members.get(userId) } });
+}
+
 // ---------- the API ----------
 const apiError = (status, code, message, req) => new DiscordAPIError({ code, message }, code, status, req.method, `https://discord.com/api/v10${req.fullRoute}`, { files: req.files, json: req.body });
 const findMessage = (channelId, id) => (S.messages.get(channelId) || []).find(m => m.id === id);
@@ -495,6 +520,15 @@ on('POST', `/channels/${ID}/messages/bulk-delete`, (req, [cid]) => {
 on('PUT', `/channels/${ID}/pins/${ID}`, () => null);
 on('PUT', `/channels/${ID}/messages/pins/${ID}`, () => null);
 on('PUT', `/channels/${ID}/messages/${ID}/reactions/.+`, () => null);
+on('GET', `/channels/${ID}/messages/${ID}/reactions/([^/]+)`, (req, [cid, mid, emoji]) => {
+  needMessage(req, cid, mid);
+  const q = req.query && req.query.get ? req.query : new URLSearchParams();
+  const limit = Number(q.get('limit') || 25);
+  if (limit < 1 || limit > 100) fail(`limit must be 1-100 (got ${limit})`);
+  let ids = [...((S.reactors || new Map()).get(reactionKey(mid, decodeURIComponent(emoji))) || [])].sort((a, b) => (BigInt(a) < BigInt(b) ? -1 : 1));
+  if (q.get('after')) ids = ids.filter(id => BigInt(id) > BigInt(q.get('after')));
+  return ids.slice(0, limit).map(id => ({ ...S.users.get(id) }));
+});
 on('POST', `/channels/${ID}/typing`, () => null);
 on('GET', `/channels/${ID}/webhooks`, (req, [cid]) => [...S.webhooks.values()].filter(w => w.channel_id === cid).map(w => ({ ...w })));
 on('GET', `/guilds/${ID}/webhooks`, () => [...S.webhooks.values()].map(w => ({ ...w })));
@@ -614,6 +648,7 @@ on('PATCH', `/guilds/${ID}/roles/${ID}`, (req, [, rid]) => {
     ro.icon = `icon${rid.slice(-6)}`; S.roleIcons = (S.roleIcons || 0) + 1;
   }
   if (b.name !== undefined) ro.name = b.name;
+  if (b.permissions !== undefined && b.permissions !== null) ro.permissions = String(b.permissions);
   later(() => act('GuildRoleUpdate', { guild_id: GUILD_ID, role: { ...ro } }));
   return { ...ro };
 });
@@ -663,6 +698,7 @@ on('POST', `/applications/${ID}/commands`, (req) => ({ ...req.body, id: snow(), 
 on('POST', `/applications/${ID}/guilds/${ID}/commands`, (req) => ({ ...req.body, id: snow(), application_id: BOT_ID, version: snow() }));
 on('PUT', `/applications/${ID}/guilds/${ID}/commands`, putCommands);
 on('GET', `/applications/${ID}/guilds/${ID}/commands`, () => []);
+on('GET', `/applications/${ID}/guilds/${ID}/commands/permissions`, () => []);
 on('GET', `/applications/${ID}/commands`, () => []);
 on('GET', '/gateway/bot', () => ({ url: 'wss://sim.invalid', shards: 1, session_start_limit: { total: 1000, remaining: 999, reset_after: 0, max_concurrency: 1 } }));
 
@@ -769,5 +805,5 @@ function boost(id) {
   if (!m.roles.includes(BOOSTER_ROLE)) m.roles.push(BOOSTER_ROLE);
   emitMemberUpdate(id);
 }
-Object.assign(S, { ARCANE, systemMessage, clone, act, boost, saveState, snow, oldSnow, user, member, join, restore, removeMember, userMessage, mkMessage, problem, emitMemberUpdate, shard });
+Object.assign(S, { ARCANE, systemMessage, clone, act, boost, saveState, snow, oldSnow, user, member, join, restore, removeMember, userMessage, mkMessage, problem, emitMemberUpdate, shard, react });
 module.exports = S;

@@ -162,7 +162,7 @@ How it works:
   From then on they stay.
 
 **Groovix Shield spam trap**
-- Channel `100000000000059000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+- Channel `100000000000068000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
   with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
 - Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
   posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
@@ -233,7 +233,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000098000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000107000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -275,7 +275,7 @@ Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
 ## v1.5.3: server rules message
 
-- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000030000` from `.env.example` to your
+- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000035000` from `.env.example` to your
   existing `.env`; if you leave it out, the bot still uses that channel by default.
 - On start, Groovix keeps one clean rules message in the rules channel. It contains two matching embeds so all
   twelve rules and the reminder fit Discord's limits. Ticket and vouch channel names are clickable.
@@ -466,16 +466,16 @@ so a restart or an update never resets them.
 - The bot uploads the badge emojis for 80 to 100 to the server by itself (`SolarFlare`, `CrimsonLaser`, `Aurora`, `Nebula`,
   `Prismatic`) and puts each badge on its level role as the role icon. If it may not upload emojis it keeps copies in its
   own emoji collection instead. The pictures are also in `emoji-pack/levels/`. Roles that already have an icon are left
-  alone; `/levels setup refresh-icons:True` sets all of them again.
+  alone; `/leveladmin setup refresh-icons:True` sets all of them again.
 - Starting the level system never adds anyone to a level role or removes anyone from one. A member's colour only changes
-  when they reach the next colour, or when an admin runs `/levels sync`.
+  when they reach the next colour, or when an admin runs `/leveladmin sync`.
 - Level-up messages go to Groovix-Levels, the roadmap (banner, every colour, XP needed, Opt-Out button) is kept in
   Groovix-Roadmap and the leaderboard in Groovix-Leaderboard. Arcane's own channels are left alone.
 
-Commands: `/rank`, `/levelslb` and `/xp optout|optin` for everyone; `/levels status|setup|import|set|addxp|reset|sync|panels`
+Commands (v1.5.9; see v1.6.0 below for who may use what): `/rank`, `/levelslb` and `/xp optout|optin` for everyone; `/leveladmin status|setup|import|set|addxp|reset|sync|panels`
 for admins.
 
-**Moving over from Arcane.** Run `/levels import` and press Import. The bot reads the level role each member wears and
+**Moving over from Arcane.** Run `/leveladmin import` and press Import. The bot reads the level role each member wears and
 every old level-up message in the Arcane rankings channel, and puts each member on the highest level it finds. It only
 ever raises a member, so it is safe to run more than once. Then switch Arcane's levelling off so two bots don't announce
 the same level.
@@ -487,3 +487,47 @@ carries staff permissions. Once you are happy with them, delete Sapphire's old m
 
 **Message log.** Deleting one of Discord's own notices (for example "pinned a message to this channel") is now logged as
 what it was.
+
+## v1.6.0: reactions, notices, member commands, verification watch
+
+**Who sees which command.** Discord shows a member only the commands they hold the permission for, so:
+
+- Members see and can use only `/vouch`, `/vouchlb`, `/levelslb`, `/levels opt in`, `/levels opt out` and `/commands`.
+- Staff commands need Manage Messages (or the stricter permission the command already asked for, such as Ban Members).
+- Admin commands (`/antinuke`, `/antiraid`, `/healthcheck`, `/leveladmin`, `/notice`, `/rules`, `/webhook` and the rest of
+  the admin list in `/commands`) are shown to roles with Administrator only.
+- `/cmdreload` answers the operator only. Discord always shows every command to Administrators, so it can't be hidden
+  from them, but nobody else can run it.
+- **One step for you:** a role that uses a command without a staff permission needs adding by hand, because Discord does
+  not let a bot do it. Server Settings > Integrations > Groovix > `/ticket`: add your hoster roles. `/giveaway`: add the
+  Giveaways role. If your Admin role does not have Administrator, add it to the admin commands the same way.
+  `/healthcheck` lists every hoster or giveaway role that still can't see its command.
+- `/xp` is gone (`/levels opt in` and `/levels opt out` replace it) and the admin level tools moved to `/leveladmin`.
+- `/rank` is a staff command now; members press **My Level** under the roadmap or the leaderboard.
+
+**Reactions.** Every reaction a member adds counts 1, and removing it takes 1 off. The leaderboard message shows Overall
+XP and Reactions together. `/leveladmin import` also counts the reactions still on the newest messages of every channel
+(`LEVEL_REACTION_SCAN_MESSAGES` per channel, 1000 by default), so the history is not lost. Arcane's own totals can't be
+read by another bot: where a number is off, `/leveladmin reactions user count` sets it. The bot needs no new switch in
+the Developer Portal for this.
+
+**Level-up messages.** 100 lines in `data/levelup-messages.json`, used in turn. `{user}` is the member and `{level}` the
+new level; the logo goes in front and the siren at the end.
+
+**Notices.** The Xbox Enforcement Notice is posted in its thread (`XBOX_NOTICE_THREAD_ID`) and the vouch reminder in the
+updates channel (`SERVER_UPDATES_CHANNEL_ID`). Each is posted once, with one ping of `NOTICE_PING_ROLE_ID` above it, and
+only edited after that. A notice you delete is not posted again by itself: `/notice post` does that. The wording is in
+`data/notice-texts.json`. The bot needs Send Messages in Threads in the services channel.
+
+**Verification watch.** If another bot gives the Member role or takes Unverified away, Groovix counts it, writes it to
+#member-logs and `/healthcheck` names the bot. A member left with both Member and Unverified has Unverified removed so
+they are not locked out. To let Groovix do the verifying, switch the other bot's verification off or take Manage Roles
+away from it, and delete its message in the verify channel.
+
+**Anti-nuke.** Besides deletes, bans, kicks and webhooks, handing a role dangerous permissions or giving a member a role
+with Administrator now counts towards the limit.
+
+**Server layout.** Roles, categories, channels and permissions are saved in `storage/snapshot.json` on start and once a
+day (`SERVER_SNAPSHOT=on`). A server that has just lost most of its channels never replaces the saved copy. Messages
+are not part of it. Rebuilding from it is planned for the next version.
+

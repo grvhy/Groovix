@@ -1,5 +1,6 @@
 // Anti-nuke: watches the audit log for someone wrecking the server (mass channel/role deletes, mass bans or kicks,
-// webhook spam, prunes, unknown bots being added, dangerous permissions handed to @everyone). The person or bot
+// webhook spam, prunes, unknown bots being added, dangerous permissions handed to @everyone or to a role, admin
+// roles handed out). The person or bot
 // doing it is stopped straight away and deleted channels and roles are put back.
 const { AuditLogEvent, EmbedBuilder, PermissionsBitField, ChannelType } = require('discord.js');
 const { CFG, isTrusted } = require('./protect');
@@ -138,12 +139,28 @@ async function onAuditEntry(entry, guild) {
     return trigger(guild, userId, record, 'Gave @everyone dangerous permissions (undone)');
   }
 
+  // Dangerous permissions switched on for any other role, or a role that carries Administrator handed to a member:
+  // the usual first move of a takeover. Each one counts towards the limit like a delete does.
+  let extra = null;
+  if (entry.action === AuditLogEvent.RoleUpdate) {
+    const change = (entry.changes || []).find(c => c.key === 'permissions');
+    if (change) {
+      const before = new PermissionsBitField(BigInt(change.old ?? 0));
+      const after = new PermissionsBitField(BigInt(change.new ?? 0));
+      if (DANGEROUS.some(flag => after.has(flag, false) && !before.has(flag, false))) extra = 'gave a role dangerous permissions';
+    }
+  }
+  if (entry.action === AuditLogEvent.MemberRoleUpdate) {
+    const added = (entry.changes || []).filter(c => c.key === '$add').flatMap(c => (Array.isArray(c.new) ? c.new : [])).map(r => r && r.id);
+    if (added.some(id => guild.roles.cache.get(id)?.permissions?.has?.(P.Administrator, false))) extra = 'gave a member an Administrator role';
+  }
+
   if (entry.action === AuditLogEvent.MemberPrune) {
     record.hits.push({ t: Date.now(), what: 'pruned members' });
     return trigger(guild, userId, record, `Pruned ${entry.extra?.removed ?? 'many'} members at once`);
   }
 
-  const what = WATCHED[entry.action];
+  const what = extra || WATCHED[entry.action];
   if (!what) return;
   const now = Date.now();
   record.hits = record.hits.filter(h => now - h.t < CFG.nukeSeconds() * 1000);

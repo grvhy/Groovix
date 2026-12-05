@@ -56,6 +56,10 @@ module.exports = {
           `Command ${commandName} run by ${userTag} in channel ${channelName} in server ${guildName}`
         );
 
+        // Members may use only their own commands (utils/access.js).
+        const denied = require('../utils/access').refusal(interaction);
+        if (denied) { await interaction.reply({ content: denied, flags: 64 }); return; }
+
         await command.execute(interaction, client);
         require('../utils/serverlogs').logCommand(interaction);
       } catch (error) {

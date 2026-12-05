@@ -12,7 +12,7 @@ const ROADMAP_FOOTER = 'Groovix | XP & Level Roadmap';
 const BOARD_FOOTER = 'Groovix | Leaderboard';
 const BANNER = 'groovix-level-roadmap.png';
 const BANNER_FILE = path.join(__dirname, '..', 'assets', 'level-roadmap.png');
-const NO_XP = () => (process.env.LEVEL_OPTOUT_EMOJI || '<:No_XP:100000000000095000>').trim();
+const NO_XP = () => (process.env.LEVEL_OPTOUT_EMOJI || '<:No_XP:100000000000104000>').trim();
 const PAGE = 10;
 const MAX_PAGES = 10;
 const n = value => Number(value).toLocaleString('en-US');
@@ -35,7 +35,7 @@ function roadmapPayload(guild) {
     .setDescription([
       `Every message you send earns **${L.xpMin()}–${L.xpMax()} XP**, once every ${Math.round(L.cooldownMs() / 1000)} seconds: text, photos, emojis, stickers and GIFs all count.`,
       `💎 **Server boosters** earn **${mult(L.boostWeekday())} XP** on weekdays and **${mult(L.boostWeekend())} XP** at weekends.`,
-      'Use `/rank` to see your level and `/levelslb` for the leaderboard.',
+      'Press **My Level** below to see your level, and use `/levelslb` for the leaderboards.',
       '',
       `if you don't want to receive notifications you can **mute** ${levels ? `<#${levels.id}>` : 'the levels channel'} or you can **opt-out** with the button below to stop receiving levels.`,
     ].join('\n'))
@@ -84,7 +84,7 @@ function boardLines(rows, type, start) {
   return rows.map((r, i) => {
     const place = start + i;
     const head = MEDALS[place] ? `${MEDALS[place]} **#${place + 1}**` : `**#${place + 1}**`;
-    const tail = type === 'xp' ? `Level **${r.level}** • ${n(r.xp)} XP` : type === 'msgs' ? `**${n(r.value)}** messages • Level ${r.level}` : `**${n(r.value)}** XP • Level ${r.level}`;
+    const tail = type === 'xp' ? `Level **${r.level}** • ${n(r.xp)} XP` : type === 'msgs' ? `**${n(r.value)}** messages • Level ${r.level}` : type === 'reacts' ? `**${n(r.value)}** reactions • Level ${r.level}` : `**${n(r.value)}** XP • Level ${r.level}`;
     return `${head} • <@${r.id}> • ${tail}`;
   });
 }
@@ -101,9 +101,15 @@ function leaderboardPayload(guild, { type = 'xp', page = 0, kept = false } = {})
   const rows = all.slice(at * PAGE, at * PAGE + PAGE);
   const embed = new EmbedBuilder().setColor(COLOR)
     .setTitle(guild.name)
-    .setDescription(`-# ${L.BOARDS[kind]}${pages > 1 ? ` · page ${at + 1} of ${pages}` : ''}\n${rows.length ? boardLines(rows, kind, at * PAGE).join('\n') : 'Nobody is on this leaderboard yet. Start chatting to earn XP!'}`)
-    .setFooter(footer(guild.client, 'Leaderboard'))
-    .setTimestamp();
+    .setDescription(`-# ${L.BOARDS[kind]}${pages > 1 ? ` · page ${at + 1} of ${pages}` : ''}\n${rows.length ? boardLines(rows, kind, at * PAGE).join('\n') : 'Nobody is on this leaderboard yet. Start chatting to earn XP!'}`);
+  const embeds = [embed];
+  // The kept message shows two boards at once: Overall XP, then who has sent the most reactions.
+  if (kept) {
+    const top = L.board('reacts', { guild }).slice(0, PAGE);
+    embeds.push(new EmbedBuilder().setColor(COLOR)
+      .setDescription(`-# ${L.BOARDS.reacts}\n${top.length ? boardLines(top, 'reacts', 0).join('\n') : 'Nobody has reacted yet. Add a reaction to a message to get on this board!'}`));
+  }
+  embeds.at(-1).setFooter(footer(guild.client, 'Leaderboard')).setTimestamp();
   const components = [boardMenu(kept ? 'lvp:board' : 'lv:board', kind)];
   if (kept) components.push(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('lv:rank').setLabel('My Level').setStyle(ButtonStyle.Primary).setEmoji('📈')));
   else if (pages > 1) {
@@ -112,7 +118,7 @@ function leaderboardPayload(guild, { type = 'xp', page = 0, kept = false } = {})
       new ButtonBuilder().setCustomId(`lv:pg:${kind}:${at + 1}:n`).setLabel('Next').setStyle(ButtonStyle.Secondary).setDisabled(at >= pages - 1),
     ));
   }
-  return { embeds: [embed], components, allowedMentions: { parse: [] } };
+  return { embeds, components, allowedMentions: { parse: [] } };
 }
 async function ensureLeaderboard(guild, { fresh = false, onlyIfPosted = false } = {}) {
   const ch = guild.channels.cache.get(L.leaderboardChannelId());
@@ -143,13 +149,13 @@ function rankPayload(guild, member) {
   const tierRole = p.tier ? L.roleFor(p.tier, guild) : null;
   const top = p.level >= L.MAX_LEVEL;
   const lines = [
-    `**Level ${p.level}**${rank ? ` • Rank **#${rank}**` : ''} • ${n(p.xp)} XP • ${n(p.msgs)} messages`,
+    `**Level ${p.level}**${rank ? ` • Rank **#${rank}**` : ''} • ${n(p.xp)} XP • ${n(p.msgs)} messages${p.reacts ? ` • ${n(p.reacts)} reactions` : ''}`,
     top ? `${bar(1, 1)} Max level reached` : `${bar(p.into, p.need)} ${n(p.into)} / ${n(p.need)} XP to Level ${p.level + 1}`,
     p.tier ? `Name colour: ${L.emojiFor(p.tier, guild)} ${tierRole ? `<@&${tierRole.id}>` : `**${p.tier.name}**`}`.replace(/ {2,}/g, ' ') : 'Name colour: none yet',
   ];
   if (p.next) lines.push(`Next colour: **${p.next.name}** at Level ${p.next.level} (${n(Math.max(0, L.xpFor(p.next.level) - p.xp))} XP to go)`);
   if (L.isBooster(member)) lines.push(`💎 Booster bonus: **${mult(L.multiplier(member))} XP** right now`);
-  if (out) lines.push('🚫 Opted out: no XP is being earned. Use `/xp optin` to start again.');
+  if (out) lines.push('🚫 Opted out: no XP is being earned. Use `/levels opt in` to start again.');
   const user = member.user || member;
   const embed = new EmbedBuilder().setColor(p.tier ? parseInt(p.tier.color.slice(1), 16) : COLOR)
     .setAuthor({ name: member.displayName || user.username, iconURL: user.displayAvatarURL() })

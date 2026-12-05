@@ -14,6 +14,7 @@ module.exports = {
   async execute(interaction) {
     await interaction.deferReply({ flags: 64 });
     await interaction.guild.roles.fetch().catch(() => {});
+    await require('../utils/access').loadOverrides(interaction.guild).catch(() => {});
     const result = health.run(interaction.guild);
     return interaction.editReply({ embeds: [health.toEmbed(interaction.client, result, { problemsOnly: interaction.options.getBoolean('problems_only') ?? false })] });
   },

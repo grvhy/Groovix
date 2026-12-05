@@ -13,7 +13,7 @@ const W = require('./webhooks');
 const FILE = path.join(__dirname, '..', 'data', 'changelog.json');
 const NAME = 'Groovix Updates';
 const COLOR = 0x5865f2;
-const channelId = () => (process.env.UPDATES_CHANNEL_ID || '100000000000102000').trim();
+const channelId = () => (process.env.UPDATES_CHANNEL_ID || '100000000000111000').trim();
 const enabled = () => (process.env.UPDATES_FEED || 'on').trim().toLowerCase() !== 'off';
 
 // [{ version, title, changes: [..] }] oldest first. A broken file posts nothing rather than rubbish.

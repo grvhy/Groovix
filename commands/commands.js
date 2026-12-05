@@ -28,8 +28,8 @@ Kicks all users in a specified role from the server.
 Finds bot and suspicious accounts (new, no profile picture, posted dodgy links). Pick accounts, then kick, ban, ban + wipe messages or wipe messages only. \`/detect user\` deals with one account straight away.
 ⛔ __**Verify**__
 \`/verify panel\` posts the verification message, \`/verify lock\` sets the channels so Unverified people only see the verify channel, \`/verify user\` verifies someone by hand, \`/verify emoji\` changes the emoji on the Verify button.
-⛔ __**Levels / Selfroles**__
-\`/levels\` sets up and manages levels (setup, import from Arcane, set, addxp, reset, sync). \`/selfroles\` posts the self role messages.
+⛔ __**Leveladmin / Selfroles / Notice**__
+\`/leveladmin\` manages levels (setup, Arcane import, set, addxp, reactions, reset, sync). \`/selfroles\` posts the self role messages. \`/notice\` keeps the Xbox notice and vouch reminder.
 ⛔ __**Antiraid**__
 \`/antiraid status\` shows raid mode and the limits. \`/antiraid on\` and \`/antiraid off\` switch raid mode by hand. \`/antiraid set\` changes the join limit, detection window, raid mode length, kick or ban, and minimum account age. \`/antiraid reset\` undoes those changes.
 ⛔ __**Antinuke**__
@@ -83,21 +83,19 @@ Shows what users have a specified role in an embed with pages, with Timeout, Kic
 \`/poll create\` posts a poll with a button per answer (up to 10), a timer, live results, optional multiple choice, anonymous voting, hidden results, a voters-only role, a role ping, a picture and a colour from a list or your own hex code. \`/poll end\`, \`/poll results\` and \`/poll list\` manage them.
 ⚠️ __**Resourceusage**__
 Shows system metrics.
+⚠️ __**Banner / Info / Ping / Rank**__
+The server banner, bot information, network and uptime, and a member's level.
 -------------------------\n`;
     
     const allUsersBlock = `__***All Users Commands***__
-✅ __**Banner**__
-Displays the server banner.
-✅ __**Info**__
-Shows information about the bot.
-✅ __**Ping**__
-Shows network and uptime information.
 ✅ __**Vouch**__
 Vouch for a hoster in the vouches channel.
-✅ __**Rank / Levelslb / Xp**__
-Your level, the leaderboards, and \`/xp optout\` or \`optin\`.
 ✅ __**Vouchlb**__
 Shows hosters ranked by their total vouches.
+✅ __**Levelslb**__
+The level leaderboards: XP, weekly, monthly, messages and reactions.
+✅ __**Levels opt in / opt out**__
+\`/levels opt out\` stops your XP and level-up messages. \`/levels opt in\` starts them again.
 ✅ __**Commands**__
 This command. Shows a list of commands based on permissions. 
 -------------------------\n`;
@@ -144,8 +142,9 @@ This command. Shows a list of commands based on permissions.
     const embeds = commandBlocks.map((block, index) => new EmbedBuilder()
       .setTitle(index === 0 ? 'Command List' : 'Command List — Continued')
       .setDescription(block)
-      .setColor('Blue')
-      .setFooter(footer(interaction.client, 'Commands')));
+      .setColor('Blue'));
+    // One footer under the whole list: bot avatar + "Groovix | Commands | date time".
+    embeds.at(-1).setFooter(footer(interaction.client, 'Commands')).setTimestamp();
     await interaction.editReply({ embeds });
   },
 };

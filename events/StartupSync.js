@@ -1,7 +1,7 @@
 // On start-up, in this order: repair the counts from the server, shorten old ticket names, make sure the server log
 // channels exist, close polls and end giveaways that ran out while the bot was off, refresh the invite and rules messages,
 // make the level roles, badge emojis and role icons that are missing (nobody is moved in or out of a role), refresh
-// the roadmap, leaderboard and self role messages,
+// the roadmap, leaderboard and self role messages, post the notices (Xbox Enforcement Notice, vouch reminder) once and keep them,
 // post any update that has not been posted yet, the bio (left alone unless BIO_AUTO=on), read the newest messages of every
 // channel into the message memory, then run the health check and report anything that needs fixing.
 const { Events } = require('discord.js');
@@ -54,9 +54,13 @@ module.exports = {
       await step('Level roadmap', () => (require('../utils/levels').enabled() && guild.channels.cache.has(require('../utils/levels').roadmapChannelId()) ? require('../utils/levelPanels').ensureRoadmap(guild) : null));
       await step('Leaderboard', () => (require('../utils/levels').enabled() && guild.channels.cache.has(require('../utils/levels').leaderboardChannelId()) ? require('../utils/levelPanels').ensureLeaderboard(guild) : null));
       await step('Self roles', () => (guild.channels.cache.has(require('../utils/selfroles').channelId()) ? require('../utils/selfroles').ensureOnStart(guild) : null));
+      await step('Server layout', () => { const S = require('../utils/snapshot'); const note = S.save(guild); S.startTimer(client); return note; });
+      await step('Verification check', () => require('../utils/verifyWatch').scan(guild));
+      await step('Notices', async () => { const notes = await require('../utils/notices').ensureAll(guild, { auto: true }); return notes.length ? `Notices: ${notes.join(' ')}` : null; });
       await step('Webhook messages', async () => { await require('../utils/webhooks').refreshAll(guild, { onlyStale: true }); return null; });
       await step('Bio', () => require('../utils/bio').sync(client, guild));
       await step('Message memory', () => require('../utils/messageMemory').backfill(guild));
+      await step('Command visibility', async () => { await require('../utils/access').loadOverrides(guild); return null; });
       await step('Health check', () => require('../utils/health').reportOnStart(guild));
     }
   },
