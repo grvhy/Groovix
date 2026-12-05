@@ -42,7 +42,7 @@ function unpack(filename, text) {
 
 const enabled = () => (process.env.DISCORD_BACKUP || 'on').trim().toLowerCase() !== 'off';
 const fixedId = () => (process.env.BACKUP_CHANNEL_ID || '').trim();
-const logsCategory = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000044000').trim();
+const logsCategory = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000050000').trim();
 
 // Runs before login. Returns the names of the files that were put back.
 // `rest` and `download` can be swapped in tests.

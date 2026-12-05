@@ -66,6 +66,7 @@ function compare(name, before, after, only) {
   let same = 0; const start = problems.length;
   for (const [key, value] of Object.entries(a)) {
     if (only && !only.test(key)) continue;
+    if (/^snapshot\.json\./.test(key)) continue; // the saved layout follows the server: a role removed on purpose leaves it too
     if (/\.length$/.test(key)) { if (b[key] < value || b[key] === undefined) problems.push(`[${name}] Saved list ${key} had ${value} entries before and ${b[key]} after.`); else same++; continue; }
     if (TIME.test(key) || value > 1e11) continue;
     if (b[key] === value) same++;
@@ -86,7 +87,8 @@ function duplicates(name, before, after) {
 if (!first.crashed && !second.crashed) { compare('restart', first.storage, second.storage); duplicates('restart', first, second); }
 if (!first.crashed && !third.crashed) {
   // Every file that was saved must be back after the storage folder is lost (the Discord backup holds all of them).
-  const lost = Object.keys(first.storage).filter(f => !(f in third.storage));
+  // (recoverytokens.json holds members' approval passes: host only, never copied into Discord.)
+  const lost = Object.keys(first.storage).filter(f => !(f in third.storage) && f !== 'recoverytokens.json');
   if (lost.length) problems.push(`[after losing storage] These saved files did not come back from the Discord backup: ${lost.join(', ')}.`);
   else console.log(`✓ after losing storage: all ${Object.keys(first.storage).length} saved files came back from the Discord backup`);
   compare('after losing storage', first.storage, third.storage, /^(vouches|tickets|honeypot|counts)\.json\./);

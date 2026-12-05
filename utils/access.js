@@ -8,7 +8,7 @@ const { PermissionsBitField } = require('discord.js');
 const P = PermissionsBitField.Flags;
 const MEMBER_COMMANDS = ['vouch', 'vouchlb', 'levelslb', 'levels', 'commands'];
 const DEVELOPER_COMMANDS = ['cmdreload'];
-const ADMIN_COMMANDS = ['hackban', 'kickrole', 'detect', 'verify', 'leveladmin', 'selfroles', 'notice', 'antiraid', 'antinuke', 'incidents', 'honeypot', 'healthcheck', 'rules', 'webhook', 'counts'];
+const ADMIN_COMMANDS = ['hackban', 'kickrole', 'detect', 'verify', 'leveladmin', 'selfroles', 'notice', 'antiraid', 'antinuke', 'incidents', 'honeypot', 'healthcheck', 'rules', 'webhook', 'counts', 'recovery'];
 const STAFF_PERMISSIONS = [P.Administrator, P.ManageGuild, P.ManageMessages, P.ModerateMembers, P.KickMembers, P.BanMembers, P.ManageRoles, P.ManageChannels];
 const ROLE_KEYS = ['STAFF_ROLE_IDS', 'TICKET_SENIOR_ROLE_IDS', 'HOSTER_ROLE_ID', 'OLD_GEN_HOSTER_ROLE_ID', 'NEXT_GEN_HOSTER_ROLE_ID', 'GIVEAWAY_ROLE_IDS', 'GIVEAWAYS_ROLE_ID'];
 

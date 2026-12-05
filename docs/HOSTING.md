@@ -162,7 +162,7 @@ How it works:
   From then on they stay.
 
 **Groovix Shield spam trap**
-- Channel `100000000000068000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+- Channel `100000000000074000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
   with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
 - Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
   posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
@@ -233,7 +233,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000107000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000113000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -275,7 +275,7 @@ Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
 ## v1.5.3: server rules message
 
-- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000035000` from `.env.example` to your
+- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000041000` from `.env.example` to your
   existing `.env`; if you leave it out, the bot still uses that channel by default.
 - On start, Groovix keeps one clean rules message in the rules channel. It contains two matching embeds so all
   twelve rules and the reminder fit Discord's limits. Ticket and vouch channel names are clickable.
@@ -527,7 +527,50 @@ away from it, and delete its message in the verify channel.
 **Anti-nuke.** Besides deletes, bans, kicks and webhooks, handing a role dangerous permissions or giving a member a role
 with Administrator now counts towards the limit.
 
-**Server layout.** Roles, categories, channels and permissions are saved in `storage/snapshot.json` on start and once a
-day (`SERVER_SNAPSHOT=on`). A server that has just lost most of its channels never replaces the saved copy. Messages
-are not part of it. Rebuilding from it is planned for the next version.
+**Server layout.** Roles, categories, channels, permissions and which member holds which role are saved in
+`storage/snapshot.json` on start and once a day (`SERVER_SNAPSHOT=on`). The saved copy is kept, not replaced, when raid
+mode is on, when three or more roles or channels have gone missing since the last save (closed tickets do not count), or
+when the bot is looking at a different server. If you removed things yourself, `/recovery save` saves the server as it
+is now. Messages and custom emojis are not part of it.
+
+**Server recovery (`/recovery`, admins).**
+
+- `/recovery status`: the saved layout, whether the approval page answers, how many members have approved, what is missing.
+- `/recovery rebuild`: lists the roles and channels of the saved layout that are missing; with `confirm: True` it makes
+  them again with their colours, permissions, categories and topics. Nothing that exists is changed or deleted. In the
+  same server, members get back the ordinary roles that had to be made again. Roles with staff powers are made but never
+  handed out: give those by hand. Afterwards the bot's settings follow the new channel and role IDs by themselves
+  (`storage/recoverymap.json`); restart the bot once so every panel is posted in its new place.
+- `/recovery addmembers` (owner): adds every member who approved Groovix to the server, with the Member role and their
+  ordinary roles. Discord sends each of them "An application, Groovix, has added you to the server". Banned people are
+  skipped. Joins made this way never set off anti-raid and get no welcome message.
+- `/recovery post`: posts a message with an Approve Groovix button for members who verified before this version.
+- `/recovery save` (owner): makes the server as it is now the saved layout.
+- `/recovery backup link:` (owner): saves the invite of a second server you keep ready. Use an invite that never
+  expires and has no limit of uses, and invite Groovix to that server too.
+- `/recovery notify` (owner): shows the private message and how many members it would go to; with `confirm: True` it
+  is sent, one member at a time (about 50 a minute). Nobody gets it twice in a day, members already in the backup
+  server are skipped, and it stops by itself if Discord says it is going too fast. It is never sent automatically.
+  It cannot reach members who closed their private messages or who no longer share any server with Groovix, which
+  includes members an attacker has already kicked or banned: those come back through `/recovery addmembers`.
+
+**If the server is destroyed and cannot be saved:** Discord does not let a bot create a server. Make a new empty
+server, invite Groovix with Administrator, drag its role to the top, run `/recovery rebuild confirm: True`, restart
+the bot, then `/recovery addmembers confirm: True`, and finally `/recovery save`.
+
+**Setting up the approval step (once).**
+
+1. Developer Portal > your application > OAuth2 > Redirects: add `http://your-bot.example.com:9301/callback` and save.
+2. Same page: Client Secret > Reset Secret, copy it, and paste it after `CLIENT_SECRET=` in `.env` on the host. Do not
+   send it to anyone or post it in Discord.
+3. Restart the bot and run `/recovery status`. It must say the approval page is running and reachable.
+
+From then on a new member presses Verify, passes the emoji check, presses Approve Groovix, approves on Discord's page
+and is given the Member role when Discord sends them back. If the bot cannot reach its own page (host down, port
+changed), members are verified at once as before, so nobody is locked out. `VERIFY_APPROVAL=optional` verifies at once
+and only offers the approval. Only members who approved can be added back; they can take the approval away in Discord
+under User Settings > Authorised Apps. The approvals are kept in `storage/recoverytokens.json`, locked with the client
+secret, on the host only: they are never copied into the Discord backup, so keep the `storage` folder safe. Resetting
+the client secret makes the saved approvals unusable. The address is plain `http`, so a browser may call the page
+"not secure"; no password is ever typed on it.
 

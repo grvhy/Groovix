@@ -2,7 +2,7 @@
 // channels exist, close polls and end giveaways that ran out while the bot was off, refresh the invite and rules messages,
 // make the level roles, badge emojis and role icons that are missing (nobody is moved in or out of a role), refresh
 // the roadmap, leaderboard and self role messages, post the notices (Xbox Enforcement Notice, vouch reminder) once and keep them,
-// post any update that has not been posted yet, the bio (left alone unless BIO_AUTO=on), read the newest messages of every
+// save the server layout and test the recovery web page, post any update that has not been posted yet, the bio (left alone unless BIO_AUTO=on), read the newest messages of every
 // channel into the message memory, then run the health check and report anything that needs fixing.
 const { Events } = require('discord.js');
 const { xeonLog } = require('../utils/logger');
@@ -54,7 +54,18 @@ module.exports = {
       await step('Level roadmap', () => (require('../utils/levels').enabled() && guild.channels.cache.has(require('../utils/levels').roadmapChannelId()) ? require('../utils/levelPanels').ensureRoadmap(guild) : null));
       await step('Leaderboard', () => (require('../utils/levels').enabled() && guild.channels.cache.has(require('../utils/levels').leaderboardChannelId()) ? require('../utils/levelPanels').ensureLeaderboard(guild) : null));
       await step('Self roles', () => (guild.channels.cache.has(require('../utils/selfroles').channelId()) ? require('../utils/selfroles').ensureOnStart(guild) : null));
-      await step('Server layout', () => { const S = require('../utils/snapshot'); const note = S.save(guild); S.startTimer(client); return note; });
+      await step('Server layout', async () => {
+        const S = require('../utils/snapshot');
+        if (S.enabled() && guild.members.cache.size < guild.memberCount) await guild.members.fetch().catch(() => {}); // who holds which role
+        const note = S.save(guild); S.startTimer(client); return note;
+      });
+      await step('Server recovery', async () => {
+        const R = require('../utils/recovery');
+        if (!R.enabled()) return null;
+        const ok = await R.reachable({ fresh: true });
+        return ok ? `Server recovery: the approval page answers at ${R.baseUrl()}; ${R.approvedCount()} member(s) have approved.`
+          : `Server recovery: I could not load my own page at ${R.baseUrl()}, so members are verified without the approval step until it answers.`;
+      });
       await step('Verification check', () => require('../utils/verifyWatch').scan(guild));
       await step('Notices', async () => { const notes = await require('../utils/notices').ensureAll(guild, { auto: true }); return notes.length ? `Notices: ${notes.join(' ')}` : null; });
       await step('Webhook messages', async () => { await require('../utils/webhooks').refreshAll(guild, { onlyStale: true }); return null; });

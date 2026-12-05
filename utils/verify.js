@@ -3,6 +3,8 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionsB
 const { CFG, raidActive, setting } = require('./protect');
 const { avatar } = require('./branding');
 const { xeonLog } = require('./logger');
+const Recovery = require('./recovery');
+const APPROVAL_MINUTES = 30;
 
 const P = PermissionsBitField.Flags;
 const PANEL_TEXT = 'Welcome to Old Gen/Next Gen Services. This server requires you to verify yourself to gain access to other channels!';
@@ -15,7 +17,7 @@ const fails = new Map(); // userId -> { count, until }
 
 const PANEL_COLOR = 0x5865f2; // the Verify button uses the matching blurple (Discord's "Primary" button colour)
 // Changed in Discord with /verify emoji (saved), or VERIFY_BUTTON_EMOJI in .env.
-const BUTTON_EMOJI = () => (setting('VERIFY_BUTTON_EMOJI') || '<a:OGServices_Logo:100000000000052000>').trim();
+const BUTTON_EMOJI = () => (setting('VERIFY_BUTTON_EMOJI') || '<a:OGServices_Logo:100000000000058000>').trim();
 
 function panelPayload(client, emoji = BUTTON_EMOJI()) {
   const embed = new EmbedBuilder().setColor(PANEL_COLOR).setDescription(`**${PANEL_TEXT}**`)
@@ -85,8 +87,14 @@ async function handleButton(interaction) {
   if (member.roles.cache.has(CFG.memberRole())) {
     pending.delete(member.id);
     if (member.roles.cache.has(CFG.unverifiedRole())) await member.roles.remove(CFG.unverifiedRole(), 'Already verified').catch(() => {});
-    const text = '✅ You are already verified, so you can\'t verify again.';
-    return action === 'pick' ? interaction.update({ content: text, components: [] }) : interaction.reply({ content: text, ...eph });
+    let text = '✅ You are already verified, so you can\'t verify again.';
+    const components = [];
+    // A member who verified before the approval step existed can approve here, once.
+    if (Recovery.mode() !== 'off' && !Recovery.approved(member.id) && await Recovery.reachable().catch(() => false)) {
+      text += '\nOne thing you can still do: press **Approve Groovix** so I can add you back if the server ever has to be rebuilt.';
+      components.push(Recovery.approvalRow(interaction.client, member.id, interaction.guildId, 'l'));
+    }
+    return action === 'pick' ? interaction.update({ content: text, components }) : interaction.reply({ content: text, components, ...eph });
   }
   if (raidActive(interaction.guildId)) {
     return interaction.reply({ content: '🛡️ Verification is paused for a few minutes while we deal with a raid. Please try again shortly.', ...eph });
@@ -117,8 +125,17 @@ async function handleButton(interaction) {
       return interaction.update({ content: count >= 3 ? 'Wrong button three times. Please wait 5 minutes, then press **Verify** again.' : 'Wrong button. Press **Verify** to try again.', components: [] });
     }
     fails.delete(member.id);
+    // Last step when server recovery is on: the member approves Groovix on Discord's own page and gets the
+    // Member role when Discord sends them back. If the web page can't be reached, verification is instant as before.
+    if (await Recovery.mustApprove().catch(() => false)) {
+      return interaction.update({ content: `✅ Check passed. **Last step:** press **Approve Groovix** and approve on Discord's page. You get access as soon as you do.\n-# This lets Groovix add you back if the server ever has to be rebuilt. The link works for ${APPROVAL_MINUTES} minutes.`,
+        components: [Recovery.approvalRow(interaction.client, member.id, interaction.guildId, 'v')] });
+    }
     const problem = await verifyMember(member, 'Passed verification');
-    return interaction.update({ content: problem ? `⚠️ ${problem} Please tell a staff member.` : '✅ You are verified. Welcome to Old Gen/Next Gen Services!', components: [] });
+    if (problem) return interaction.update({ content: `⚠️ ${problem} Please tell a staff member.`, components: [] });
+    const offer = Recovery.mode() !== 'off' && !Recovery.approved(member.id) && await Recovery.reachable().catch(() => false);
+    return interaction.update({ content: `✅ You are verified. Welcome to Old Gen/Next Gen Services!${offer ? '\nOptional: press **Approve Groovix** so I can add you back if the server ever has to be rebuilt.' : ''}`,
+      components: offer ? [Recovery.approvalRow(interaction.client, member.id, interaction.guildId, 'l')] : [] });
   }
 }
 

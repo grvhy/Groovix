@@ -70,9 +70,9 @@
 
 ## Commands
 
-45 slash commands, each with its own subcommands:
+46 slash commands, each with its own subcommands:
 
-`/antinuke` `/antiraid` `/ban` `/banner` `/cmdreload` `/commands` `/counts` `/detect` `/embedcreator` `/embedextract` `/errortest` `/giveaway` `/hackban` `/healthcheck` `/honeypot` `/inchannel` `/incidents` `/inrole` `/kick` `/kickrole` `/leveladmin` `/levels` `/levelslb` `/mute` `/notice` `/ping` `/poll` `/rank` `/resourceusage` `/rules` `/say` `/selfroles` `/serverinfo` `/setvouchcount` `/ticket` `/timeout` `/unban` `/unmute` `/untimeout` `/userinfo` `/verify` `/vouch` `/vouchlb` `/vouchscan` `/webhook`
+`/antinuke` `/antiraid` `/ban` `/banner` `/cmdreload` `/commands` `/counts` `/detect` `/embedcreator` `/embedextract` `/errortest` `/giveaway` `/hackban` `/healthcheck` `/honeypot` `/inchannel` `/incidents` `/inrole` `/kick` `/kickrole` `/leveladmin` `/levels` `/levelslb` `/mute` `/notice` `/ping` `/poll` `/rank` `/recovery` `/resourceusage` `/rules` `/say` `/selfroles` `/serverinfo` `/setvouchcount` `/ticket` `/timeout` `/unban` `/unmute` `/untimeout` `/userinfo` `/verify` `/vouch` `/vouchlb` `/vouchscan` `/webhook`
 
 Run `/commands` in Discord for the full list at your permission level.
 

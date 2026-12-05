@@ -160,7 +160,7 @@
     "version": "1.5.3",
     "title": "Server Rules Panel",
     "changes": [
-      "**Rules message:** a clean, numbered rules panel is kept in <#100000000000035000>, with clickable ticket and vouch channels",
+      "**Rules message:** a clean, numbered rules panel is kept in <#100000000000041000>, with clickable ticket and vouch channels",
       "**Readable layout:** two matching embeds hold all twelve rules and the reminder without exceeding Discord's limits",
       "**Groovix branding:** bot avatar and `Groovix | Rules` footer, refreshed automatically when the avatar changes",
       "**Admin control:** `/rules panel` replaces the rules message with a fresh copy",
@@ -178,7 +178,7 @@
       "**Ping:** `/ping` now ends with the bot avatar and `Groovix | Ping Status`, with the date kept",
       "**Rules:** admins can now change the rules message from Discord with `/rules edit`, `/rules add`, `/rules remove` and `/rules text`; `/rules reset` puts the original wording back",
       "**Embed creator:** `/embedcreator` now follows the same access as `/webhook`",
-      "**Backups:** the saved-data backup in <#100000000000109000> is now posted through a webhook named **Groovix Backup**",
+      "**Backups:** the saved-data backup in <#100000000000115000> is now posted through a webhook named **Groovix Backup**",
       "**Health check:** `/healthcheck` also checks the log channels",
       "**Environment example:** every setting is filled in; only the bot token needs pasting"
     ]
@@ -202,12 +202,12 @@
       "**Giveaways:** `/giveaway start` posts a blurple giveaway with one **Enter** button; pressing it again withdraws. When it ends the message turns dark slate, the button switches off and the winners are pinged",
       "**Giveaway tools:** `/giveaway edit` (prize, time, winners, role), `/giveaway end`, `/giveaway reroll`, `/giveaway cancel` and `/giveaway list`; giveaways keep their entries and still end on time after a restart",
       "**Giveaway footer:** shows the avatar and display name of whoever started it, then `| Giveaways` and the date",
-      "**Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000056000> role can use `/giveaway`",
-      "**Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000124000> with the Giveaway ID",
+      "**Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000062000> role can use `/giveaway`",
+      "**Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000130000> with the Giveaway ID",
       "**Ticket names:** channels are now `oldgen-user-0001`, `nextgen-user-0001` and `support-user-0001`; open tickets are renamed on start and the numbers carry on",
       "**Claims:** a hoster can unclaim their own ticket; only the Owner, Co-Owner, Admins and Moderators can unclaim someone else's",
       "**Transfer:** `/transfer` hands your claimed ticket to another hoster, with the reason saved in the ticket logs",
-      "**Ticket logs:** now posted in <#100000000000120000>",
+      "**Ticket logs:** now posted in <#100000000000126000>",
       "**Say:** `/say` shows custom emojis typed as `:name:`",
       "**Polls:** the colour option has a list to pick from and still takes your own hex code; a poll picture no longer appears twice after a vote",
       "**Status:** 50 rotating status lines",
@@ -266,7 +266,7 @@
   },
   {
     "version": "1.6.0",
-    "title": "Reactions, Notices & Cleaner Commands",
+    "title": "Reactions, Notices, Cleaner Commands & Server Recovery",
     "changes": [
       "**Reactions leaderboard:** every reaction you add is counted, and taken off again if you remove it. The leaderboard channel now shows Overall XP and Most Reactions together, and `/levelslb` has a Reactions board",
       "**Reaction history:** the Arcane import also counts the reactions already on the server's messages, so nobody starts from zero",
@@ -278,7 +278,11 @@
       "**Vouch reminder:** posted in the updates channel, asking for a vouch after a service. `/notice list`, `refresh` and `post` manage both notices",
       "**Verification watch:** if another bot hands out the Member role, Groovix logs it, makes sure the member is let in properly, and `/healthcheck` names that bot",
       "**Stronger anti-nuke:** handing out dangerous permissions or an Administrator role now counts towards the limit, like deleting channels does",
-      "**Server layout saved:** roles, channels and permissions are saved on the host every day, ready for a rebuild if the server is ever damaged"
+      "**Server layout saved:** roles, channels, permissions and who holds which role are saved on the host every day. A damaged server, or a new empty one, never replaces the saved copy",
+      "**Rebuild:** `/recovery rebuild` makes every role, category and channel that is missing from the saved layout again, with its permissions, in this server or in a new one. It shows what is missing first and changes nothing that still exists",
+      "**Add members back:** when you verify you approve Groovix once on Discord's own page. If the server ever has to be rebuilt, `/recovery addmembers` adds everyone who approved straight back, with the Member role and their ordinary roles",
+      "**Already verified?** Press Verify again, or the button on the message posted with `/recovery post`, to approve. `/recovery status` shows the saved layout, the approval page and how many members have approved",
+      "**Backup server:** the owner can keep a second server ready and save its invite with `/recovery backup`. If this server is ever lost, `/recovery notify` sends every member one private message with the link"
     ]
   }
 ]

@@ -2,6 +2,8 @@
 * @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
 *******************************************************************************************************/
 require('dotenv').config();
+// After a rebuild the channels and roles have new IDs: settings that name an old one follow it (utils/recovery.js).
+try { require('./utils/recovery').applyIdMap(); } catch { /* settings stay as written */ }
 const { Client, Partials, IntentsBitField, Collection, REST, Routes, Events } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
@@ -125,6 +127,8 @@ client.once(Events.ClientReady, async () => {
 
   // The rotating status, its live numbers and its alerts live in utils/status.js; the bio in utils/bio.js.
   status.start(client);
+  // The small web page members come back to after approving Groovix (only with CLIENT_SECRET set).
+  try { require('./utils/recovery').startServer(client); } catch (error) { xeonLog('WARN', `Recovery web page skipped: ${error.message}`); }
   bio.startTimer(client);
 
   // Instant commands: register per server (shows up right away), and clear old global copies so nothing appears twice.

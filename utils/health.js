@@ -48,9 +48,9 @@ function checkRoles(guild) {
   const top = me.roles.highest;
   const out = [];
   const need = [
-    ['Member', env('MEMBER_ROLE_ID', '100000000000031000'), 'MEMBER_ROLE_ID'],
-    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000042000'), 'UNVERIFIED_ROLE_ID'],
-    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000050000'), 'TICKET_BLACKLIST_ROLE_ID'],
+    ['Member', env('MEMBER_ROLE_ID', '100000000000037000'), 'MEMBER_ROLE_ID'],
+    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000048000'), 'UNVERIFIED_ROLE_ID'],
+    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000056000'), 'TICKET_BLACKLIST_ROLE_ID'],
   ];
   for (const [label, id, key] of need) {
     const role = guild.roles.cache.get(id);
@@ -77,10 +77,10 @@ const canSee = (channel, role) => !!channel.permissionsFor(role)?.has(P.ViewChan
 function checkVerification(guild) {
   const out = [];
   const me = guild.members.me;
-  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000041000'));
-  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000043000'));
-  const member = guild.roles.cache.get(env('MEMBER_ROLE_ID', '100000000000031000'));
-  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000042000'));
+  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000047000'));
+  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000049000'));
+  const member = guild.roles.cache.get(env('MEMBER_ROLE_ID', '100000000000037000'));
+  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000048000'));
 
   if (!category || category.type !== ChannelType.GuildCategory) out.push(item('fail', 'The verification category was not found. Check VERIFY_CATEGORY_ID.'));
   else out.push(item('ok', `Verification category: **${category.name}**.`));
@@ -115,15 +115,15 @@ function channelList() {
   const send = [P.ViewChannel, P.SendMessages, P.EmbedLinks];
   const T = require('./tickets').CFG;
   return [
-    ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000030000'), 'WELCOME_CHANNEL_ID', send, true],
-    ['Exit', env('EXIT_CHANNEL_ID', '100000000000036000'), 'EXIT_CHANNEL_ID', send, true],
-    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000068000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
+    ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000036000'), 'WELCOME_CHANNEL_ID', send, true],
+    ['Exit', env('EXIT_CHANNEL_ID', '100000000000042000'), 'EXIT_CHANNEL_ID', send, true],
+    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000074000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
     ['Vouches', T.vouch(), 'VOUCH_CHANNEL_ID', [...send, P.ReadMessageHistory, P.ManageMessages], true],
     ['Ticket category', T.category(), 'TICKET_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Ticket transcripts', T.transcript(), 'TICKET_TRANSCRIPT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory], true],
     ['Ticket log', T.log(), 'TICKET_LOG_CHANNEL_ID', send, false],
     ['Giveaway log', require('./giveaways').logChannelId(), 'GIVEAWAY_LOG_CHANNEL_ID', send, false],
-    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000044000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
+    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000050000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Server boosts', require('./boosts').channelId(), 'BOOSTER_CHANNEL_ID', send, false],
     ['Server invite', require('./invite').channelId(), 'INVITE_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
     ['Server rules', require('./rules').channelId(), 'RULES_CHANNEL_ID', [...send, P.ReadMessageHistory], true],
@@ -242,6 +242,7 @@ function checkStorage(guild = null) {
     const Snap = require('./snapshot');
     const snap = Snap.latest();
     if (!Snap.enabled()) out.push(item('warn', 'The server layout is not being saved (SERVER_SNAPSHOT=off).'));
+    else if (snap && Date.now() - snap.at > 3 * 86400000) out.push(item('warn', `The saved server layout is from <t:${Math.floor(snap.at / 1000)}:R>: roles or channels have gone missing since, so it was kept. \`/recovery status\` shows what is missing; \`/recovery save\` saves the server as it is now.`));
     else if (snap) out.push(item('ok', `Server layout saved <t:${Math.floor(snap.at / 1000)}:R>: ${snap.roles.length} roles and ${snap.channels.length} channels.`));
     else out.push(item('warn', 'No server layout has been saved yet. It is saved on the next start.'));
   } catch { /* the other storage checks still count */ }
@@ -249,6 +250,20 @@ function checkStorage(guild = null) {
 }
 
 // The bio and the status need no permission in the server; this reports whether the last bio update went through.
+// Server recovery: the saved layout is covered under Saved data; this is the approval page and the client secret.
+function checkRecovery(guild) {
+  const R = require('./recovery');
+  const web = R.webStatus();
+  if (!web.enabled) return [item('warn', 'Members cannot be added back after a rebuild yet: put the bot\'s client secret after `CLIENT_SECRET=` in `.env` on the host, then restart. `/recovery status` lists the steps.')];
+  const out = [];
+  if (!web.listening) out.push(item('fail', `The approval page is not running on port ${web.port}${web.listenError ? ` (${web.listenError})` : ''}. Members are verified without the approval step.`));
+  else if (web.selfTestOk || Date.now() - web.outsideAt < 7 * 86400000) out.push(item('ok', `The approval page answers at ${web.url}.`));
+  else out.push(item('warn', `I could not load my own page at ${web.url}, so members are verified without the approval step. Check the address (RECOVERY_URL) and the port (${web.port}) on the host.`));
+  out.push(item('ok', `${R.approvedCount()} member(s) have approved Groovix and can be added back. The Developer Portal redirect must be \`${web.redirect}\`.`));
+  if (guild && !guild.members.me.permissions.has(P.CreateInstantInvite)) out.push(item('warn', 'Without **Create Invite** I cannot add members back to this server.'));
+  return out;
+}
+
 function checkProfile() {
   const bio = require('./bio');
   const status = require('./status');
@@ -320,6 +335,7 @@ function run(guild) {
     safe('Server logs', () => checkLogs(guild)),
     safe('Levels and self roles', () => checkLevels(guild)),
     safe('Saved data', () => checkStorage(guild)),
+    safe('Server recovery', () => checkRecovery(guild)),
     safe('Profile', () => checkProfile()),
   ];
   const all = sections.flatMap(s => s.items);
@@ -377,4 +393,4 @@ async function reportOnStart(guild) {
   return `Health check: ${verdict(result)}${result.fail || result.warn ? ' Run /healthcheck in Discord for the list.' : ''}`;
 }
 
-module.exports = { checkCommands, run, toEmbed, toText, verdict, reportOnStart, checkStorage, checkPermissions, checkRoles, checkVerification, checkChannels, checkLogs, checkLevels, checkProfile };
+module.exports = { checkCommands, run, toEmbed, toText, verdict, reportOnStart, checkStorage, checkPermissions, checkRoles, checkVerification, checkChannels, checkLogs, checkLevels, checkProfile, checkRecovery };

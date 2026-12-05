@@ -28,8 +28,8 @@ Kicks all users in a specified role from the server.
 Finds bot and suspicious accounts (new, no profile picture, posted dodgy links). Pick accounts, then kick, ban, ban + wipe messages or wipe messages only. \`/detect user\` deals with one account straight away.
 ⛔ __**Verify**__
 \`/verify panel\` posts the verification message, \`/verify lock\` sets the channels so Unverified people only see the verify channel, \`/verify user\` verifies someone by hand, \`/verify emoji\` changes the emoji on the Verify button.
-⛔ __**Leveladmin / Selfroles / Notice**__
-\`/leveladmin\` manages levels (setup, Arcane import, set, addxp, reactions, reset, sync). \`/selfroles\` posts the self role messages. \`/notice\` keeps the Xbox notice and vouch reminder.
+⛔ __**Leveladmin / Selfroles / Notice / Recovery**__
+\`/leveladmin\` manages levels. \`/selfroles\` posts the self role messages. \`/notice\` keeps the Xbox notice and vouch reminder. \`/recovery\` rebuilds the server and adds members back.
 ⛔ __**Antiraid**__
 \`/antiraid status\` shows raid mode and the limits. \`/antiraid on\` and \`/antiraid off\` switch raid mode by hand. \`/antiraid set\` changes the join limit, detection window, raid mode length, kick or ban, and minimum account age. \`/antiraid reset\` undoes those changes.
 ⛔ __**Antinuke**__

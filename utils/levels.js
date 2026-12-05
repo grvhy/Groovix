@@ -25,19 +25,19 @@ const env = (key, fallback = '') => (process.env[key] || fallback).trim();
 const number = (key, fallback) => { const typed = env(key); const n = Number(typed); return typed !== '' && Number.isFinite(n) && n >= 0 ? n : fallback; };
 const ids = text => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
 const enabled = () => env('LEVELS', 'on').toLowerCase() !== 'off';
-const channelId = () => env('LEVELS_CHANNEL_ID', '100000000000127000');
-const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000129000');
-const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000128000');
-const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000069000');
+const channelId = () => env('LEVELS_CHANNEL_ID', '100000000000133000');
+const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000135000');
+const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000134000');
+const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000075000');
 const xpMin = () => Math.max(1, Math.round(number('LEVEL_XP_MIN', 15)));
 const xpMax = () => Math.max(xpMin(), Math.round(number('LEVEL_XP_MAX', 25)));
 const cooldownMs = () => number('LEVEL_XP_COOLDOWN_SECONDS', 60) * 1000;
 const boostWeekday = () => Math.max(1, number('LEVEL_BOOST_WEEKDAY', 1.5));
 const boostWeekend = () => Math.max(1, number('LEVEL_BOOST_WEEKEND', 2.5));
-const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000052000>');
-const SIREN = () => env('LEVEL_UP_END_EMOJI', '<a:siren:100000000000049000>');
+const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000058000>');
+const SIREN = () => env('LEVEL_UP_END_EMOJI', '<a:siren:100000000000055000>');
 // Channels where writing earns nothing: the spam trap, the verify channel and anything listed in .env.
-const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000068000'), env('VERIFY_CHANNEL_ID', '100000000000043000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
+const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000074000'), env('VERIFY_CHANNEL_ID', '100000000000049000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
 
 // ---- the maths: level L needs 50 x L x L XP in total (level 5 = 1,250, level 100 = 500,000) ----
 const xpFor = level => 50 * level * level;

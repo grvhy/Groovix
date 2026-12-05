@@ -9,32 +9,32 @@ const P = PermissionsBitField.Flags;
 const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 
 const CFG = {
-  category: () => process.env.TICKET_CATEGORY_ID || '100000000000029000',
-  panel: () => process.env.TICKET_PANEL_CHANNEL_ID || '100000000000033000',
-  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000054000',
+  category: () => process.env.TICKET_CATEGORY_ID || '100000000000035000',
+  panel: () => process.env.TICKET_PANEL_CHANNEL_ID || '100000000000039000',
+  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000060000',
   // Ticket logs moved to Ticket-Logs in v1.5.6. An .env written for an older version still names the old
   // channel, so that one value is read as the new channel; any other channel set by hand is respected.
-  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000045000' ? '100000000000120000' : set; },
-  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000050000',
-  vouch: () => process.env.VOUCH_CHANNEL_ID || '100000000000034000',
-  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000046000,100000000000059000,100000000000038000,100000000000065000,100000000000039000'),
+  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000051000' ? '100000000000126000' : set; },
+  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000056000',
+  vouch: () => process.env.VOUCH_CHANNEL_ID || '100000000000040000',
+  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000052000,100000000000065000,100000000000044000,100000000000071000,100000000000045000'),
   // Owner, Co-Owner, Admin, Moderator: the only roles that may unclaim a ticket somebody else claimed.
-  senior: () => ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000046000,100000000000059000,100000000000038000,100000000000065000'),
-  oldGen: () => ids(process.env.OLD_GEN_HOSTER_ROLE_ID || '100000000000032000'),
-  nextGen: () => ids(process.env.NEXT_GEN_HOSTER_ROLE_ID || '100000000000037000'),
+  senior: () => ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000052000,100000000000065000,100000000000044000,100000000000071000'),
+  oldGen: () => ids(process.env.OLD_GEN_HOSTER_ROLE_ID || '100000000000038000'),
+  nextGen: () => ids(process.env.NEXT_GEN_HOSTER_ROLE_ID || '100000000000043000'),
 };
 
 const TYPES = {
   oldgen: {
-    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000052000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
+    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000058000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
     info: "When requesting a service, provide the following:\n• What game you're requesting for\n• What you want done\n• Your gamertag (cap and space sensitive)",
   },
   nextgen: {
-    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000053000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
+    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000059000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
     info: 'When requesting a service from Next Gen Services:\n• Please be specific in what you want\n• If you have any questions feel free to ask!',
   },
   general: {
-    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000066000>', style: ButtonStyle.Secondary, hosters: () => [],
+    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000072000>', style: ButtonStyle.Secondary, hosters: () => [],
     info: 'General Support is here to assist you with a wide range of enquiries.',
   },
 };
