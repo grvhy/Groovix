@@ -25,19 +25,21 @@ const env = (key, fallback = '') => (process.env[key] || fallback).trim();
 const number = (key, fallback) => { const typed = env(key); const n = Number(typed); return typed !== '' && Number.isFinite(n) && n >= 0 ? n : fallback; };
 const ids = text => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
 const enabled = () => env('LEVELS', 'on').toLowerCase() !== 'off';
-const channelId = () => env('LEVELS_CHANNEL_ID', '100000000000133000');
-const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000135000');
-const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000134000');
-const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000075000');
+// Older host configurations sometimes pointed level-up messages at the Arcane import/history channel.
+// Keep that channel for history only; send new announcements to Groovix-Levels.
+const channelId = () => { const id=env('LEVELS_CHANNEL_ID','100000000000147000'); return id==='100000000000088000' ? '100000000000147000' : id; };
+const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000149000');
+const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000148000');
+const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000088000');
 const xpMin = () => Math.max(1, Math.round(number('LEVEL_XP_MIN', 15)));
 const xpMax = () => Math.max(xpMin(), Math.round(number('LEVEL_XP_MAX', 25)));
 const cooldownMs = () => number('LEVEL_XP_COOLDOWN_SECONDS', 60) * 1000;
 const boostWeekday = () => Math.max(1, number('LEVEL_BOOST_WEEKDAY', 1.5));
 const boostWeekend = () => Math.max(1, number('LEVEL_BOOST_WEEKEND', 2.5));
-const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000058000>');
-const SIREN = () => env('LEVEL_UP_END_EMOJI', '<a:siren:100000000000055000>');
+const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000059000>');
+const SIREN = () => env('LEVEL_UP_END_EMOJI', '<a:siren:100000000000056000>');
 // Channels where writing earns nothing: the spam trap, the verify channel and anything listed in .env.
-const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000074000'), env('VERIFY_CHANNEL_ID', '100000000000049000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
+const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000087000'), env('VERIFY_CHANNEL_ID', '100000000000050000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
 
 // ---- the maths: level L needs 50 x L x L XP in total (level 5 = 1,250, level 100 = 500,000) ----
 const xpFor = level => 50 * level * level;
@@ -311,6 +313,7 @@ async function syncRoles(member, level) {
 // ---- level-up message ----
 // 100 different lines in data/levelup-messages.json, used in order, one per level-up, starting again from the top
 // when the list runs out. {user} is the member's mention and {level} the new level. The place is saved with the levels.
+const delivery={error:'',at:0};
 const FIRST_LINE = '{user} is climbing the leaderboard — **Level {level}** unlocked!';
 function lines() {
   try {
@@ -329,7 +332,7 @@ function nextLine() {
 }
 async function announce(guild, member, level, tierChanged) {
   const ch = guild.channels.cache.get(channelId());
-  if (!ch || !ch.isTextBased?.()) return false;
+  if (!ch || !ch.isTextBased?.()) { delivery.error='Groovix-Levels channel is missing or not a text channel.'; delivery.at=Date.now(); return false; }
   const tier = tierFor(level);
   let text = `${LOGO()}︱${nextLine().replaceAll('{user}', `<@${member.id}>`).replaceAll('{level}', String(level))} ${SIREN()}`;
   if (tierChanged && tier) {
@@ -337,7 +340,7 @@ async function announce(guild, member, level, tierChanged) {
     text += `\n${emojiFor(tier, guild) || '🎨'} New name colour: ${role ? `<@&${role.id}>` : `**${tier.name}**`}`;
   }
   try { text = (await require('./emojis').resolveForSend(text, guild)).text; } catch { /* post it as written */ }
-  return ch.send({ content: text, allowedMentions: { users: [member.id] } }).then(() => true).catch(() => false);
+  return ch.send({ content: text, allowedMentions: { users: [member.id] } }).then(() => {delivery.error='';return true;}).catch(e=>{delivery.error=String(e.message);delivery.at=Date.now();return false;});
 }
 
 // ---- a message was sent ----
@@ -513,6 +516,6 @@ module.exports = {
   TIERS, MAX_LEVEL, BOARDS, enabled, channelId, roadmapChannelId, leaderboardChannelId, importChannelId, xpMin, xpMax, cooldownMs, boostWeekday, boostWeekend,
   xpFor, levelOf, tierFor, nextTier, roleName, profile, addXp, setLevel, reset, flush, takeBoardDirty, markBoardDirty, boardDrawn, boardStatus, periodKeys,
   isWeekend, isBooster, multiplier, exemptRole, isOut, setOut, roleFor, emojiFor, usableEmoji, ensureEmojis, ensureIcons, ensureRoles, colorsFor, canGive, syncRoles, syncAll,
-  announce, onMessage, levelUp, board, rankOf, parseLevelUps, importLevels, size, clearCooldowns,
+  delivery, announce, onMessage, levelUp, board, rankOf, parseLevelUps, importLevels, size, clearCooldowns,
   lines, nextLine, addReaction, setReactions, onReaction, parseReactionCounts, importReactions,
 };

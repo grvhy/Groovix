@@ -30,13 +30,13 @@ async function currentImage(guild, record) {
 async function draftOf(guild, held) {
   const { chosen, typed, mode } = held;
   if (mode === 'create') {
-    return { mode, ...typed, channelId: chosen.channelId, name: chosen.name, color: chosen.color, avatarUrl: chosen.avatarUrl, imageUrl: chosen.imageUrl, pingRoleId: chosen.pingRoleId };
+    return { mode, ...typed, guildId:guild.id,createdBy:chosen.createdBy,creatorName:chosen.creatorName,creatorAvatar:chosen.creatorAvatar, channelId: chosen.channelId, name: chosen.name, color: chosen.color, avatarUrl: chosen.avatarUrl, imageUrl: chosen.imageUrl, pingRoleId: chosen.pingRoleId };
   }
   const record = W.find(guild.id, chosen.messageId);
   if (!record) return null;
   if (held.oldImageUrl === undefined) held.oldImageUrl = chosen.imageUrl ? null : await currentImage(guild, record);
   return {
-    mode, ...typed, channelId: record.channelId, name: chosen.name || record.name, color: hasColor(chosen) ? chosen.color : record.color,
+    mode, ...typed, guildId:guild.id,createdBy:record.createdBy,creatorName:record.creatorName,creatorAvatar:record.creatorAvatar,createdAt:record.createdAt, channelId: record.channelId, name: chosen.name || record.name, color: hasColor(chosen) ? chosen.color : record.color,
     avatarUrl: chosen.avatarUrl || record.avatarURL || null, imageUrl: chosen.imageUrl || held.oldImageUrl,
     keepsImage: !!record.image, reposts: !!(chosen.name || chosen.avatarUrl),
   };
@@ -53,7 +53,7 @@ async function publish(interaction, held) {
     const channel = guild.channels.cache.get(chosen.channelId);
     const problem = W.cantUse(channel);
     if (problem) return problem;
-    saved = await W.post(channel, { ...typed, name: chosen.name, color: chosen.color, pingRoleId: chosen.pingRoleId }, { avatar, imageData, by: interaction.user.id });
+    saved = await W.post(channel, { ...typed, createdBy:chosen.createdBy,creatorName:chosen.creatorName,creatorAvatar:chosen.creatorAvatar, name: chosen.name, color: chosen.color, pingRoleId: chosen.pingRoleId }, { avatar, imageData, by: interaction.user.id });
     what = 'posted';
   } else {
     const record = W.find(guild.id, chosen.messageId);

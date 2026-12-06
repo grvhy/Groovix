@@ -13,7 +13,7 @@ const W = require('./webhooks');
 const FILE = path.join(__dirname, '..', 'data', 'changelog.json');
 const NAME = 'Groovix Updates';
 const COLOR = 0x5865f2;
-const channelId = () => (process.env.UPDATES_CHANNEL_ID || '100000000000117000').trim();
+const channelId = () => (process.env.UPDATES_CHANNEL_ID || '100000000000131000').trim();
 const enabled = () => (process.env.UPDATES_FEED || 'on').trim().toLowerCase() !== 'off';
 
 // [{ version, title, changes: [..] }] oldest first. A broken file posts nothing rather than rubbish.
@@ -24,13 +24,13 @@ function changelog() {
   } catch { return []; }
 }
 // Changes when the wording changes or when the bot's avatar changes, so a posted update is redrawn in both cases.
-const hashOf = (entry, client) => crypto.createHash('sha1').update(JSON.stringify([entry.version, entry.title, entry.changes, client.user.avatar || 'default'])).digest('hex').slice(0, 12);
+const hashOf = (entry, client) => crypto.createHash('sha1').update(JSON.stringify([2, entry.version, entry.title, entry.changes, client.user.avatar || 'default'])).digest('hex').slice(0, 12);
 
-function embedFor(client, entry) {
+function embedFor(client, entry, at = Date.now()) {
   const lines = entry.changes.map(c => `- ${c}`).join('\n');
   return new EmbedBuilder().setColor(COLOR)
     .setDescription(`## v${entry.version}${entry.title ? ` — ${entry.title}` : ''}\n${lines}`.slice(0, 4096))
-    .setFooter(footer(client, 'Updates'));
+    .setFooter(footer(client, 'Updates')).setTimestamp(at);
 }
 
 function load() {
@@ -84,23 +84,21 @@ async function sync(guild, { redraw = false, pause = 1200 } = {}) {
       }
       if (adopted) store.write('updates', d);
     }
+    const rebuild=redraw || entries.some(e=>{const old=d.posted[`${guild.id}:${e.version}`];return old && old.hash!==hashOf(e,guild.client);});
     for (const entry of entries) {
-      const key = `${guild.id}:${entry.version}`;
-      const seen = d.posted[key];
-      const hash = hashOf(entry, guild.client);
-      const payload = { embeds: [embedFor(guild.client, entry)] };
+      const key=`${guild.id}:${entry.version}`, seen=d.posted[key], hash=hashOf(entry,guild.client);
+      if (seen && !rebuild) continue;
+      let oldHook=null;
       if (seen) {
-        if (seen.hash === hash && !redraw) continue;
-        const hook = await guild.client.fetchWebhook(seen.webhookId).catch(() => null);
-        const ok = hook ? await hook.editMessage(seen.messageId, payload).then(() => true).catch(() => false) : false;
-        if (ok) { d.posted[key] = { ...seen, hash }; store.write('updates', d); edited++; }
-        continue; // a post someone deleted is not posted again
+        oldHook=await guild.client.fetchWebhook(seen.webhookId).catch(()=>null);
+        const exists=oldHook ? await oldHook.fetchMessage(seen.messageId).catch(()=>null) : null;
+        if (!exists) continue; // manually deleted messages stay deleted
       }
-      const { message, hook } = await W.sendAs(channel, { name: NAME }, payload);
-      d.posted[key] = { messageId: message.id, webhookId: hook.id, hash, at: Date.now() };
-      store.write('updates', d);
-      posted++;
-      if (pause) await new Promise(resolve => setTimeout(resolve, pause)); // gentle on Discord when posting the whole history
+      const at=seen?.at || Date.now();
+      const {message,hook}=await W.sendAs(channel,{name:NAME},{embeds:[embedFor(guild.client,entry,at)]});
+      d.posted[key]={messageId:message.id,webhookId:hook.id,hash,at}; store.write('updates',d);
+      if (seen) { await oldHook.deleteMessage(seen.messageId).catch(()=>{}); edited++; } else posted++;
+      if (pause) await new Promise(resolve=>setTimeout(resolve,pause));
     }
   } finally { running.delete(guild.id); }
   return { posted, edited, note: posted || edited ? `Updates feed: ${posted} posted, ${edited} refreshed in #${channel.name}.` : 'Updates feed is up to date.' };

@@ -63,6 +63,7 @@ function save() {
 }
 process.on('exit', flush);
 
+function nextEvent() { const d=load(), n=d.nextId++; save(); return n; }
 const creating = new Map(); // guildId -> promise, so two incidents at once don't create two channels
 
 // Finds the security log channel, or creates it in the Server Logs category. Returns null if it can't.
@@ -74,7 +75,7 @@ async function securityChannel(guild) {
   if (creating.has(guild.id)) return creating.get(guild.id);
 
   const job = (async () => {
-    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000050000').trim();
+    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000051000').trim();
     const category = guild.channels.cache.get(categoryId);
     const parent = category && category.type === ChannelType.GuildCategory ? category.id : null;
     let ch = guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === CHANNEL_NAME && (!parent || c.parentId === parent));
@@ -133,7 +134,7 @@ async function logIncident(guild, type, embed, options = {}) {
   save();
   if (options.silent) return item;
   try {
-    embed.setFooter({ text: `Incident #${item.id} • ${TYPES[item.type].label} • /incidents review` });
+    await require('./serverlogs').sign(guild,embed,options.by||guild.client.user,item.id);
     const ch = await securityChannel(guild) || fallbackChannel(guild);
     if (ch) await ch.send({ content: options.content || undefined, embeds: [embed], allowedMentions: options.allowedMentions || { parse: [] } });
   } catch { /* the incident is still saved in the file */ }
@@ -159,4 +160,4 @@ function markUndone(guildId, id, { by, byTag = null, reason = null }) {
   return item;
 }
 
-module.exports = { TYPES, ACTIONS, actionOf, securityChannel, logIncident, listIncidents, getIncident, markUndone, flush };
+module.exports = { nextEvent, TYPES, ACTIONS, actionOf, securityChannel, logIncident, listIncidents, getIncident, markUndone, flush };

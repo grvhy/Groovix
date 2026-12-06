@@ -12,12 +12,12 @@ const P = PermissionsBitField.Flags;
 const SHIELD_FILE = 'groovix-shield.png';
 const SHIELD_PATH = path.join(__dirname, '..', 'assets', SHIELD_FILE);
 // The headline is the first line of the message text: Discord only draws "###" headings and custom emojis there.
-const TITLE = '### Spam Trap! <a:exclaim:100000000000113000>';
+const TITLE = '### Spam Trap! <a:exclaim:100000000000127000>';
 const TEXT = 'This is set up to automatically detect and ban malicious bots.\n\n' +
   '**WARNING:** Do not post any messages in this channel. **Any user or bot sending a message here will be IMMEDIATELY AND AUTOMATICALLY BANNED** from the server.';
 const FOOTER = 'Groovix | Trapper';
 
-const channelId = () => (process.env.HONEYPOT_CHANNEL_ID || '100000000000074000').trim();
+const channelId = () => (process.env.HONEYPOT_CHANNEL_ID || '100000000000087000').trim();
 const isTrap = message => !!message.guild && message.channelId === channelId();
 
 // The Groovix Shield emoji: set in Discord with /honeypot emoji (saved), or HONEYPOT_BUTTON_EMOJI in .env.

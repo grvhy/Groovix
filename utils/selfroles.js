@@ -14,7 +14,7 @@ const COLOR = 0x5865f2;
 const DANGEROUS = [P.Administrator, P.ManageGuild, P.ManageRoles, P.ManageChannels, P.KickMembers, P.BanMembers, P.ManageMessages, P.ModerateMembers,
   P.ManageWebhooks, P.MentionEveryone, P.ManageNicknames, P.ManageGuildExpressions, P.ViewAuditLog, P.ManageThreads, P.ManageEvents, P.MuteMembers, P.DeafenMembers, P.MoveMembers];
 
-const channelId = () => (process.env.SELF_ROLES_CHANNEL_ID || '100000000000057000').trim();
+const channelId = () => (process.env.SELF_ROLES_CHANNEL_ID || '100000000000058000').trim();
 const saved = () => { const d = store.read(STORE, () => ({})); return { map: {}, ...(d && typeof d === 'object' ? d : {}) }; };
 const OPTIONS = CONFIG.groups.flatMap(g => g.options.map(o => ({ ...o, group: g.key })));
 const option = key => OPTIONS.find(o => o.key === key) || null;

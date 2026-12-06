@@ -49,8 +49,8 @@ function checkRoles(guild) {
   const out = [];
   const need = [
     ['Member', env('MEMBER_ROLE_ID', '100000000000037000'), 'MEMBER_ROLE_ID'],
-    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000048000'), 'UNVERIFIED_ROLE_ID'],
-    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000056000'), 'TICKET_BLACKLIST_ROLE_ID'],
+    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000049000'), 'UNVERIFIED_ROLE_ID'],
+    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000057000'), 'TICKET_BLACKLIST_ROLE_ID'],
   ];
   for (const [label, id, key] of need) {
     const role = guild.roles.cache.get(id);
@@ -77,10 +77,10 @@ const canSee = (channel, role) => !!channel.permissionsFor(role)?.has(P.ViewChan
 function checkVerification(guild) {
   const out = [];
   const me = guild.members.me;
-  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000047000'));
-  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000049000'));
+  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000048000'));
+  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000050000'));
   const member = guild.roles.cache.get(env('MEMBER_ROLE_ID', '100000000000037000'));
-  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000048000'));
+  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000049000'));
 
   if (!category || category.type !== ChannelType.GuildCategory) out.push(item('fail', 'The verification category was not found. Check VERIFY_CATEGORY_ID.'));
   else out.push(item('ok', `Verification category: **${category.name}**.`));
@@ -117,13 +117,13 @@ function channelList() {
   return [
     ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000036000'), 'WELCOME_CHANNEL_ID', send, true],
     ['Exit', env('EXIT_CHANNEL_ID', '100000000000042000'), 'EXIT_CHANNEL_ID', send, true],
-    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000074000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
+    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000087000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
     ['Vouches', T.vouch(), 'VOUCH_CHANNEL_ID', [...send, P.ReadMessageHistory, P.ManageMessages], true],
     ['Ticket category', T.category(), 'TICKET_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Ticket transcripts', T.transcript(), 'TICKET_TRANSCRIPT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory], true],
     ['Ticket log', T.log(), 'TICKET_LOG_CHANNEL_ID', send, false],
     ['Giveaway log', require('./giveaways').logChannelId(), 'GIVEAWAY_LOG_CHANNEL_ID', send, false],
-    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000050000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
+    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000051000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Server boosts', require('./boosts').channelId(), 'BOOSTER_CHANNEL_ID', send, false],
     ['Server invite', require('./invite').channelId(), 'INVITE_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
     ['Server rules', require('./rules').channelId(), 'RULES_CHANNEL_ID', [...send, P.ReadMessageHistory], true],
@@ -283,6 +283,10 @@ function checkLevels(guild) {
   const L = require('./levels');
   if (!L.enabled()) return [item('warn', 'Levels are switched off (LEVELS=off in .env).')];
   const out = [];
+  const announce=guild.channels.cache.get(L.channelId());
+  if (!announce) out.push(item('fail',`Groovix-Levels channel ${L.channelId()} is missing.`));
+  else if (!announce.permissionsFor(guild.members.me)?.has([P.ViewChannel,P.SendMessages])) out.push(item('fail','I need View Channel and Send Messages in Groovix-Levels for level-up messages.'));
+  if (L.delivery.error) out.push(item('warn',`Level-up message could not be sent: ${L.delivery.error}`));
   const found = L.TIERS.filter(t => L.roleFor(t, guild));
   const missing = L.TIERS.filter(t => !L.roleFor(t, guild));
   const stuck = found.filter(t => !L.canGive(guild, L.roleFor(t, guild)));
@@ -320,7 +324,7 @@ function checkCommands(guild) {
     // Hosters need nothing set up: the Manage button inside every ticket does what /ticket does.
     const viaButtons = hidden.filter(h => h.command === 'ticket').map(h => `**${h.role.name}**`);
     if (viaButtons.length) out.push(item('ok', `${viaButtons.join(', ')} use the buttons inside a ticket (Claim, Close, **Manage**: add, remove, transfer, rename, transcript), so they need no slash command.`));
-    for (const { command, role } of hidden.filter(h => h.command !== 'ticket')) out.push(item('warn', `**${role.name}** can't see \`/${command}\` in Discord's command list (members are only shown their own commands). On a computer or in a web browser (the phone app does not have this page) open Server Settings > Integrations > Groovix > \`/${command}\` and add that role.`));
+    for (const { role } of hidden.filter(h=>h.command==='giveaway')) out.push(item('ok',`**${role.name}**: staff can host for this member with /giveaway start host:@member.`));
   } catch { /* the line above still stands */ }
   return out;
 }
@@ -338,6 +342,9 @@ function run(guild) {
     safe('Verification', () => checkVerification(guild)),
     safe('Channels', () => checkChannels(guild)),
     safe('Server logs', () => checkLogs(guild)),
+    safe('Hoster role icons',()=>require('./hosterIcons').health(guild)),
+    safe('Server statistics',()=>require('./serverStats').health(guild)),
+    safe('Scheduled polls',()=>{const waiting=require('./polls').list(guild.id,{open:true}).filter(p=>p.pending&&p.lastError);return waiting.length?waiting.map(p=>item('warn',`Scheduled poll #${p.id} will retry: ${p.lastError}`)):[item('ok','No failed scheduled poll posts.')];}),
     safe('Levels and self roles', () => checkLevels(guild)),
     safe('Saved data', () => checkStorage(guild)),
     safe('Server recovery', () => checkRecovery(guild)),
@@ -392,7 +399,7 @@ async function reportOnStart(guild) {
   const key = `HEALTH_SEEN_${guild.id}`;
   if (problems.length && seen[key] !== hash) {
     const ch = await require('./incidents').securityChannel(guild).catch(() => null);
-    if (ch) await ch.send({ embeds: [toEmbed(guild.client, result, { problemsOnly: true })] }).catch(() => {});
+    if (ch) { const embed=toEmbed(guild.client,result,{problemsOnly:true}); await require('./serverlogs').sign(guild,embed,guild.client.user); await ch.send({embeds:[embed]}).catch(()=>{}); }
   }
   if (seen[key] !== hash) require('./protect').setSetting(key, problems.length ? hash : '');
   return `Health check: ${verdict(result)}${result.fail || result.warn ? ' Run /healthcheck in Discord for the list.' : ''}`;

@@ -42,6 +42,8 @@ module.exports = {
         }
         return done ? `Refreshed the buttons in ${done} open ticket(s).` : null;
       });
+      await step('Hoster role icons',async()=>{const H=require('../utils/hosterIcons');const result=await H.ensureIcons(guild);await H.ensurePanel(guild);return result.failed.join(' ')||null;});
+      await step('Server statistics',()=>require('../utils/serverStats').refresh(guild));
       await step('Server log channels', () => require('../utils/serverlogs').ensureChannels(guild));
       await step('Polls', async () => { await require('../utils/polls').sweep(client); return null; });
       await step('Giveaways', async () => { await require('../utils/giveaways').sweep(client); return null; });

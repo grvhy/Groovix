@@ -68,6 +68,7 @@ function compare(name, before, after, only) {
     if (only && !only.test(key)) continue;
     if (/^snapshot\.json\./.test(key)) continue; // the saved layout follows the server: a role removed on purpose leaves it too
     if (/\.length$/.test(key)) { if (b[key] < value || b[key] === undefined) problems.push(`[${name}] Saved list ${key} had ${value} entries before and ${b[key]} after.`); else same++; continue; }
+    if (key==='incidents.json.nextId') {if(typeof b[key]!=='number'||b[key]<value) problems.push(`[${name}] Incident counter moved backward from ${value} to ${b[key]}.`);else same++;continue;}
     if (TIME.test(key) || value > 1e11) continue;
     if (b[key] === value) same++;
     else problems.push(`[${name}] Saved value ${key} was ${value} before and is ${b[key]} after.`);

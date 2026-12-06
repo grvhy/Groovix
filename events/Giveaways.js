@@ -12,6 +12,8 @@ const closed = text => ({ content: text, embeds: [], components: [], ...quiet })
 // Publish posts the previewed giveaway; Discard throws the preview away. Either way the preview is used up.
 async function finishPreview(interaction, action, key) {
   if (!G.canManage(interaction.member)) return interaction.reply({ content: '🚫 You can\'t manage giveaways.', ...eph });
+  const waiting=G.peekPreview(key);
+  if (waiting && waiting.userId!==interaction.user.id) return interaction.reply({content:'Only the person who made this preview can publish it.',...eph});
   const p = G.takePreview(key);
   if (action === 'discard') return interaction.update(closed('🗑️ Preview discarded. Nothing was posted.'));
   if (!p || p.guildId !== interaction.guildId) return interaction.update(closed('This preview is no longer waiting (previews last 15 minutes, and a restart clears them). Run `/giveaway preview` again.'));
@@ -20,7 +22,9 @@ async function finishPreview(interaction, action, key) {
   if (problem) return interaction.update(closed(problem));
   await interaction.deferUpdate();
   try {
-    const g = await G.start({ guild: interaction.guild, channel, prize: p.prize, durationMs: p.durationMs, winners: p.winners, host: interaction.member, roleId: p.roleId });
+    const host=interaction.guild.members.cache.get(p.hostId)||await interaction.guild.members.fetch(p.hostId).catch(()=>null);
+    if (!host || host.user?.bot) return interaction.editReply(closed('The selected host is no longer a member. Make a new preview with another host.'));
+    const g = await G.start({ guild: interaction.guild, channel, prize: p.prize, durationMs: p.durationMs, winners: p.winners, host, color:p.color, startedBy:interaction.user.id, roleId:p.roleId });
     return await interaction.editReply(closed(G.liveText(g)));
   } catch (error) {
     return interaction.editReply(closed(`I could not post the giveaway in <#${channel.id}>: ${error.message}`));
@@ -44,7 +48,7 @@ module.exports = {
         await G.end(interaction.client, g.id);
         return await interaction.followUp({ content: 'This giveaway has just ended.', ...eph });
       }
-      if (result === 'role') return await interaction.reply({ content: `You need the <@&${g.roleId}> role to enter this giveaway.`, allowedMentions: { parse: [] }, ...eph });
+      if (result === 'role') return await interaction.reply({ content: `You need the ${require('../utils/mentions').role(g.roleId,g.guildId)} role to enter this giveaway.`, allowedMentions: { parse: [] }, ...eph });
       await interaction.update(G.render(g));
       return await interaction.followUp({ content: result === 'entered' ? `You've entered the giveaway for **${g.prize}**!` : `You've withdrawn your entry for **${g.prize}**.`, ...eph });
     } catch (error) {

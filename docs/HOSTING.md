@@ -162,7 +162,7 @@ How it works:
   From then on they stay.
 
 **Groovix Shield spam trap**
-- Channel `100000000000074000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+- Channel `100000000000087000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
   with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
 - Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
   posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
@@ -233,7 +233,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000113000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000127000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -588,3 +588,58 @@ Upload as usual, keeping `.env` and `storage`. Nothing new to set up.
   not see `/ticket` in Discord's command list. Open tickets get the button on the next start.
 - **Command list:** unchanged from v1.6.0. Server Settings > Integrations only exists on a computer or in a web
   browser, and is only needed for the Giveaways role and `/giveaway`.
+
+## v1.6.2: clean messages, polls, statistics and level-ups
+
+Keep `.env` and the complete `storage` directory when uploading. Do not copy a blank storage folder over yours.
+No counts, incident records, ticket history, roles or saved approvals are included in this update.
+
+- **Statistics** replace the separate statistics bot in the five existing channels in Server Statistics. Members
+  counts humans, including unverified people, not bots. Hoster and Unverified counts exclude bots. Groovix needs
+  Server Members Intent and Manage Channels. Names update within six minutes; unchanged names are not edited.
+  Disable the old statistics bot's renaming so the two bots do not fight over channel names.
+- **Levels** uses all 100 distinct lines already included in v1.6.1, saving its place through restarts. New
+  announcements go to `100000000000147000`; Rankings `100000000000088000` is import history, not a destination.
+  A legacy `.env` pointing announcements at that history channel is corrected without moving any role members.
+  If introducing Groovix levels, run `/leveladmin import` and confirm its preview to carry Arcane progress across;
+  the import only raises progress and does not change members' level roles. New messages are posted on an actual
+  level-up; old Arcane messages are not copied or reposted. Check `/healthcheck` if announcements cannot be sent.
+- **Polls** offer up to seven answers, with a separate optional emoji input for each. Questions and answers are
+  bold; closed polls show the closed time and vote count, without the open-poll hints. Leave duration empty for an
+  unlimited poll and use `/poll end` to close it. Schedule accepts the suggested times or `DD/MM/YYYY HH:MM` in the
+  footer timezone (Europe/London by default). Schedules and votes survive restarts; temporary posting failures
+  retain the pending poll and image for retry. `/healthcheck` reports failed scheduled posts.
+- **Giveaways** adds `host` to start/preview. Staff can host for another member without giving that member the
+  Giveaways role. The preview owner alone can publish it; a departed host is refused instead of silently changed.
+  Polls, giveaways and webhooks share the colour suggestions and accept custom hex values including black.
+- **Transcripts** show the ticket creator's username and avatar, Ticket Owner, Ticket Name, Panel Name and each
+  participant's message count/mention/username. The full fetched list is in the HTML; long summaries are limited
+  in the accompanying Discord embed to stay inside Discord's limits. The existing 5,000-message fetch cap remains.
+- **Vouch board** has Previous/Next page buttons instead of the old overflow line; ranks stay numeric.
+- **Logs** show the responsible person's display name/avatar, Event number padded to at least three digits and
+  time. Event numbers use the existing incident counter, so numbers keep increasing, never restart or get reused.
+  Decorative log headline emojis and review footers are removed; original message/evidence text is retained.
+- **Updates** are sent as fresh webhook copies with footer timestamps before old copies are removed. Manually
+  deleted updates stay deleted. The Xbox notice has the supplied exclamation emoji and no update ping; the vouch
+  reminder uses the exact new logo/text. Existing notice messages are refreshed without pinging.
+- **Public address**: the Groovix page at `https://your-bot.example.com/` responded during these checks. Use
+  `RECOVERY_URL=https://your-bot.example.com` while keeping `WEB_PORT=9301`. Old HTTP Wispbyte settings are mapped
+  to this HTTPS address. In Discord Developer Portal → OAuth2 → Redirects, add exactly
+  `https://your-bot.example.com/callback`; keep the client secret private on the host. Reachability on the host
+  still needs `/healthcheck` after restart. Ordinary verification continues without OAuth when no secret is set.
+- **Command visibility** still has Discord's limits: ordinary members see only vouch, vouchlb, levelslb, levels
+  opt in/out and commands. Staff/admin/operator checks still apply. Hosters use the ticket Manage button. Discord
+  Administrators can see all command names even when Groovix refuses operator-only actions. A role-only giveaway
+  user without Manage Messages still needs a Discord command-permission override to see `/giveaway`; the bot cannot
+  change that through its bot token. The health report no longer sends hosters to Integrations.
+
+**Hoster icons:** startup applies Cipher to role `100000000000076000`, xbG to `100000000000077000`,
+and the xbls emoji to XBLX role `100000000000078000`. A read-only Hoster Roles message is kept in
+`100000000000072000`; it does not grant hoster access. Existing role members, permissions, names and colours
+stay unchanged. Groovix needs Manage Roles and must sit above these roles; custom role icons require Discord
+role-icon support. If unavailable, the emojis still appear in the message and `/healthcheck` explains why.
+Messages owned by another bot are left alone.
+
+These checks use simulated Discord, not live attacks. Keep Groovix above roles it must moderate, enable audit-log
+access, and do not give untrusted bots Administrator; no bot can guarantee protection against the server owner,
+roles above its own, Discord outages or actions it cannot observe.

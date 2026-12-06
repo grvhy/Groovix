@@ -56,10 +56,7 @@ module.exports = {
   async autocomplete(interaction) {
     const focused = interaction.options.getFocused(true);
     const typed = String(focused.value || '').toLowerCase();
-    if (focused.name === 'color') {
-      const names = Object.keys(W.COLORS).filter(n => n !== 'gray' && n.includes(typed)).slice(0, 25);
-      return interaction.respond(names.map(n => ({ name: `${n} (#${W.COLORS[n].toString(16).padStart(6, '0')})`, value: n })));
-    }
+    if (focused.name==='color') return interaction.respond(W.colorChoices(focused.value));
     const rows = W.list(interaction.guildId)
       .map((m) => {
         const channel = interaction.guild.channels.cache.get(m.channelId);
@@ -75,7 +72,7 @@ module.exports = {
     const colorText = interaction.options.getString('color');
     const color = colorText ? W.parseColor(colorText) : null;
     if (colorText && color === null) {
-      return interaction.reply({ content: `I don't know the colour \`${colorText}\`. Use a name (${Object.keys(W.COLORS).filter(n => n !== 'gray').join(', ')}) or a hex code such as \`#7b61ff\`.`, ...eph });
+      return interaction.reply({ content: `I don't know the colour \`${colorText}\`. Use a name (${W.COLORS.map(([name])=>name).join(', ')}) or a hex code such as \`#7b61ff\`.`, ...eph });
     }
     const avatar = interaction.options.getAttachment('avatar');
     const image = interaction.options.getAttachment('image');
@@ -85,7 +82,8 @@ module.exports = {
       const channel = interaction.options.getChannel('channel');
       const problem = W.cantUse(guild.channels.cache.get(channel.id));
       if (problem) return interaction.reply({ content: problem, ...eph });
-      const id = hold({ mode: 'create', chosen: {
+      const creator=require('../utils/branding').look(interaction.member||interaction.user);
+      const id = hold({ mode: 'create', chosen: { createdBy:interaction.user.id,creatorName:creator.name,creatorAvatar:creator.avatar,
         channelId: channel.id, name: interaction.options.getString('name') || W.DEFAULT_NAME, color: color ?? W.DEFAULT_COLOR,
         avatarUrl: avatar?.url || null, imageUrl: image?.url || null, pingRoleId: interaction.options.getRole('ping')?.id || null,
       } });

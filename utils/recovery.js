@@ -28,7 +28,11 @@ const POWER = [P.Administrator, P.ManageGuild, P.ManageRoles, P.ManageChannels, 
 const env = (key, fallback = '') => String(process.env[key] || fallback).trim();
 const secret = () => env('CLIENT_SECRET');
 const enabled = () => secret().length > 0 && env('SERVER_RECOVERY', 'on').toLowerCase() !== 'off';
-const baseUrl = () => env('RECOVERY_URL', 'http://your-bot.example.com:9301').replace(/\/+$/, '');
+// Wispbyte's subdomain is proxied over HTTPS without the allocated port. Port 9301 is only the bot's listener.
+const baseUrl = () => {
+  const typed=env('RECOVERY_URL','https://your-bot.example.com').replace(/\/+$/,'');
+  return typed==='http://your-bot.example.com:9301' ? 'https://your-bot.example.com' : typed;
+};
 const redirectUri = () => `${baseUrl()}/callback`;
 const port = () => { const n = Number(env('WEB_PORT') || env('SERVER_PORT') || env('PORT') || 9301); return Number.isInteger(n) && n > 0 && n < 65536 ? n : 9301; };
 // required = Member is given after approving (falls back to instant verification while the web page cannot be reached);

@@ -16,10 +16,10 @@ const COLOR = 0x5865f2;
 const DEFS = require('../data/notice-texts.json').notices;
 const env = (key, fallback = '') => (process.env[key] || fallback).trim();
 
-const servicesChannelId = () => env('XBOX_NOTICE_CHANNEL_ID', '100000000000073000');
-const threadId = () => env('XBOX_NOTICE_THREAD_ID', '100000000000138000');
-const announceChannelId = () => env('SERVER_UPDATES_CHANNEL_ID', '100000000000053000');
-const pingRoleId = () => env('NOTICE_PING_ROLE_ID', '100000000000054000');
+const servicesChannelId = () => env('XBOX_NOTICE_CHANNEL_ID', '100000000000086000');
+const threadId = () => env('XBOX_NOTICE_THREAD_ID', '100000000000152000');
+const announceChannelId = () => env('SERVER_UPDATES_CHANNEL_ID', '100000000000054000');
+const pingRoleId = () => env('NOTICE_PING_ROLE_ID', '100000000000055000');
 const enabled = () => env('NOTICES', 'on').toLowerCase() !== 'off';
 // Where each notice lives.
 const targetId = key => (key === 'xbox' ? threadId() : announceChannelId());
@@ -28,12 +28,12 @@ const find = key => DEFS.find(d => d.key === key) || null;
 
 function fill(text, guild) {
   const values = {
-    guild: guild.id,
+    guild: guild.id, ping:pingRoleId(),
     services: servicesChannelId(),
     tickets: env('TICKET_PANEL_CHANNEL_ID', '100000000000039000'),
     vouches: env('VOUCH_CHANNEL_ID', '100000000000040000'),
     hoster: env('OLD_GEN_HOSTER_ROLE_ID', '100000000000038000'),
-    logo: env('NOTICE_LOGO_EMOJI', '<a:OGS_Logo:100000000000064000>'),
+    logo: env('NOTICE_LOGO_EMOJI', '<a:OGS_Logo:100000000000065000>'),
   };
   return String(text).replace(/\{(\w+)\}/g, (whole, name) => (values[name] !== undefined ? values[name] : whole));
 }

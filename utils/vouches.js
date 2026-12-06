@@ -68,7 +68,7 @@ const STICKY_FOOTER = 'Groovix | StickyNote';
 const stickyEmbed = client => new EmbedBuilder()
   .setColor(0x5865f2)
   .setDescription(
-    '<a:pin:100000000000112000> **How To Vouch!**\n\n' +
+    '<a:pin:100000000000126000> **How To Vouch!**\n\n' +
     '@mention your hoster and leave a review.\n' +
     '`@alpha.xex 10/10 services`'
   )

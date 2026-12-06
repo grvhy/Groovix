@@ -55,6 +55,7 @@ async function refreshAll(client) {
     await run('running giveaways', () => require('./giveaways').refreshAll(guild));
     await run('level roadmap', () => require('./levelPanels').ensureRoadmap(guild, { onlyIfPosted: true }));
     await run('leaderboard', () => require('./levelPanels').ensureLeaderboard(guild, { onlyIfPosted: true }));
+    await run('hoster role message',()=>require('./hosterIcons').ensurePanel(guild,{onlyIfPosted:true}));
     await run('self role messages', () => require('./selfroles').ensurePanels(guild, { onlyIfPosted: true }));
     await run('notices', () => require('./notices').ensureAll(guild, { onlyIfPosted: true }));
     await run('webhook messages', () => require('./webhooks').refreshAll(guild));
@@ -68,6 +69,17 @@ async function refreshAll(client) {
   return notes;
 }
 
+// Person-owned messages use the creator's current display name and avatar; old records keep the saved look.
+function look(person, fallback = {}) {
+  if (!person) return fallback;
+  const user = person.user || person;
+  let avatar = fallback.avatar;
+  try { avatar = person.displayAvatarURL({ size: 128 }); } catch { /* retain saved avatar */ }
+  return { name: person.displayName || user.globalName || user.username || fallback.name, avatar };
+}
+function personFooter(person, label, client) {
+  return person && person.name ? { text: `${person.name} | ${label}`, ...(person.avatar ? { iconURL: person.avatar } : {}) } : footer(client, label);
+}
 const currentAvatar = client => client.user.avatar || 'default';
 
 // Start-up: remember the avatar and redraw the ticket panel (the other kept messages are redrawn on every start anyway).
@@ -87,4 +99,4 @@ async function onProfileChange(client) {
   return true;
 }
 
-module.exports = { avatar, avatarPng, footer, footerTime, withFooterTime, refreshAll, onReady, onProfileChange };
+module.exports = { look, personFooter, avatar, avatarPng, footer, footerTime, withFooterTime, refreshAll, onReady, onProfileChange };

@@ -178,7 +178,7 @@
       "**Ping:** `/ping` now ends with the bot avatar and `Groovix | Ping Status`, with the date kept",
       "**Rules:** admins can now change the rules message from Discord with `/rules edit`, `/rules add`, `/rules remove` and `/rules text`; `/rules reset` puts the original wording back",
       "**Embed creator:** `/embedcreator` now follows the same access as `/webhook`",
-      "**Backups:** the saved-data backup in <#100000000000115000> is now posted through a webhook named **Groovix Backup**",
+      "**Backups:** the saved-data backup in <#100000000000129000> is now posted through a webhook named **Groovix Backup**",
       "**Health check:** `/healthcheck` also checks the log channels",
       "**Environment example:** every setting is filled in; only the bot token needs pasting"
     ]
@@ -202,12 +202,12 @@
       "**Giveaways:** `/giveaway start` posts a blurple giveaway with one **Enter** button; pressing it again withdraws. When it ends the message turns dark slate, the button switches off and the winners are pinged",
       "**Giveaway tools:** `/giveaway edit` (prize, time, winners, role), `/giveaway end`, `/giveaway reroll`, `/giveaway cancel` and `/giveaway list`; giveaways keep their entries and still end on time after a restart",
       "**Giveaway footer:** shows the avatar and display name of whoever started it, then `| Giveaways` and the date",
-      "**Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000062000> role can use `/giveaway`",
-      "**Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000130000> with the Giveaway ID",
+      "**Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000063000> role can use `/giveaway`",
+      "**Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000144000> with the Giveaway ID",
       "**Ticket names:** channels are now `oldgen-user-0001`, `nextgen-user-0001` and `support-user-0001`; open tickets are renamed on start and the numbers carry on",
       "**Claims:** a hoster can unclaim their own ticket; only the Owner, Co-Owner, Admins and Moderators can unclaim someone else's",
       "**Transfer:** `/transfer` hands your claimed ticket to another hoster, with the reason saved in the ticket logs",
-      "**Ticket logs:** now posted in <#100000000000126000>",
+      "**Ticket logs:** now posted in <#100000000000140000>",
       "**Say:** `/say` shows custom emojis typed as `:name:`",
       "**Polls:** the colour option has a list to pick from and still takes your own hex code; a poll picture no longer appears twice after a vote",
       "**Status:** 50 rotating status lines",
@@ -294,6 +294,24 @@
       "**Xbox Enforcement Notice:** one warning sign in the headline instead of two, and no role ping above it. Notices are now posted without a ping",
       "**Ticket Manage button:** hosters can add or remove a member, hand a ticket to another hoster, rename it and send the transcript from a new Manage button inside the ticket, so they no longer need `/ticket` in their command list",
       "**Health check:** no more Integrations steps for hoster roles, clearer advice for the approval page, and a warning if the leaderboard message ever fails to update"
+    ]
+  },
+  {
+    "version": "1.6.2",
+    "title": "Clean messages, polls, hosts and logs",
+    "changes": [
+      "Includes every v1.6.1 fix: live reaction board, ticket Manage button and quieter Xbox notice.",
+      "Fixed @everyone role mentions across polls, giveaways, webhooks and logs.",
+      "Giveaway host option lets staff run a giveaway for someone else; shared colour list and clean prize/winner wording.",
+      "Polls: seven answers with separate emoji boxes, no time limit and scheduled posting.",
+      "Transcript creator header, ticket details and participant message totals; paginated vouch leaderboard.",
+      "Logs show the actor, event number and time, without emojis or review hints; existing incident numbering preserved.",
+      "Fresh copies of update posts with timestamps, updated vouch reminder and Xbox notice.",
+      "Recovery uses the working HTTPS Wispbyte address, retaining listener port 9301.",
+      "Live statistics in the five existing channels: humans, Old Gen Hosters, Next Gen Hosters, bots and unverified members.",
+      "100 rotating level-up messages in Groovix-Levels; legacy Rankings remains history-only.",
+      "Clean bold poll questions and options, closed timestamp and vote count; scheduled posts retry safely.",
+      "Cipher, xbG and XBLX hoster role icons with a read-only panel; no role members or permissions are changed."
     ]
   }
 ]

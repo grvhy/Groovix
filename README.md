@@ -1,6 +1,6 @@
 # Groovix | by grvhy
 
-![version](https://img.shields.io/badge/version-1.6.1-5865F2) ![node](https://img.shields.io/badge/node-%E2%89%A520.12-339933) ![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2) ![license](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey) [![Tests](https://github.com/grvhy/Groovix/actions/workflows/tests.yml/badge.svg)](https://github.com/grvhy/Groovix/actions/workflows/tests.yml)
+![version](https://img.shields.io/badge/version-1.6.2-5865F2) ![node](https://img.shields.io/badge/node-%E2%89%A520.12-339933) ![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2) ![license](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey) [![Tests](https://github.com/grvhy/Groovix/actions/workflows/tests.yml/badge.svg)](https://github.com/grvhy/Groovix/actions/workflows/tests.yml)
 
 **Groovix** is an all-in-one Discord bot built for the **Old Gen / Next Gen Services** community: tickets, vouches, verification, levels, self roles, giveaways, polls, server logs and strong protection against raids, nukes and spam bots. It remembers everything it counts, repairs itself on start, and never needs its code edited to change a setting.
 
@@ -153,7 +153,7 @@ Both run without a bot token and without touching a real server. GitHub Actions 
 
 ## Updating
 
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each version. The current version is **v1.6.1**.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version. The current version is **v1.6.2**.
 
 ## Privacy of this repository
 

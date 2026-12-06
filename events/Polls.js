@@ -14,7 +14,7 @@ module.exports = {
       const poll = Polls.get(id);
       if (!poll) return await interaction.reply({ content: 'This poll is no longer saved.', ...eph });
       const isStaff = interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageMessages);
-      const mine = () => (poll.votes[interaction.user.id] || []).map(i => `${Polls.NUMBERS[i]} **${poll.options[i]}**`).join(', ');
+      const mine = () => (poll.votes[interaction.user.id] || []).map(i => `${Polls.emojiOf(poll,i)} **${poll.options[i]}**`).join(', ');
 
       if (action === 'mine') return await interaction.reply({ content: mine() ? `Your vote: ${mine()}` : 'You have not voted in this poll yet.', ...eph });
       if (action === 'who') {
@@ -41,7 +41,7 @@ module.exports = {
         return await interaction.followUp({ content: '↩️ Your vote was removed.', ...eph });
       }
       if (action === 'v') {
-        if (poll.roleId && !interaction.member.roles.cache.has(poll.roleId)) return await interaction.reply({ content: `Only members with <@&${poll.roleId}> can vote in this poll.`, allowedMentions: { parse: [] }, ...eph });
+        if (poll.roleId && !interaction.member.roles.cache.has(poll.roleId)) return await interaction.reply({ content: `Only members with ${require('../utils/mentions').role(poll.roleId,poll.guildId)} can vote in this poll.`, allowedMentions: { parse: [] }, ...eph });
         const result = Polls.vote(poll.id, interaction.user.id, Number(index));
         if (result === 'closed') return await interaction.reply({ content: 'This poll is closed.', ...eph });
         await interaction.update(Polls.render(interaction.client, poll));

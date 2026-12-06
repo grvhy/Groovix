@@ -32,7 +32,7 @@ const GROUPS = {
 const SECURITY_HOLDS = ['Anti-Nuke', 'Anti-Raid', 'Anti-Bot', 'Anti-Spam', 'Spam Trap', 'Moderation'];
 
 const enabled = () => (process.env.SERVER_LOGS || 'on').trim().toLowerCase() !== 'off';
-const categoryId = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000050000').trim();
+const categoryId = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000051000').trim();
 const cut = (text, max = 1000) => { const s = String(text ?? ''); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
 const who = user => (user ? `<@${user.id}> (${user.tag || user.username || 'unknown'})\n\`${user.id}\`` : 'Unknown');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -117,13 +117,42 @@ function allowed(ch) {
   return true;
 }
 
+
+// Every log uses the actor's avatar and name, an event number from the existing incident counter and the time.
+const actors = new WeakMap();
+const strip = t => String(t || '').replace(/<a?:\w+:\d+>|[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\p{Emoji_Modifier}]/gu,'').trim();
+const box = t => String(t || '').replace(/(?<![`<@#&:/=\w])(\d{17,20})(?![`>\w])/g,'`$1`');
+function actorFrom(embed) {
+  for (const name of ['By','Deleted by','Closed by','Edited by','Requested by','Rerolled by','Cancelled by','Hoster','Author','Member','User','Customer']) {
+    const f=embed.data.fields?.find(x=>x.name===name), m=/<@!?(\d+)>/.exec(f?.value || ''); if (m) return m[1];
+  }
+  return null;
+}
+async function sign(guild,embed,actor=null,number=null) {
+  try {
+    const n=number ?? require('./incidents').nextEvent();
+    const data=embed.data;
+    if (data.title) embed.setTitle(strip(data.title)||'Event');
+    if (data.description) embed.setDescription(box(data.description).slice(0,4096));
+    if (data.fields) embed.setFields(data.fields.map(f=>({name:strip(f.name)||'Details',value:box(f.value)||'—',inline:f.inline})));
+    const id=(actor && typeof actor==='object' ? actor.id : actor)||actors.get(embed)||actorFrom(embed)||guild.client.user.id;
+    let person=guild.members?.cache?.get(id) || (actor && typeof actor==='object' ? actor : null) || guild.client.users?.cache?.get(id);
+    if (!person && id!==guild.client.user.id && guild.client.users?.fetch) person=await guild.client.users.fetch(id).catch(()=>null);
+    if (!person && id===guild.client.user.id) person=guild.client.user;
+    const who=require('./branding').look(person,{name:id===guild.client.user.id ? 'Groovix' : `Unknown (${id})`});
+    embed.setFooter({text:`@${who.name.replace(/^@+/,'')} | Event #${String(n).padStart(3,'0')}`, ...(who.avatar ? {iconURL:who.avatar} : {})});
+    if (!data.timestamp) embed.setTimestamp();
+    return n;
+  } catch { return null; } // logging must never throw
+}
+
 // Posts one entry. `kind` is the name shown in the footer ("Groovix | <kind> Logs").
 async function post(guild, group, kind, embed, extra = {}) {
   try {
     if (!enabled() || !guild) return null;
     const ch = await channelFor(guild, group);
     if (!ch || !allowed(ch)) return null;
-    embed.setFooter(footer(guild.client, `${kind} Logs`));
+    await sign(guild,embed,extra.actor||null);
     if (!embed.data.timestamp) embed.setTimestamp();
     return await ch.send({ embeds: [embed], files: extra.files, allowedMentions: { parse: [] } });
   } catch { return null; }
@@ -155,7 +184,7 @@ async function doer(guild, actions, targetId) {
   if (!hit) { await sleep(600); hit = find(); }
   return hit;
 }
-const by = (embed, hit) => { if (hit && hit.by) { field(embed, 'By', `<@${hit.by}>`); if (hit.reason) field(embed, 'Reason', hit.reason, false); } return embed; };
+const by = (embed, hit) => { if (hit && hit.by) { actors.set(embed,hit.by); field(embed, 'By', `<@${hit.by}>`); if (hit.reason) field(embed, 'Reason', hit.reason, false); } return embed; };
 
 // ----- which invite a new member used -----
 const invites = new Map(); // guildId -> Map(code -> uses)
@@ -270,7 +299,7 @@ const H = {
 
   async [Events.GuildRoleCreate](role) {
     const hit = await doer(role.guild, AuditLogEvent.RoleCreate, role.id);
-    return post(role.guild, 'roles', 'Role', by(field(entry(GREEN, '🆕 Role created'), 'Role', `<@&${role.id}> (${role.name})\n\`${role.id}\``), hit));
+    return post(role.guild, 'roles', 'Role', by(field(entry(GREEN, '🆕 Role created'), 'Role', `${require("./mentions").role(role.id,role.guild.id)} (${role.name})\n\`${role.id}\``), hit));
   },
   async [Events.GuildRoleDelete](role) {
     const hit = await doer(role.guild, AuditLogEvent.RoleDelete, role.id);
@@ -289,7 +318,7 @@ const H = {
     if (!changes.length) return null; // only its position moved
     const hit = await doer(after.guild, AuditLogEvent.RoleUpdate, after.id);
     const danger = gained.some(n => ['Administrator', 'BanMembers', 'KickMembers', 'ManageGuild', 'ManageRoles', 'ManageChannels', 'ManageWebhooks'].includes(n));
-    return post(after.guild, 'roles', 'Role', by(field(entry(danger ? RED : AMBER, `${danger ? '⚠️' : '✏️'} Role changed`, changes.join('\n')), 'Role', `<@&${after.id}>`), hit));
+    return post(after.guild, 'roles', 'Role', by(field(entry(danger ? RED : AMBER, `${danger ? '⚠️' : '✏️'} Role changed`, changes.join('\n')), 'Role', `${require("./mentions").role(after.id,after.guild.id)}`), hit));
   },
 
   async [Events.ChannelCreate](channel) {
@@ -365,7 +394,7 @@ const H = {
         if (kept.files.length) field(e, 'Files', cut(kept.files.join(', '), 1000), false);
         if (kept.extra.length) field(e, 'Also', cut(kept.extra.join(', '), 1000), false);
         const hit = await doer(message.guild, AuditLogEvent.MessageDelete, kept.authorId);
-        if (hit && hit.by) field(e, 'Deleted by', `<@${hit.by}>`);
+        if (hit && hit.by) { field(e, 'Deleted by', `<@${hit.by}>`); actors.set(e,hit.by); }
         return post(message.guild, 'messages', 'Message', e);
       }
       // The vouch note is replaced all day: skip that channel.
@@ -381,7 +410,7 @@ const H = {
     if (message.attachments.size) field(e, 'Files', message.attachments.map(a => a.name).join(', '), false);
     if (message.poll) field(e, 'Poll', message.poll.question?.text || 'A poll', false);
     const hit = await doer(message.guild, AuditLogEvent.MessageDelete, message.author.id);
-    if (hit && hit.by) field(e, 'Deleted by', `<@${hit.by}>`);
+    if (hit && hit.by) { field(e, 'Deleted by', `<@${hit.by}>`); actors.set(e,hit.by); }
     return post(message.guild, 'messages', 'Message', e);
   },
   async [Events.MessageBulkDelete](messages, channel) {
@@ -572,7 +601,7 @@ async function logCommand(interaction, failed = false) {
       for (const o of options || []) {
         if (o.type === 1 || o.type === 2) { parts.push(o.name); walk(o.options); }
         else {
-          const value = o.type === 6 || o.type === 9 ? `<@${o.value}>` : o.type === 7 ? `<#${o.value}>` : o.type === 8 ? `<@&${o.value}>` : o.type === 11 ? (o.attachment?.name || 'file') : cut(String(o.value), 150);
+          const value = o.type === 6 || o.type === 9 ? `<@${o.value}>` : o.type === 7 ? `<#${o.value}>` : o.type === 8 ? require('./mentions').role(o.value,interaction.guildId) : o.type === 11 ? (o.attachment?.name || 'file') : cut(String(o.value), 150);
           parts.push(`${o.name}: ${value}`);
         }
       }
@@ -581,7 +610,7 @@ async function logCommand(interaction, failed = false) {
     const staff = interaction.memberPermissions?.has(P.ManageMessages);
     const e = entry(failed ? RED : staff ? BLUE : 0x99aab5, `${failed ? '⚠️' : '⌨️'} /${interaction.commandName}${failed ? ' (failed)' : ''}`, parts.length ? cut(`\`/${interaction.commandName}\` ${parts.join(' · ')}`, 2000) : null);
     field(e, 'By', who(interaction.user)); field(e, 'Channel', interaction.channelId ? `<#${interaction.channelId}>` : null); field(e, 'Access', staff ? 'Staff' : 'Member');
-    return await post(interaction.guild, 'commands', 'Admin Command', e);
+    return await post(interaction.guild, 'commands', 'Admin Command', e,{actor:interaction.member||interaction.user});
   } catch { return null; }
 }
 
@@ -599,4 +628,4 @@ function attach(client) {
   return n;
 }
 
-module.exports = { GROUPS, SECURITY_HOLDS, enabled, categoryId, inLogs, channelFor, ensureChannels, status, post, entry, field, who, logCommand, attach, handlers: H };
+module.exports = { sign, strip, box, GROUPS, SECURITY_HOLDS, enabled, categoryId, inLogs, channelFor, ensureChannels, status, post, entry, field, who, logCommand, attach, handlers: H };

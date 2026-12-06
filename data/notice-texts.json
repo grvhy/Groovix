@@ -8,7 +8,7 @@
         {
           "title": "Read Before Using Our Services",
           "lines": [
-            "## ⚠️ __Account Suspensions & Bans__",
+            "### __Account Suspensions & Bans__ <a:exclamation:100000000000107000>.",
             "We are **not responsible** for any suspensions or permanent bans that may occur on your account. Xbox enforcement actions can happen for a wide variety of reasons **including but not limited to**:",
             "",
             "- Use of mod menus or infections.",
@@ -68,12 +68,14 @@
       "embeds": [
         {
           "lines": [
-            "{logo} __**Update!**__ {logo}",
+            "<a:OGServices_Logo:100000000000059000>__**Update!**__ <a:OGServices_Logo:100000000000059000>",
             "",
-            "***If you’ve received a service from an <@&{hoster}>, we’d really appreciate it if you could leave your feedback in the vouch channel here.*** 👇",
+            "***If you’ve received a service from an",
+            "<@&{hoster}>, we’d really appreciate it if you could leave your feedback in the vouch channel here.***👇",
             "https://discord.com/channels/{guild}/{vouches}",
             "",
-            "***Your vouches help build trust and support in the community.***"
+            "***Your vouches help build trust and support in the community.***",
+            "<@&{ping}>"
           ]
         }
       ]

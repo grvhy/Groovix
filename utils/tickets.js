@@ -11,30 +11,30 @@ const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const CFG = {
   category: () => process.env.TICKET_CATEGORY_ID || '100000000000035000',
   panel: () => process.env.TICKET_PANEL_CHANNEL_ID || '100000000000039000',
-  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000060000',
+  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000061000',
   // Ticket logs moved to Ticket-Logs in v1.5.6. An .env written for an older version still names the old
   // channel, so that one value is read as the new channel; any other channel set by hand is respected.
-  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000051000' ? '100000000000126000' : set; },
-  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000056000',
+  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000052000' ? '100000000000140000' : set; },
+  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000057000',
   vouch: () => process.env.VOUCH_CHANNEL_ID || '100000000000040000',
-  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000052000,100000000000065000,100000000000044000,100000000000071000,100000000000045000'),
+  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000053000,100000000000066000,100000000000044000,100000000000079000,100000000000045000'),
   // Owner, Co-Owner, Admin, Moderator: the only roles that may unclaim a ticket somebody else claimed.
-  senior: () => ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000052000,100000000000065000,100000000000044000,100000000000071000'),
+  senior: () => ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000053000,100000000000066000,100000000000044000,100000000000079000'),
   oldGen: () => ids(process.env.OLD_GEN_HOSTER_ROLE_ID || '100000000000038000'),
   nextGen: () => ids(process.env.NEXT_GEN_HOSTER_ROLE_ID || '100000000000043000'),
 };
 
 const TYPES = {
   oldgen: {
-    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000058000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
+    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000059000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
     info: "When requesting a service, provide the following:\n• What game you're requesting for\n• What you want done\n• Your gamertag (cap and space sensitive)",
   },
   nextgen: {
-    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000059000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
+    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000060000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
     info: 'When requesting a service from Next Gen Services:\n• Please be specific in what you want\n• If you have any questions feel free to ask!',
   },
   general: {
-    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000072000>', style: ButtonStyle.Secondary, hosters: () => [],
+    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000085000>', style: ButtonStyle.Secondary, hosters: () => [],
     info: 'General Support is here to assist you with a wide range of enquiries.',
   },
 };
@@ -277,10 +277,22 @@ async function logAction(guild, title, fields = [], color = 0x5865f2) {
   const ch = guild.channels.cache.get(CFG.log()); if (!ch) return;
   const embed = new EmbedBuilder().setTitle(`🎫 ${title}`).setColor(color).setTimestamp()
     .addFields(fields.filter(f => f && f.value).map(f => ({ name: f.name, value: String(f.value).slice(0, 1024), inline: f.inline ?? true })));
-  await ch.send({ embeds: [embed] }).catch(() => {});
+  await require('./serverlogs').sign(guild,embed);
+  await ch.send({ embeds: [embed],allowedMentions:{parse:[]} }).catch(() => {});
 }
 
 // ---- transcript ----
+function participants(messages) {
+  const counts=new Map();
+  for (const m of messages) { const u=counts.get(m.author.id)||{id:m.author.id,username:m.author.username,count:0}; u.count++; counts.set(u.id,u); }
+  return [...counts.values()].sort((a,b)=>b.count-a.count || a.username.localeCompare(b.username));
+}
+function creatorHtml(guild,t,creator=null) {
+  const member=guild.members.cache.get(t.ownerId), user=creator || member?.user;
+  const name=(user?.username || t.ownerTag || t.ownerId).replace(/#0$/,'');
+  return `${user?.displayAvatarURL ? `<img class="av" src="${esc(user.displayAvatarURL({size:64}))}" alt=""> ` : ''}${esc(name)}`;
+}
+
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 function fmt(text, guild) {
   return esc(text)
@@ -299,9 +311,10 @@ async function fetchAll(channel) {
   }
   return out.reverse();
 }
-async function buildTranscript(channel, t) {
+async function buildTranscript(channel, t, messages = null) {
   const guild = channel.guild;
-  const msgs = await fetchAll(channel);
+  const msgs = messages || await fetchAll(channel);
+  const creator=guild.members.cache.get(t.ownerId)?.user || (guild.client.users?.fetch ? await guild.client.users.fetch(t.ownerId).catch(()=>null) : null);
   const rows = msgs.map(m => {
     const embeds = m.embeds.map(e => `<div class="e" style="border-color:${e.hexColor || '#5865f2'}">
       ${e.title ? `<div class="et">${fmt(e.title, guild)}</div>` : ''}${e.description ? `<div>${fmt(e.description, guild)}</div>` : ''}
@@ -323,7 +336,7 @@ header p{margin:4px 0 0;color:#949ba4;font-size:13px}.msg{display:flex;gap:14px;
 .e{background:#2b2d31;border-left:4px solid;border-radius:4px;padding:10px 14px;margin-top:6px;max-width:520px}.et{font-weight:700;color:#f2f3f5;margin-bottom:4px}
 .ef{margin-top:6px}.img{max-width:400px;border-radius:6px;margin-top:6px;display:block}.file{display:inline-block;margin-top:6px;color:#00a8fc}
 code{background:#1e1f22;padding:1px 4px;border-radius:3px}</style></head><body>
-<header><h1>#${esc(channel.name)}</h1><p>${esc(TYPES[t.type]?.label || '')} • Ticket #${esc(t.number)} • Opened by ${esc(t.ownerTag || t.ownerId)} • ${msgs.length} messages • Generated ${esc(new Date().toUTCString())}</p></header>
+<header><h1>${creatorHtml(guild,t,creator)}</h1><p><b>Ticket Owner</b> ${fmt(`<@${t.ownerId}>`,guild)}<br><b>Ticket Name</b> ${esc(t.name || channel.name)}<br><b>Panel Name</b> ${esc(TYPES[t.type]?.label || '')}<br><b>Users in Transcript</b><br>${participants(msgs).map(u=>`${u.count} | ${fmt(`<@${u.id}>`,guild)} | ${esc(u.username)}`).join('<br>')}<br>${esc(TYPES[t.type]?.label || '')} • Ticket #${esc(t.number)} • ${msgs.length} messages • Generated ${esc(new Date().toUTCString())}</p></header>
 ${rows}</body></html>`;
   return new AttachmentBuilder(Buffer.from(html, 'utf8'), { name: transcriptName(t) });
 }
@@ -337,14 +350,29 @@ async function sendTranscript(channel, t, byId) {
   const dest = channel.guild.channels.cache.get(CFG.transcript());
   if (!dest) return false;
   if (botMissing(channel.guild, dest, [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.AttachFiles]).length) return false;
-  const file = await buildTranscript(channel, t);
-  const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('📑 Ticket Transcript').setTimestamp().addFields(
-    { name: 'Ticket', value: `${TYPES[t.type]?.label} #${t.number}`, inline: true },
-    { name: 'Customer', value: `<@${t.ownerId}>`, inline: true },
-    { name: 'Hoster', value: t.claimedBy ? `<@${t.claimedBy}>` : 'Unclaimed', inline: true },
-    { name: 'Requested by', value: byId ? `<@${byId}>` : 'Automatic', inline: true },
+  const messages=await fetchAll(channel), users=participants(messages);
+  const file = await buildTranscript(channel, t, messages);
+  const user=channel.guild.members.cache.get(t.ownerId)?.user || await channel.client.users.fetch(t.ownerId).catch(()=>null);
+  const author={name:(user?.username || t.ownerTag || t.ownerId).replace(/#0$/,'')};
+  if (user?.displayAvatarURL) author.iconURL=user.displayAvatarURL({size:128});
+  const embed = new EmbedBuilder().setColor(0x5865f2).setAuthor(author).setTimestamp().addFields(
+    {name:'Ticket Owner',value:`<@${t.ownerId}>`,inline:true},
+    {name:'Ticket Name',value:t.name || channel.name,inline:true},
+    {name:'Panel Name',value:TYPES[t.type]?.label || 'Support',inline:true},
   );
-  await dest.send({ embeds: [embed], files: [file] });
+  const groups=[]; let chunk='';
+  for (const u of users) {
+    const line=`${u.count} | <@${u.id}> | ${u.username}`;
+    if (chunk.length+line.length+1>1000) { groups.push(chunk); chunk=''; }
+    chunk+=(chunk ? '\n' : '')+line;
+  }
+  if (chunk) groups.push(chunk);
+  if (!groups.length) groups.push('No messages');
+  // Full participant list is always in the file; cap the accompanying message below Discord's 6,000 characters.
+  let size=0;
+  for (const [i,g] of groups.entries()) { if (size+g.length>4300) break; embed.addFields({name:i===0?'Users in Transcript':'Users in Transcript (continued)',value:g}); size+=g.length; }
+  embed.setFooter({text:'Groovix | Transcripts',iconURL:avatar(channel.client)});
+  await dest.send({ embeds: [embed], files: [file], allowedMentions:{parse:[]} });
   updateTicket(channel.id, { transcriptSent: true });
   return true;
 }
@@ -408,5 +436,5 @@ module.exports = {
   CFG, TYPES, STATUS, REASONS, ChannelType, panelPayload, rememberPanel, refreshPanels,
   P, load, save, getTicket, updateTicket, removeTicket, nextNumber, reconcileCounters, scanServer, counterReport, getCounter, setCounter, allTickets, setBlacklist, getBlacklist, botMissing, permNames, transcriptName,
   isStaff, isSenior, canUnclaim, isHosterFor, cleanName, channelName, shortName, renameOldTickets, typeOfSlug, openTicketOf, statusCard, refreshCard,
-  logAction, buildTranscript, sendTranscript, closeTicket, reopenTicket, ticketOverwrites,
+  participants, logAction, buildTranscript, sendTranscript, closeTicket, reopenTicket, ticketOverwrites,
 };

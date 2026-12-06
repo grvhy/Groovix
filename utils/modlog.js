@@ -33,8 +33,8 @@ async function logModeration(guild, options) {
   const { action, title, emoji = '🔨', color = 0xed4245, target, moderator, fields = [] } = options;
   const targetId = target?.id || options.targetId || null;
   const reason = cleanReason(options.reason);
-  const embed = new EmbedBuilder().setColor(color).setTitle(`${emoji} ${title}`).setTimestamp();
-  if (targetId) embed.addFields({ name: 'User', value: `<@${targetId}>${target?.tag ? ` (${target.tag})` : ''}\n${targetId}`, inline: true });
+  const embed = new EmbedBuilder().setColor(color).setTitle(title).setTimestamp();
+  if (targetId) embed.addFields({ name: 'User', value: `<@${targetId}>${target?.tag ? ` (${target.tag})` : ''}\n\`${targetId}\``, inline: true });
   embed.addFields({ name: 'By', value: `<@${moderator.id}>${moderator.tag ? ` (${moderator.tag})` : ''}`, inline: true });
   for (const f of fields) embed.addFields({ name: f.name, value: String(f.value).slice(0, 1000), inline: f.inline ?? true });
   embed.addFields({ name: 'Reason', value: reason, inline: false });

@@ -4,7 +4,7 @@
 // avatar changes. Webhook tokens are never saved: the bot asks Discord for its own webhook each time.
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, AttachmentBuilder, PermissionsBitField } = require('discord.js');
 const store = require('./store');
-const { footer, avatarPng } = require('./branding');
+const { footer, avatarPng, look, personFooter } = require('./branding');
 
 const P = PermissionsBitField.Flags;
 const FOOTER = 'Webhooks';
@@ -13,22 +13,7 @@ const DEFAULT_COLOR = 0x5865f2;
 const KEEP = 500;
 const IMAGE_FILE = 'image.png';
 
-// Colours staff can type by name. Anything else must be a hex code such as #7b61ff.
-const COLORS = {
-  blurple: 0x5865f2, purple: 0x7b61ff, blue: 0x3498db, cyan: 0x1abc9c, green: 0x57f287, yellow: 0xfee75c, gold: 0xf1c40f,
-  orange: 0xe67e22, red: 0xed4245, pink: 0xeb459e, white: 0xffffff, grey: 0x95a5a6, gray: 0x95a5a6, slate: 0x334155, black: 0x111214,
-};
-// Returns a number, or null when the text is not a colour.
-function parseColor(text) {
-  const raw = String(text || '').trim().toLowerCase();
-  if (!raw) return null;
-  if (COLORS[raw] !== undefined) return COLORS[raw];
-  const hex = raw.replace(/^#|^0x/, '');
-  if (/^[0-9a-f]{6}$/.test(hex)) return parseInt(hex, 16);
-  if (/^[0-9a-f]{3}$/.test(hex)) return parseInt(hex.split('').map(c => c + c).join(''), 16);
-  return null;
-}
-
+const {COLORS,parseColor,colorChoices,drawable}=require('./colors');
 // Lets staff type :emoji_name: in the pop-up form (there is no emoji picker in it). Names are matched against
 // this server's emojis first, then every emoji the bot can see. Full <:name:id> emojis are left as they are.
 function resolveEmojis(text, guild) {
@@ -106,8 +91,12 @@ function linkOf(text) {
 }
 
 // record: { headline, text, color, image (true when a picture is attached), buttonLabel, buttonUrl, pingRoleId }
+function creatorOf(client, record) {
+  const member=client.guilds?.cache?.get(record.guildId)?.members?.cache?.get(record.createdBy);
+  return look(member,{name:record.creatorName,avatar:record.creatorAvatar});
+}
 function buildPayload(client, record) {
-  const embed = new EmbedBuilder().setColor(record.color ?? DEFAULT_COLOR).setFooter(footer(client, FOOTER));
+  const embed = new EmbedBuilder().setColor(drawable(record.color ?? DEFAULT_COLOR)).setFooter(personFooter(creatorOf(client,record),FOOTER,client)).setTimestamp(record.createdAt||Date.now());
   // The headline is drawn as a heading inside the text, because Discord shows custom emojis there but not always in titles.
   const head = record.headline ? `## ${record.headline}` : '';
   const body = [head, record.text || ''].filter(Boolean).join('\n').slice(0, 4096);
@@ -144,7 +133,7 @@ function previewPayload(client, draft, id) {
     `**Posts as:** ${draft.name} (name and avatar shown above)`,
     `**Colour:** \`${hex}\``,
   ];
-  if (draft.pingRoleId) lines.push(`**Pings:** <@&${draft.pingRoleId}>`);
+  if (draft.pingRoleId) lines.push(`**Pings:** ${require('./mentions').role(draft.pingRoleId,draft.guildId)}`);
   if (draft.keepsImage && !draft.imageUrl) lines.push('**Picture:** the current one stays');
   if (draft.reposts) lines.push('⚠️ The name or avatar changes, so the message is posted again and the old one removed.');
   const unknown = unknownEmojis(draft.headline, draft.text);
@@ -164,15 +153,17 @@ function previewPayload(client, draft, id) {
 
 // Posts a new webhook message and saves it. `imageData` is the picture file (a Buffer) or null.
 async function post(channel, record, { avatar = null, imageData = null, by = null } = {}) {
+  record={...record, guildId:channel.guild.id,createdBy:record.createdBy||by,createdAt:record.createdAt||Date.now()};
+  const creator=creatorOf(channel.client,record); record.creatorName=creator.name; record.creatorAvatar=creator.avatar;
   const payload = buildPayload(channel.client, { ...record, image: !!imageData });
   if (imageData) payload.files = [new AttachmentBuilder(imageData, { name: IMAGE_FILE })];
-  if (record.pingRoleId) { payload.content = `<@&${record.pingRoleId}>`; payload.allowedMentions = { roles: [record.pingRoleId] }; }
+  if (record.pingRoleId) Object.assign(payload,require('./mentions').ping(record.pingRoleId,channel.guild.id));
   const { message, hook, avatarURL } = await sendAs(channel, { name: record.name, avatar: avatar || record.avatarURL || null }, payload);
   const saved = {
     ...record, image: !!imageData, guildId: channel.guild.id, channelId: channel.id, webhookId: hook.id, messageId: message.id,
     avatarURL: avatar || record.avatarURL ? avatarURL : null, // null = follows the bot's avatar
     createdBy: record.createdBy || by, createdAt: record.createdAt || Date.now(), updatedAt: Date.now(),
-    botAvatar: channel.client.user.avatar || 'default',
+    botAvatar: channel.client.user.avatar || 'default', footerStyle:2,
   };
   remember(saved);
   return saved;
@@ -205,11 +196,11 @@ async function refreshAll(guild, { onlyStale = false } = {}) {
   let done = 0;
   const now = guild.client.user.avatar || 'default';
   for (const record of list(guild.id)) {
-    if (onlyStale && record.botAvatar === now) continue;
+    if (onlyStale && record.botAvatar === now && record.footerStyle===2) continue;
     try {
       const hook = await guild.client.fetchWebhook(record.webhookId);
       await hook.editMessage(record.messageId, { embeds: buildPayload(guild.client, record).embeds });
-      remember({ ...record, botAvatar: now });
+      remember({ ...record, botAvatar: now,footerStyle:2 });
       done++;
     } catch (error) {
       if (error?.code === 10008 || error?.code === 10015) forget(record.messageId); // message or webhook was deleted
@@ -219,6 +210,6 @@ async function refreshAll(guild, { onlyStale = false } = {}) {
 }
 
 module.exports = {
-  FOOTER, DEFAULT_NAME, DEFAULT_COLOR, COLORS, IMAGE_FILE, parseColor, resolveEmojis, list, find, messageIdFrom, cantUse, ownHook, sendAs,
+  FOOTER, DEFAULT_NAME, DEFAULT_COLOR, COLORS, colorChoices, IMAGE_FILE, parseColor, resolveEmojis, list, find, messageIdFrom, cantUse, ownHook, sendAs,
   buildPayload, previewPayload, unknownEmojis, post, update, remove, refreshAll, linkOf, hold, get, take,
 };

@@ -5,16 +5,18 @@ const crypto = require('crypto');
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionsBitField } = require('discord.js');
 const store = require('./store');
 const { footer } = require('./branding');
+const Mentions=require('./mentions');
+const Colors=require('./colors');
 
 const ACTIVE_COLOR = 0x5865f2; // blurple while it is running
 const ENDED_COLOR = 0x2b2d31; // clear dark slate once it is over
 const E = {
-  gift: '<a:DWC:100000000000092000>',
-  host: '<:pb_user:100000000000127000>',
-  entries: '<:pb_users:100000000000128000>',
-  trophy: '<a:Trophy:100000000000093000>',
-  ended: '<a:midnight_time:100000000000129000>',
-  tick: '<a:greentick:100000000000131000>',
+  gift: '<a:DWC:100000000000105000>',
+  host: '<:pb_user:100000000000141000>',
+  entries: '<:pb_users:100000000000142000>',
+  trophy: '<a:Trophy:100000000000106000>',
+  ended: '<a:midnight_time:100000000000143000>',
+  tick: '<a:greentick:100000000000145000>',
 };
 const MIN_MS = 10 * 1000;
 const MAX_MS = 60 * 86400000;
@@ -22,9 +24,9 @@ const MAX_WINNERS = 20;
 
 const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 // Who may use /giveaway: Owner, Co-Owner, Admin, Moderator and the Giveaways role.
-const roleIds = () => ids(process.env.GIVEAWAY_ROLE_IDS || '100000000000052000,100000000000065000,100000000000044000,100000000000071000,100000000000062000');
-const giveawaysRoleId = () => (process.env.GIVEAWAYS_ROLE_ID || '100000000000062000').trim();
-const logChannelId = () => (process.env.GIVEAWAY_LOG_CHANNEL_ID || '100000000000130000').trim();
+const roleIds = () => ids(process.env.GIVEAWAY_ROLE_IDS || '100000000000053000,100000000000066000,100000000000044000,100000000000079000,100000000000063000');
+const giveawaysRoleId = () => (process.env.GIVEAWAYS_ROLE_ID || '100000000000063000').trim();
+const logChannelId = () => (process.env.GIVEAWAY_LOG_CHANNEL_ID || '100000000000144000').trim();
 function canManage(member) {
   if (!member) return false;
   if (member.id === member.guild?.ownerId) return true;
@@ -77,19 +79,18 @@ function embedFor(g) {
     .setFooter({ text: `${String(g.hostName || 'Host').slice(0, 100)} | Giveaways`, ...(g.hostAvatar ? { iconURL: g.hostAvatar } : {}) })
     .setTimestamp(g.createdAt);
   if (!g.ended) {
-    return embed.setColor(ACTIVE_COLOR).setTitle(`${E.gift} **${g.prize}**`.slice(0, 256)).setDescription([
-      'Click the button below to enter',
+    return embed.setColor(Colors.drawable(g.color ?? ACTIVE_COLOR)).setTitle(`${E.gift} **${g.prize}**`.slice(0, 256)).setDescription([
       `⏳ Ends: ${stamp(g.endsAt, 'R')} (${stamp(g.endsAt, 'f')})`,
       `${E.host} Hosted by: <@${g.hostId}>`,
       `${E.entries} Entries: ${g.entries.length}`,
-      g.roleId ? `${E.tick} Role Required: <@&${g.roleId}>` : null,
+      g.roleId ? `${E.tick} Role Required: ${Mentions.role(g.roleId,g.guildId)}` : null,
       `${E.trophy} Winners: ${g.winners}`,
     ].filter(Boolean).join('\n'));
   }
   const winners = g.cancelled ? 'Cancelled, no winner was drawn' : g.winnerIds.length ? g.winnerIds.map(id => `<@${id}>`).join(', ') : 'No valid entrants';
   return embed.setColor(ENDED_COLOR).setTitle(`**GIVEAWAY ${g.cancelled ? 'CANCELLED' : 'ENDED'}** ${E.gift}`).setDescription([
-    `Prize: ${g.prize}`,
-    `${E.trophy} Winner(s): ${winners}`,
+    `Prize: **${g.prize}**`,
+    `${E.trophy} ${g.winners === 1 ? "Winner" : "Winners"}: ${winners}`,
     `${E.host} Hosted by: <@${g.hostId}>`,
     `${E.entries} Total Entries: ${g.entries.length}`,
     `${E.ended} ${g.cancelled ? 'Cancelled' : 'Ended'}: ${stamp(g.endedAt || Date.now(), 'R')}`,
@@ -138,6 +139,9 @@ async function log(guild, title, g, fields = [], color = ACTIVE_COLOR) {
         ...fields.filter(f => f && f.value !== null && f.value !== undefined && String(f.value).length)
           .map(f => ({ name: f.name, value: String(f.value).slice(0, 1024), inline: f.inline ?? true })),
       ]);
+    const actorField=fields.find(f=>/^(Edited by|Ended by|Rerolled by|Cancelled by)$/.test(f.name));
+    const actor=actorField ? /<@!?(\d+)>/.exec(String(actorField.value))?.[1] || null : /started/i.test(title) ? g.startedBy||g.hostId : null;
+    await require('./serverlogs').sign(guild,embed,actor);
     await ch.send({ embeds: [embed], allowedMentions: { parse: [] } });
   } catch { /* a failed log never stops a giveaway */ }
 }
@@ -156,18 +160,18 @@ const liveText = g => `🎉 The giveaway for **${g.prize}** is live in <#${g.cha
 // time only starts counting then. A preview waits 15 minutes (as long as Discord keeps a private reply usable).
 const PREVIEW_MS = 15 * 60000;
 const previews = new Map(); // key -> { guildId, channelId, userId, prize, durationMs, winners, roleId, expires }
-function blank({ guild, channel, prize, durationMs, winners, host, roleId = null }) {
+function blank({ guild, channel, prize, durationMs, winners, host, roleId = null, color = null, startedBy = null }) {
   return {
     id: null, guildId: guild.id, channelId: channel.id, prize: String(prize).trim().slice(0, 200), winners: Math.min(MAX_WINNERS, Math.max(1, Math.floor(winners) || 1)),
-    hostId: host.id, ...hostLook(host), roleId: roleId || null, createdAt: Date.now(), endsAt: Date.now() + durationMs,
+    hostId: host.id, ...hostLook(host), color, startedBy:startedBy||host.id, roleId: roleId || null, createdAt: Date.now(), endsAt: Date.now() + durationMs,
     entries: [], ended: false, endedAt: null, cancelled: false, winnerIds: [], pastWinnerIds: [],
   };
 }
-function preview({ guild, channel, prize, durationMs, winners, host, roleId = null }) {
+function preview({ guild, channel, prize, durationMs, winners, host, roleId = null, color = null, startedBy = null }) {
   for (const [key, p] of previews) if (p.expires < Date.now()) previews.delete(key);
-  const g = blank({ guild, channel, prize, durationMs, winners, host, roleId });
+  const g = blank({ guild, channel, prize, durationMs, winners, host, roleId, color, startedBy });
   const key = crypto.randomBytes(6).toString('hex');
-  previews.set(key, { guildId: guild.id, channelId: channel.id, userId: host.id, prize: g.prize, durationMs, winners: g.winners, roleId: g.roleId, expires: Date.now() + PREVIEW_MS });
+  previews.set(key, { guildId: guild.id, channelId: channel.id, userId:startedBy||host.id, hostId:host.id, color, prize: g.prize, durationMs, winners: g.winners, roleId: g.roleId, expires: Date.now() + PREVIEW_MS });
   return {
     key,
     payload: {
@@ -192,8 +196,8 @@ function takePreview(key) {
 
 // ---- start ----
 // data: guild, channel, prize, durationMs, winners, host (member), roleId
-async function start({ guild, channel, prize, durationMs, winners, host, roleId = null }) {
-  const g = blank({ guild, channel, prize, durationMs, winners, host, roleId });
+async function start({ guild, channel, prize, durationMs, winners, host, roleId = null, color = null, startedBy = null }) {
+  const g = blank({ guild, channel, prize, durationMs, winners, host, roleId, color, startedBy });
   const message = await channel.send({ ...render(g), allowedMentions: { parse: [] } });
   g.id = message.id;
   load().giveaways[g.id] = g;
@@ -203,7 +207,7 @@ async function start({ guild, channel, prize, durationMs, winners, host, roleId 
   save();
   await log(guild, '🎉 Giveaway started', g, [
     { name: 'Hosted by', value: `<@${host.id}>` }, { name: 'Winners', value: g.winners }, { name: 'Ends', value: `${stamp(g.endsAt, 'R')}\n${stamp(g.endsAt, 'f')}` },
-    { name: 'Role required', value: g.roleId ? `<@&${g.roleId}>` : 'None' },
+    { name: 'Role required', value: g.roleId ? Mentions.role(g.roleId,g.guildId) : 'None' },
   ]);
   return g;
 }
@@ -323,8 +327,9 @@ async function edit(client, id, by, patch) {
     changes.push(`Winners: ${g.winners} → ${next}`); g.winners = next;
   }
   if (patch.roleId !== undefined && (patch.roleId || null) !== (g.roleId || null)) {
-    changes.push(`Role required: ${g.roleId ? `<@&${g.roleId}>` : 'none'} → ${patch.roleId ? `<@&${patch.roleId}>` : 'none'}`); g.roleId = patch.roleId || null;
+    changes.push(`Role required: ${g.roleId ? Mentions.role(g.roleId,g.guildId) : 'none'} → ${patch.roleId ? Mentions.role(patch.roleId,g.guildId) : 'none'}`); g.roleId = patch.roleId || null;
   }
+  if (patch.color !== undefined && patch.color !== null && patch.color !== g.color) { g.color=patch.color; changes.push('Colour changed'); }
   if (!changes.length) return { error: 'Nothing to change: pick at least one thing to edit (prize, time, winners or role).' };
   save();
   await redraw(client, g);
@@ -356,6 +361,6 @@ function forget(messageId) {
 
 module.exports = {
   E, ACTIVE_COLOR, ENDED_COLOR, MIN_MS, MAX_MS, MAX_WINNERS, roleIds, giveawaysRoleId, logChannelId, canManage, parseDuration, human,
-  get, list, linkOf, embedFor, rowFor, render, cannotPost, liveText, preview, takePreview, PREVIEW_MS, start, toggleEntry, draw, congrats, end, reroll, cancel, edit, sweep, refreshAll, forget,
+  peekPreview:key=>previews.get(key), get, list, linkOf, embedFor, rowFor, render, cannotPost, liveText, preview, takePreview, PREVIEW_MS, start, toggleEntry, draw, congrats, end, reroll, cancel, edit, sweep, refreshAll, forget,
   _reset: () => { db = null; },
 };

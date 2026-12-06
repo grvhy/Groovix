@@ -3,6 +3,7 @@
 const { SlashCommandBuilder, ChannelType, EmbedBuilder, MessageFlags } = require('discord.js');
 const G = require('../utils/giveaways');
 const { footer } = require('../utils/branding');
+const Colors=require('../utils/colors');
 
 const eph = { flags: MessageFlags.Ephemeral };
 const quiet = { allowedMentions: { parse: [] } };
@@ -13,6 +14,8 @@ const details = (s, channelText) => s
   .addStringOption(o => o.setName('prize').setDescription('What is being given away').setRequired(true).setMaxLength(200))
   .addStringOption(o => o.setName('duration').setDescription('How long it runs, for example 30m, 2h, 1d or 1d 12h').setRequired(true).setMaxLength(30))
   .addIntegerOption(o => o.setName('winners').setDescription('How many winners (default: 1)').setMinValue(1).setMaxValue(G.MAX_WINNERS))
+  .addUserOption(o => o.setName('host').setDescription('Host this giveaway for a member (default: you)'))
+  .addStringOption(o => o.setName('colour').setDescription('Pick a colour, or type a hex code like #ff00ff').setMaxLength(40).setAutocomplete(true))
   .addRoleOption(o => o.setName('role').setDescription('Only members with this role can enter'))
   .addChannelOption(o => o.setName('channel').setDescription(channelText).addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement));
 
@@ -27,7 +30,10 @@ const data = new SlashCommandBuilder()
     .addStringOption(o => o.setName('prize').setDescription('New prize').setMaxLength(200))
     .addStringOption(o => o.setName('add-time').setDescription('Extra time, for example 30m or 1d. Put - in front to shorten it, for example -30m').setMaxLength(30))
     .addIntegerOption(o => o.setName('winners').setDescription('New number of winners').setMinValue(1).setMaxValue(G.MAX_WINNERS))
-    .addRoleOption(o => o.setName('role').setDescription('New role needed to enter'))
+    .addUserOption(o => o.setName('host').setDescription('Host this giveaway for a member (default: you)'))
+  .addStringOption(o => o.setName('colour').setDescription('Pick a colour, or type a hex code like #ff00ff').setMaxLength(40).setAutocomplete(true))
+  .addRoleOption(o => o.setName('role').setDescription('New role needed to enter'))
+    .addStringOption(o=>o.setName('colour').setDescription('New colour: choose or type a hex code').setMaxLength(40).setAutocomplete(true))
     .addBooleanOption(o => o.setName('remove-role').setDescription('Let everyone enter again (removes the role requirement)')))
   .addSubcommand(s => s.setName('end').setDescription('End a giveaway now and draw the winners')
     .addStringOption(o => idOption(o, 'running giveaways')))
@@ -51,7 +57,12 @@ function readDetails(interaction) {
   if (durationMs > G.MAX_MS) return { error: 'A giveaway can run for 60 days at most.' };
   const prize = o.getString('prize').trim();
   if (!prize) return { error: 'The prize can\'t be empty.' };
-  return { guild: interaction.guild, channel, prize, durationMs, winners: o.getInteger('winners') || 1, host: interaction.member, roleId: o.getRole('role')?.id || null };
+  const typed=o.getString('colour'), color=typed ? Colors.parseColor(typed) : null;
+  if (typed && color===null) return {error:'Pick a colour or type a six-digit hex code like #ff00ff.'};
+  const chosen=o.getUser('host');
+  const host=chosen ? o.getMember('host') : interaction.member;
+  if (!host || host.user?.bot) return {error:'Choose a member of this server as host, not a bot.'};
+  return { color, startedBy:interaction.user.id, guild: interaction.guild, channel, prize, durationMs, winners: o.getInteger('winners') || 1, host, roleId: o.getRole('role')?.id || null };
 }
 
 async function start(interaction) {
@@ -78,7 +89,9 @@ module.exports = {
   data,
   async autocomplete(interaction) {
     if (!G.canManage(interaction.member)) return interaction.respond([]);
-    const typed = String(interaction.options.getFocused() || '').toLowerCase();
+    const focused=interaction.options.getFocused(true);
+    if (focused.name==='colour') return interaction.respond(Colors.colorChoices(focused.value));
+    const typed = String(focused.value || '').toLowerCase();
     const sub = interaction.options.getSubcommand(false);
     const rows = G.list(interaction.guildId, { active: sub !== 'reroll' }).filter(g => !(sub === 'reroll' && g.cancelled))
       .filter(g => !typed || g.id.includes(typed) || g.prize.toLowerCase().includes(typed)).slice(0, 25);
@@ -120,7 +133,9 @@ module.exports = {
         if (!ms) return interaction.reply({ content: 'I can\'t read that time. Write it like `30m`, `2h` or `1d`, with `-` in front to shorten the giveaway.', ...eph });
         addMs = minus ? -ms : ms;
       }
-      const patch = { prize: o.getString('prize'), addMs, winners: o.getInteger('winners') };
+      const colorText=o.getString('colour'), color=colorText ? Colors.parseColor(colorText) : null;
+      if (colorText && color===null) return interaction.reply({content:'Pick a colour or type #RRGGBB.',...eph});
+      const patch = { color, prize: o.getString('prize'), addMs, winners: o.getInteger('winners') };
       if (o.getBoolean('remove-role')) patch.roleId = null;
       else if (o.getRole('role')) patch.roleId = o.getRole('role').id;
       await interaction.deferReply(eph);

@@ -28,11 +28,11 @@ const extraTrusted = () => { const list = loadOverrides().ANTINUKE_TRUSTED_EXTRA
 function setExtraTrusted(list) { loadOverrides().ANTINUKE_TRUSTED_EXTRA = [...new Set(list.map(String))]; writeOverrides(); }
 
 const CFG = {
-  verifyCategory: () => (process.env.VERIFY_CATEGORY_ID || '100000000000047000').trim(),
-  verifyChannel: () => (process.env.VERIFY_CHANNEL_ID || '100000000000049000').trim(),
+  verifyCategory: () => (process.env.VERIFY_CATEGORY_ID || '100000000000048000').trim(),
+  verifyChannel: () => (process.env.VERIFY_CHANNEL_ID || '100000000000050000').trim(),
   memberRole: () => (process.env.MEMBER_ROLE_ID || '100000000000037000').trim(),
-  unverifiedRole: () => (process.env.UNVERIFIED_ROLE_ID || '100000000000048000').trim(),
-  activityCategory: () => (process.env.MEMBER_ACTIVITY_CATEGORY_ID || '100000000000094000').trim(),
+  unverifiedRole: () => (process.env.UNVERIFIED_ROLE_ID || '100000000000049000').trim(),
+  activityCategory: () => (process.env.MEMBER_ACTIVITY_CATEGORY_ID || '100000000000108000').trim(),
   welcomeChannel: () => (process.env.WELCOME_CHANNEL_ID || '100000000000036000').trim(),
   exitChannel: () => (process.env.EXIT_CHANNEL_ID || '100000000000042000').trim(),
 
