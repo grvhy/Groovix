@@ -1,6 +1,6 @@
 {
   "name": "groovix-bot",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "Groovix: tickets, vouches, verification, giveaways, logs and server protection for Discord.",
   "main": "index.js",
   "scripts": {
@@ -27,6 +27,11 @@
   ],
   "author": "grvhy",
   "license": "BSD-3-Clause",
+  "optionalDependencies": {
+    "nsfwjs": "^4.2.1",
+    "@tensorflow/tfjs": "^4.22.0",
+    "jpeg-js": "^0.4.4"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/grvhy/Groovix.git"

@@ -1,8 +1,5 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 const { SlashCommandBuilder, PermissionsBitField } = require('discord.js');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 const { reasonOf, auditReason, withReason, blocked, logModeration } = require('../utils/modlog');
 
 const data = new SlashCommandBuilder()
@@ -40,7 +37,7 @@ module.exports = {
       await interaction.reply({ content: `👢 ${target.tag} has been kicked.\n**Reason:** ${reason}`, flags: 64 });
       await logModeration(interaction.guild, { action: 'kick', emoji: '👢', title: 'Member kicked', color: 0xfee75c, target, moderator: interaction.user, reason });
     } catch (error) {
-      xeonLog('error', `Failed to kick ${target.tag}: ${error.message}`);
+      botLog('error', `Failed to kick ${target.tag}: ${error.message}`);
       const msg = { content: `Failed to kick ${target.tag}: ${error.message}`, flags: 64 };
       await (interaction.replied ? interaction.followUp(msg) : interaction.reply(msg)).catch(() => {});
     }

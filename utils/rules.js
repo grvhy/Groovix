@@ -8,7 +8,7 @@ const store = require('./store');
 const P = PermissionsBitField.Flags;
 const FOOTER = 'Groovix | Rules';
 const COLOR = 0x5865f2;
-const channelId = () => (process.env.RULES_CHANNEL_ID || '100000000000041000').trim();
+const channelId = () => (process.env.RULES_CHANNEL_ID || '100000000000042000').trim();
 
 const RULES = [
   {

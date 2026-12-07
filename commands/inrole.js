@@ -1,8 +1,5 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType, StringSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 const { loadConfig } = require('../utils/configManager');
 const { isTrusted, removedByGuard } = require('../utils/protect');
 const { cleanReason, auditReason, logModeration } = require('../utils/modlog');
@@ -74,7 +71,7 @@ module.exports = {
     const closeRoleId = guildConfig.close;
 
     if (!member.permissions.has(PermissionsBitField.Flags.ManageMessages)) {
-      xeonLog('warn', `${interaction.user.tag} tried to use /inrole without permission.`);
+      botLog('warn', `${interaction.user.tag} tried to use /inrole without permission.`);
       return await interaction.reply({
         content: 'You do not have permission to use this command.',
         flags: 64,
@@ -228,7 +225,7 @@ module.exports = {
           const length = action === 'timeout' ? ` for ${DURATIONS.find(d => d[1] === minutes)[0]}` : '';
           const skippedText = result.skipped.length ? `\n**Skipped ${result.skipped.length}:**\n${result.skipped.slice(0, 15).join('\n')}${result.skipped.length > 15 ? `\n…and ${result.skipped.length - 15} more` : ''}` : '';
           await i.editReply({ content: `${a.emoji} ${result.done} user${result.done === 1 ? '' : 's'} ${a.done}${length}.\n**Reason:** ${why}${skippedText}`.slice(0, 1900) }).catch(() => {});
-          xeonLog('warn', `${mod.user.tag} used /inrole to ${action} ${result.done} users (${listName}).`);
+          botLog('warn', `${mod.user.tag} used /inrole to ${action} ${result.done} users (${listName}).`);
           if (result.done > 0) {
             await logModeration(interaction.guild, {
               type: 'mod', action: 'mass', emoji: a.emoji, color: 0xeb459e, title: `/inrole: ${result.done} ${a.done}${length}`,
@@ -245,7 +242,7 @@ module.exports = {
           return btnInteraction.reply({ content: "Only the person who ran the command can use these buttons.", flags: 64 });
         }
         if (btnInteraction.customId.startsWith('act_')) {
-          return startAction(btnInteraction, btnInteraction.customId.slice(4)).catch(error => xeonLog('error', `/inrole action failed: ${error.message}`));
+          return startAction(btnInteraction, btnInteraction.customId.slice(4)).catch(error => botLog('error', `/inrole action failed: ${error.message}`));
         }
 
         switch (btnInteraction.customId) {
@@ -276,7 +273,7 @@ module.exports = {
       });
 
     } catch (error) {
-      xeonLog('error', `Error fetching members: ${error.message}`);
+      botLog('error', `Error fetching members: ${error.message}`);
       await interaction.editReply({
         content: 'There was an error while fetching members. Please try again later.',
       });

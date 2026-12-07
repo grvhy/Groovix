@@ -1,7 +1,7 @@
 // The pop-up forms of /rules edit, /rules add and /rules text: save the wording and redraw the rules message.
 const { Events, PermissionsBitField } = require('discord.js');
 const rules = require('../utils/rules');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 module.exports = {
   name: Events.InteractionCreate,
@@ -24,7 +24,7 @@ module.exports = {
       } else list.splice(index, 0, rule);
       await interaction.editReply(await apply(interaction, { ...now, rules: list }, `${kind === 'edit' ? `Rule ${index + 1} edited` : 'Rule added'}: ${rule.name.slice(0, 100)}`));
     } catch (error) {
-      xeonLog('ERROR', `Rules form failed: ${error.message}`);
+      botLog('ERROR', `Rules form failed: ${error.message}`);
       if (!interaction.replied && !interaction.deferred) await interaction.reply({ content: 'That did not work. Please try again.', flags: 64 }).catch(() => {});
     }
   },

@@ -1,11 +1,5 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*
-* Use this shit carefully.
-* It has the capacity to kick thousands of members as fast as Discord API will allow.
-*******************************************************************************************************/
 const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder } = require('discord.js');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 const { reasonOf, auditReason, logModeration } = require('../utils/modlog');
 const { removedByGuard } = require('../utils/protect');
 
@@ -57,11 +51,11 @@ module.exports = {
           kickedMembers.push(member.user.tag);
         } else {
           failedCount++;
-          xeonLog('info', `/kickrole skipped ${member.user.tag}: their role is above mine, or they own the server.`);
+          botLog('info', `/kickrole skipped ${member.user.tag}: their role is above mine, or they own the server.`);
         }
       } catch (err) {
         failedCount++;
-        xeonLog('error', `Could not kick ${member.user.tag}: ${err.message}`);
+        botLog('error', `Could not kick ${member.user.tag}: ${err.message}`);
       }
     }
 

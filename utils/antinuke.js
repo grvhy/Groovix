@@ -5,7 +5,7 @@
 const { AuditLogEvent, EmbedBuilder, PermissionsBitField, ChannelType } = require('discord.js');
 const { CFG, isTrusted } = require('./protect');
 const { logIncident } = require('./incidents');
-const { xeonLog } = require('./logger');
+const { botLog } = require('./logger');
 
 const P = PermissionsBitField.Flags;
 const WATCHED = {
@@ -92,7 +92,7 @@ async function trigger(guild, userId, record, headline) {
       .map(([what, n]) => `${n}× ${what}`).join(', ');
     const stopped = await stopUser(guild, userId, headline);
     const outcome = stopped.text;
-    xeonLog('WARN', `Anti-nuke triggered on ${userId}: ${headline}. ${outcome}`);
+    botLog('WARN', `Anti-nuke triggered on ${userId}: ${headline}. ${outcome}`);
     try { require('./status').alarm(guild.id); } catch { /* a status never stops the protection */ }
     await new Promise(resolve => setTimeout(resolve, 2500)); // let the last delete events arrive
     const back = await restore(guild, [...record.targets]);

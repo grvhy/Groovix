@@ -3,7 +3,7 @@
 const { Events, MessageFlags, PermissionsBitField } = require('discord.js');
 const Levels = require('../utils/levels');
 const Panels = require('../utils/levelPanels');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 const eph = { flags: MessageFlags.Ephemeral };
 const isAdmin = interaction => interaction.user.id === interaction.guild.ownerId || interaction.user.id === process.env.OPERATOR
@@ -72,7 +72,7 @@ module.exports = {
       }
       return null;
     } catch (error) {
-      xeonLog('ERROR', `Levels button failed: ${error.message}`);
+      botLog('ERROR', `Levels button failed: ${error.message}`);
       if (!interaction.replied && !interaction.deferred) await interaction.reply({ content: 'That did not work. Please try again.', ...eph }).catch(() => {});
       return null;
     }

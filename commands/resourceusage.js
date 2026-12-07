@@ -1,9 +1,6 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 const { SlashCommandBuilder, EmbedBuilder, PermissionsBitField } = require('discord.js');
 const si = require('systeminformation');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -43,7 +40,7 @@ module.exports = {
 
       await interaction.editReply({ embeds: [basicEmbed] });
     } catch (error) {
-      xeonLog('error', `Error in resourceusage command: ${error.message}`);
+      botLog('error', `Error in resourceusage command: ${error.message}`);
       await interaction.editReply({ content: 'There was an error fetching resource usage data.' });
     }
   },

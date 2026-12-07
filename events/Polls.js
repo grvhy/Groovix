@@ -1,7 +1,7 @@
 // The buttons under a poll: vote, see your own vote, see who voted, take your vote back, end the poll.
 const { Events, PermissionsBitField } = require('discord.js');
 const Polls = require('../utils/polls');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 const eph = { flags: 64 };
 
@@ -50,7 +50,7 @@ module.exports = {
       }
       return null;
     } catch (error) {
-      xeonLog('ERROR', `Poll button failed: ${error.message}`);
+      botLog('ERROR', `Poll button failed: ${error.message}`);
       if (!interaction.replied && !interaction.deferred) await interaction.reply({ content: 'That did not work. Please try again.', ...eph }).catch(() => {});
       return null;
     }

@@ -7,11 +7,14 @@
 const { REST, Routes, ChannelType, PermissionsBitField, AttachmentBuilder } = require('discord.js');
 const axios = require('axios');
 const store = require('./store');
-const { xeonLog } = require('./logger');
+const { botLog } = require('./logger');
 
 const P = PermissionsBitField.Flags;
 const CHANNEL_NAME = 'groovix-backup';
-const MARK = '💾 Groovix backup';
+const MARK = '**Groovix backup**';
+// Backups posted before v1.6.3 began with a disk emoji; they are still read and tidied.
+const OLD_MARKS = ['💾 Groovix backup'];
+const marked = text => [MARK, ...OLD_MARKS].some(m => String(text || '').startsWith(m));
 const HOOK_NAME = 'Groovix Backup'; // backups are posted through a webhook with this name
 // A backup counts as the bot's own when the bot wrote it, or when it came through a webhook the bot owns.
 const mine = (message, botId, hookIds = null) => (message.author?.id === botId || (message.applicationId || message.application_id) === botId
@@ -42,7 +45,7 @@ function unpack(filename, text) {
 
 const enabled = () => (process.env.DISCORD_BACKUP || 'on').trim().toLowerCase() !== 'off';
 const fixedId = () => (process.env.BACKUP_CHANNEL_ID || '').trim();
-const logsCategory = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000051000').trim();
+const logsCategory = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000053000').trim();
 
 // Runs before login. Returns the names of the files that were put back.
 // `rest` and `download` can be swapped in tests.
@@ -64,7 +67,7 @@ async function restoreIfNeeded(token, { rest, download } = {}) {
     const messages = await api.get(Routes.channelMessages(ch.id), { query: new URLSearchParams({ limit: '25' }) }).catch(() => []);
     const hooks = await api.get(Routes.channelWebhooks(ch.id)).catch(() => []);
     const hookIds = new Set((Array.isArray(hooks) ? hooks : []).filter(w => w.application_id === me.id || w.user?.id === me.id).map(w => w.id));
-    const newest = messages.find(m => mine(m, me.id, hookIds) && String(m.content).startsWith(MARK) && m.attachments.length);
+    const newest = messages.find(m => mine(m, me.id, hookIds) && marked(m.content) && m.attachments.length);
     if (!newest) continue;
     for (const file of newest.attachments) {
       const single = String(file.filename).replace(/\.json$/, '');
@@ -78,7 +81,7 @@ async function restoreIfNeeded(token, { rest, download } = {}) {
     if (restored.length) break;
   }
   store.markStarted();
-  if (restored.length) xeonLog('INFO', `Saved data was missing, so I put it back from the Discord backup: ${restored.join(', ')}.`);
+  if (restored.length) botLog('INFO', `Saved data was missing, so I put it back from the Discord backup: ${restored.join(', ')}.`);
   return restored;
 }
 
@@ -119,14 +122,14 @@ async function upload(client, force = false) {
     const saved = []; let bytes = 0;
     for (const f of store.rawFiles()) {
       const size = Buffer.byteLength(f.text);
-      if (bytes + size > MAX_BYTES) { xeonLog('WARN', `Discord backup: ${f.name}.json is too big to fit in the backup message and was left out.`); continue; }
+      if (bytes + size > MAX_BYTES) { botLog('WARN', `Discord backup: ${f.name}.json is too big to fit in the backup message and was left out.`); continue; }
       bytes += size;
       saved.push(f);
     }
     const files = pack(saved).map(f => new AttachmentBuilder(Buffer.from(f.text, 'utf8'), { name: f.name }));
     if (!files.length) return false;
     const payload = {
-      content: `${MARK} • <t:${Math.floor(Date.now() / 1000)}:F>\nVouch counts, ticket numbers, the Trapped count and the logs. I use this to put everything back if my files are ever lost. Please don't delete it.`,
+      content: `${MARK} | <t:${Math.floor(Date.now() / 1000)}:F>\nVouch counts, ticket numbers, the Trapped count and the logs. I use this to put everything back if my files are ever lost. Please don't delete it.`,
       files,
     };
     // Posted through the "Groovix Backup" webhook. Without Manage Webhooks the bot posts it itself, so a backup is never missed.
@@ -137,14 +140,14 @@ async function upload(client, force = false) {
     const hookIds = sent.webhookId ? new Set([sent.webhookId]) : null;
     const recent = await ch.messages.fetch({ limit: 30 }).catch(() => null);
     if (recent) {
-      const old = [...recent.filter(m => mine(m, client.user.id, hookIds) && m.id !== sent.id && m.content.startsWith(MARK)).values()]
+      const old = [...recent.filter(m => mine(m, client.user.id, hookIds) && m.id !== sent.id && marked(m.content)).values()]
         .sort((a, b) => b.createdTimestamp - a.createdTimestamp);
       for (const m of old.slice(KEEP - 1)) await m.delete().catch(() => {});
     }
     return true;
   } catch (error) {
     store.markChanged(names);
-    xeonLog('WARN', `Discord backup not posted: ${error.message}`);
+    botLog('WARN', `Discord backup not posted: ${error.message}`);
     return false;
   }
 }
@@ -157,4 +160,4 @@ function start(client) {
   if (timer.unref) timer.unref();
 }
 
-module.exports = { restoreIfNeeded, upload, start, backupChannel, mine, pack, unpack, CHANNEL_NAME, MARK, HOOK_NAME, BUNDLE };
+module.exports = { restoreIfNeeded, upload, start, backupChannel, mine, pack, unpack, CHANNEL_NAME, MARK, OLD_MARKS, marked, HOOK_NAME, BUNDLE };

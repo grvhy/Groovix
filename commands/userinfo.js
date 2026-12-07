@@ -1,8 +1,5 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 const { SlashCommandBuilder, EmbedBuilder, PermissionsBitField, UserFlagsBitField } = require('discord.js');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 function escapeMarkdown(text) {
   return text.replace(/([\\`*_~])/g, '\\$1');
@@ -114,7 +111,7 @@ module.exports = {
       userEmbed.setImage(targetUser.bannerURL({ dynamic: true, size: 512 }));
     }
 
-    xeonLog('info', `User ${interaction.user.tag} requested info for ${targetUser.tag}`);
+    botLog('info', `User ${interaction.user.tag} requested info for ${targetUser.tag}`);
     await interaction.editReply({ embeds: [userEmbed] });
   },
 };

@@ -2,7 +2,7 @@
 // Publish and Discard under a /giveaway preview are handled here too.
 const { Events, MessageFlags } = require('discord.js');
 const G = require('../utils/giveaways');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 const eph = { flags: MessageFlags.Ephemeral };
 
@@ -52,7 +52,7 @@ module.exports = {
       await interaction.update(G.render(g));
       return await interaction.followUp({ content: result === 'entered' ? `You've entered the giveaway for **${g.prize}**!` : `You've withdrawn your entry for **${g.prize}**.`, ...eph });
     } catch (error) {
-      xeonLog('ERROR', `Giveaway button failed: ${error.message}`);
+      botLog('ERROR', `Giveaway button failed: ${error.message}`);
       if (!interaction.replied && !interaction.deferred) await interaction.reply({ content: 'That did not work. Please try again.', ...eph }).catch(() => {});
       return null;
     }

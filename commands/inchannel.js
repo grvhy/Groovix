@@ -1,8 +1,5 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, ComponentType } = require('discord.js');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -26,7 +23,7 @@ module.exports = {
     const member = interaction.member;
 
     if (!member.permissions.has(PermissionsBitField.Flags.ManageMessages)) {
-      xeonLog('warn', `${interaction.user.tag} tried to use /inchannel without permissions.`);
+      botLog('warn', `${interaction.user.tag} tried to use /inchannel without permissions.`);
       return await interaction.reply({
         content: 'You do not have permission to use this command.',
         flags: 64,
@@ -127,7 +124,7 @@ module.exports = {
       });
 
     } catch (error) {
-      xeonLog('error', `Error fetching members for channel ${selectedChannel.name}: ${error.message}`);
+      botLog('error', `Error fetching members for channel ${selectedChannel.name}: ${error.message}`);
       await interaction.editReply({
         content: 'There was an error while fetching members. Please try again later.',
       });

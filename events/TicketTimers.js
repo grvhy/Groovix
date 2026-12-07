@@ -16,10 +16,10 @@ async function sweep(client) {
     try {
       if (idle >= CLOSE_AFTER) {
         await T.sendTranscript(ch, t, null).catch(() => {});
-        await ch.send('⏰ This ticket has been inactive for 48 hours and has been closed automatically.').catch(() => {});
-        await T.closeTicket(ch, '🟡 No Response (48h inactivity)', null);
+        await ch.send('This ticket has been inactive for 48 hours and has been closed automatically.').catch(() => {});
+        await T.closeTicket(ch, 'No Response (48h inactivity)', null);
       } else if (idle >= REMIND_AFTER && !t.reminded) {
-        await ch.send(`👋 Hey <@${t.ownerId}>, just checking in — this ticket has been quiet for 24 hours. Reply if you still need help, otherwise it will close automatically in 24 hours.`).catch(() => {});
+        await ch.send(`Hey <@${t.ownerId}>, just checking in — this ticket has been quiet for 24 hours. Reply if you still need help, otherwise it will close automatically in 24 hours.`).catch(() => {});
         T.updateTicket(cid, { reminded: true });
       }
     } catch (e) { console.error('Ticket timer error:', e); }

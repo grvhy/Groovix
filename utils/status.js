@@ -174,7 +174,7 @@ function show() {
     running.client.user.setPresence({ status: 'dnd', activities: [activity] });
     running.lastShown = Date.now();
   } catch (error) {
-    try { require('./logger').xeonLog('WARN', `Status not updated: ${error.message}`); } catch { /* not fatal */ }
+    try { require('./logger').botLog('WARN', `Status not updated: ${error.message}`); } catch { /* not fatal */ }
   }
 }
 // Shows the right line straight away (a raid started, someone joined). Asked for many times in a few seconds, as in

@@ -12,7 +12,7 @@ const ROADMAP_FOOTER = 'Groovix | XP & Level Roadmap';
 const BOARD_FOOTER = 'Groovix | Leaderboard';
 const BANNER = 'groovix-level-roadmap.png';
 const BANNER_FILE = path.join(__dirname, '..', 'assets', 'level-roadmap.png');
-const NO_XP = () => (process.env.LEVEL_OPTOUT_EMOJI || '<:No_XP:100000000000124000>').trim();
+const NO_XP = () => (process.env.LEVEL_OPTOUT_EMOJI || '<:No_XP:100000000000126000>').trim();
 const PAGE = 10;
 const MAX_PAGES = 10;
 const n = value => Number(value).toLocaleString('en-US');
@@ -107,7 +107,7 @@ function boardMenu(customId, type) {
   return new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(customId).setPlaceholder('View another leaderboard')
     .addOptions(Object.entries(L.BOARDS).map(([value, label]) => ({ label, value, default: value === type }))));
 }
-// kept = the message that stays in the leaderboard channel: it always shows Overall XP and Reactions, and its menu
+// kept = the message that stays in the leaderboard channel: it always shows Overall XP, Reactions and Messages, and its menu
 // answers privately (hidden = a private answer, which says when it closes by itself).
 function leaderboardPayload(guild, { type = 'xp', page = 0, kept = false, hidden = false } = {}) {
   const kind = L.BOARDS[type] ? type : 'xp';
@@ -119,11 +119,14 @@ function leaderboardPayload(guild, { type = 'xp', page = 0, kept = false, hidden
     .setTitle(guild.name)
     .setDescription(`-# ${L.BOARDS[kind]}${pages > 1 ? ` · page ${at + 1} of ${pages}` : ''}\n${rows.length ? boardLines(rows, kind, at * PAGE).join('\n') : 'Nobody is on this leaderboard yet. Start chatting to earn XP!'}`);
   const embeds = [embed];
-  // The kept message shows two boards at once: Overall XP, then who has sent the most reactions.
+  // The kept message shows three boards at once: Overall XP, who has sent the most reactions, and the top 10 by messages.
   if (kept) {
     const top = L.board('reacts', { guild }).slice(0, PAGE);
     embeds.push(new EmbedBuilder().setColor(COLOR)
       .setDescription(`-# ${L.BOARDS.reacts}\n${top.length ? boardLines(top, 'reacts', 0).join('\n') : 'Nobody has reacted yet. Add a reaction to a message to get on this board!'}`));
+    const chat = L.board('msgs', { guild }).slice(0, PAGE);
+    embeds.push(new EmbedBuilder().setColor(COLOR)
+      .setDescription(`-# ${L.BOARDS.msgs}\n${chat.length ? boardLines(chat, 'msgs', 0).join('\n') : 'Nobody has sent a message yet. Say hello to get on this board!'}`));
   }
   embeds.at(-1).setFooter(footer(guild.client, 'Leaderboard')).setTimestamp();
   const components = [boardMenu(kept ? 'lvp:board' : 'lv:board', kind)];

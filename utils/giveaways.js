@@ -11,12 +11,12 @@ const Colors=require('./colors');
 const ACTIVE_COLOR = 0x5865f2; // blurple while it is running
 const ENDED_COLOR = 0x2b2d31; // clear dark slate once it is over
 const E = {
-  gift: '<a:DWC:100000000000105000>',
-  host: '<:pb_user:100000000000141000>',
-  entries: '<:pb_users:100000000000142000>',
-  trophy: '<a:Trophy:100000000000106000>',
-  ended: '<a:midnight_time:100000000000143000>',
-  tick: '<a:greentick:100000000000145000>',
+  gift: '<a:DWC:100000000000107000>',
+  host: '<:pb_user:100000000000143000>',
+  entries: '<:pb_users:100000000000144000>',
+  trophy: '<a:Trophy:100000000000108000>',
+  ended: '<a:midnight_time:100000000000145000>',
+  tick: '<a:greentick:100000000000147000>',
 };
 const MIN_MS = 10 * 1000;
 const MAX_MS = 60 * 86400000;
@@ -24,9 +24,9 @@ const MAX_WINNERS = 20;
 
 const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 // Who may use /giveaway: Owner, Co-Owner, Admin, Moderator and the Giveaways role.
-const roleIds = () => ids(process.env.GIVEAWAY_ROLE_IDS || '100000000000053000,100000000000066000,100000000000044000,100000000000079000,100000000000063000');
-const giveawaysRoleId = () => (process.env.GIVEAWAYS_ROLE_ID || '100000000000063000').trim();
-const logChannelId = () => (process.env.GIVEAWAY_LOG_CHANNEL_ID || '100000000000144000').trim();
+const roleIds = () => ids(process.env.GIVEAWAY_ROLE_IDS || '100000000000055000,100000000000068000,100000000000046000,100000000000081000,100000000000065000');
+const giveawaysRoleId = () => (process.env.GIVEAWAYS_ROLE_ID || '100000000000065000').trim();
+const logChannelId = () => (process.env.GIVEAWAY_LOG_CHANNEL_ID || '100000000000146000').trim();
 function canManage(member) {
   if (!member) return false;
   if (member.id === member.guild?.ownerId) return true;
@@ -141,8 +141,10 @@ async function log(guild, title, g, fields = [], color = ACTIVE_COLOR) {
       ]);
     const actorField=fields.find(f=>/^(Edited by|Ended by|Rerolled by|Cancelled by)$/.test(f.name));
     const actor=actorField ? /<@!?(\d+)>/.exec(String(actorField.value))?.[1] || null : /started/i.test(title) ? g.startedBy||g.hostId : null;
-    await require('./serverlogs').sign(guild,embed,actor);
-    await ch.send({ embeds: [embed], allowedMentions: { parse: [] } });
+    const logs = require('./serverlogs');
+    const plain = logs.strip(title).replace(/\b[a-z]/g, c => c.toUpperCase());
+    await logs.sign(guild,embed,actor,{group:'giveaways',kind:'Giveaway',type:plain});
+    logs.sent(embed, await ch.send({ embeds: [embed], allowedMentions: { parse: [] } }));
   } catch { /* a failed log never stops a giveaway */ }
 }
 

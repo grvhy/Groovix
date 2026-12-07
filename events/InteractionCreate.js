@@ -1,6 +1,3 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 const {
   Events,
   ButtonBuilder,
@@ -13,7 +10,7 @@ const {
   InteractionType,
   PermissionsBitField,
 } = require('discord.js');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 const { loadConfig, saveConfig } = require('../utils/configManager');
 
 module.exports = {
@@ -22,7 +19,7 @@ module.exports = {
     if (interaction.isAutocomplete()) {
       const command = client.commands.get(interaction.commandName);
       if (!command) {
-        xeonLog('ERROR', `No command matching ${interaction.commandName} was found for autocomplete.`);
+        botLog('ERROR', `No command matching ${interaction.commandName} was found for autocomplete.`);
         return;
       }
       try {
@@ -32,7 +29,7 @@ module.exports = {
           await interaction.respond([]);
         }
       } catch (error) {
-        xeonLog('ERROR', `Error handling autocomplete for ${interaction.commandName}: ${error.message}`);
+        botLog('ERROR', `Error handling autocomplete for ${interaction.commandName}: ${error.message}`);
       }
       return;
     }
@@ -41,7 +38,7 @@ module.exports = {
       const command = client.commands.get(interaction.commandName);
 
       if (!command) {
-        xeonLog('ERROR', `No command matching ${interaction.commandName} was found.`);
+        botLog('ERROR', `No command matching ${interaction.commandName} was found.`);
         return;
       }
 
@@ -51,7 +48,7 @@ module.exports = {
         const channelName = interaction.channel ? interaction.channel.name : 'DM';
         const guildName = interaction.guild ? interaction.guild.name : 'Direct Message';
 
-        xeonLog(
+        botLog(
           'INFO',
           `Command ${commandName} run by ${userTag} in channel ${channelName} in server ${guildName}`
         );
@@ -63,7 +60,7 @@ module.exports = {
         await command.execute(interaction, client);
         require('../utils/serverlogs').logCommand(interaction);
       } catch (error) {
-        xeonLog('ERROR', `Error executing ${interaction.commandName}: ${error.message}`);
+        botLog('ERROR', `Error executing ${interaction.commandName}: ${error.message}`);
         require('../utils/serverlogs').logCommand(interaction, true);
         if (interaction.replied || interaction.deferred) {
           await interaction.followUp({

@@ -5,7 +5,7 @@
 // save the server layout and test the recovery web page, post any update that has not been posted yet, the bio (left alone unless BIO_AUTO=on), read the newest messages of every
 // channel into the message memory, then run the health check and report anything that needs fixing.
 const { Events } = require('discord.js');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 module.exports = {
   name: Events.ClientReady,
@@ -13,8 +13,8 @@ module.exports = {
   async execute(client) {
     for (const guild of client.guilds.cache.values()) {
       const step = async (label, job) => {
-        try { const note = await job(); if (note) xeonLog('INFO', `[${guild.name}] ${note}`); }
-        catch (error) { xeonLog('WARN', `[${guild.name}] ${label} skipped: ${error.message}`); }
+        try { const note = await job(); if (note) botLog('INFO', `[${guild.name}] ${note}`); }
+        catch (error) { botLog('WARN', `[${guild.name}] ${label} skipped: ${error.message}`); }
       };
       await step('Ticket number check', async () => {
         const raised = await require('../utils/tickets').reconcileCounters(guild);
@@ -56,16 +56,29 @@ module.exports = {
         const roles = (process.env.LEVEL_ROLES_AUTO || 'on').trim().toLowerCase() === 'off' ? { created: [], failed: [] } : await Levels.ensureRoles(guild);
         const emojis = await Levels.ensureEmojis(guild);
         const icons = await Levels.ensureIcons(guild);
+        const fresh = await Levels.refreshBadges(guild);
         const notes = [];
         if (roles.created.length) notes.push(`created the level role(s) for ${roles.created.join(', ')}`);
         if (emojis.added.length) notes.push(`uploaded the badge emoji(s) for ${emojis.added.join(', ')} to the server`);
         if (emojis.own.length) notes.push(`added the badge emoji(s) for ${emojis.own.join(', ')} to my own collection`);
         if (icons.set.length) notes.push(`put the badge icon on the level role(s) for ${icons.set.join(', ')}`);
+        if (!fresh.skipped && fresh.done.length) notes.push(`swapped in the new badge picture(s) for ${fresh.done.join(', ')}`);
+        if (fresh.failed.length) notes.push(`could not swap the badge picture(s): ${fresh.failed.join('; ')}`);
         if (roles.failed.length || emojis.failed.length || icons.failed.length) notes.push(`could not make: ${[...roles.failed, ...emojis.failed, ...icons.failed].join('; ')}`);
         return notes.length ? `Levels: ${notes.join('; ')}.` : null;
       });
       await step('Level roadmap', () => (require('../utils/levels').enabled() && guild.channels.cache.has(require('../utils/levels').roadmapChannelId()) ? require('../utils/levelPanels').ensureRoadmap(guild) : null));
       await step('Leaderboard', () => (require('../utils/levels').enabled() && guild.channels.cache.has(require('../utils/levels').leaderboardChannelId()) ? require('../utils/levelPanels').ensureLeaderboard(guild) : null));
+      await step('Message counts', () => {
+        // Reads the message history once, in the background, for the Messages leaderboard. Start-up does not wait for it.
+        const Levels = require('../utils/levels');
+        if (!Levels.enabled() || (process.env.LEVELS_MESSAGE_HISTORY || 'on').trim().toLowerCase() === 'off') return null;
+        const state = Levels.historyStatus(guild).state;
+        if (state === 'done') return null;
+        Levels.countHistory(guild).then((r) => { Levels.markBoardDirty(); if (r && r.done && !r.already) botLog('INFO', `[${guild.name}] Message history counted: ${r.messages} messages from ${r.members} members.`); })
+          .catch(error => botLog('WARN', `[${guild.name}] Message history count stopped: ${error.message}`));
+        return state === 'paused' ? 'Message counts: carrying on reading the message history in the background.' : 'Message counts: reading the message history in the background (once).';
+      });
       await step('Self roles', () => (guild.channels.cache.has(require('../utils/selfroles').channelId()) ? require('../utils/selfroles').ensureOnStart(guild) : null));
       await step('Server layout', async () => {
         const S = require('../utils/snapshot');

@@ -1,6 +1,3 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 require('dotenv').config();
 const { SlashCommandBuilder, EmbedBuilder, PermissionsBitField } = require('discord.js');
 const { footer } = require('../utils/branding');
@@ -25,7 +22,7 @@ Bans a user who is not in the server by user ID.
 ⛔ __**Kickrole**__
 Kicks all users in a specified role from the server.
 ⛔ __**Detect**__
-Finds bot and suspicious accounts (new, no profile picture, posted dodgy links). Pick accounts, then kick, ban, ban + wipe messages or wipe messages only. \`/detect user\` deals with one account straight away.
+Finds suspicious accounts, then kick, ban or wipe their messages. \`/detect user\` deals with one account.
 ⛔ __**Verify**__
 \`/verify panel\` posts the verification message, \`/verify lock\` sets the channels so Unverified people only see the verify channel, \`/verify user\` verifies someone by hand, \`/verify emoji\` changes the emoji on the Verify button.
 ⛔ __**Leveladmin / Selfroles / Notice / Recovery**__
@@ -40,6 +37,8 @@ Finds bot and suspicious accounts (new, no profile picture, posted dodgy links).
 \`/honeypot panel\` posts the spam trap message, \`/honeypot emoji\` sets the Groovix Shield emoji, \`/honeypot status\` shows how many accounts were trapped.
 ⛔ __**Healthcheck**__
 Tests my permissions, role order, verification channels and saved data, and lists what needs fixing.
+⛔ __**Logs**__
+\`/logs search\` finds logged events by type, command, user and time. \`/logs counters\` shows every count.
 ⛔ __**Rules**__
 \`/rules edit\`, \`/rules add\`, \`/rules remove\` and \`/rules text\` change the rules message from Discord. \`/rules panel\` posts a fresh copy and \`/rules reset\` puts the original wording back.
 ⛔ __**Webhook**__

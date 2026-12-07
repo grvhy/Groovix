@@ -95,7 +95,7 @@ async function onProfileChange(client) {
   if (saved.avatar === currentAvatar(client)) return false;
   store.write('branding', { ...saved, avatar: currentAvatar(client), changedAt: Date.now() });
   await refreshAll(client);
-  try { require('./logger').xeonLog('INFO', 'New bot avatar detected: every kept message was redrawn.'); } catch { /* no logger */ }
+  try { require('./logger').botLog('INFO', 'New bot avatar detected: every kept message was redrawn.'); } catch { /* no logger */ }
   return true;
 }
 

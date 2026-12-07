@@ -12,7 +12,7 @@ const http = require('http');
 const crypto = require('crypto');
 const { ChannelType, PermissionsBitField, ButtonBuilder, ButtonStyle, ActionRowBuilder } = require('discord.js');
 const store = require('./store');
-const { xeonLog } = require('./logger');
+const { botLog } = require('./logger');
 
 const P = PermissionsBitField.Flags;
 const MAP_STORE = 'recoverymap'; // old ID -> new ID after a rebuild, plus when the web page was last reached (backed up)
@@ -26,7 +26,8 @@ const OUTSIDE_OK_MS = 7 * 86400000;
 const POWER = [P.Administrator, P.ManageGuild, P.ManageRoles, P.ManageChannels, P.ManageWebhooks, P.BanMembers, P.KickMembers, P.ModerateMembers, P.MentionEveryone, P.ManageMessages, P.ManageGuildExpressions];
 
 const env = (key, fallback = '') => String(process.env[key] || fallback).trim();
-const secret = () => env('CLIENT_SECRET');
+// The line as it ships in .env.example ("paste_your_client_secret_here") counts as not set.
+const secret = () => { const v = env('CLIENT_SECRET'); return /^paste[_ ]/i.test(v) ? '' : v; };
 const enabled = () => secret().length > 0 && env('SERVER_RECOVERY', 'on').toLowerCase() !== 'off';
 // Wispbyte's subdomain is proxied over HTTPS without the allocated port. Port 9301 is only the bot's listener.
 const baseUrl = () => {
@@ -53,7 +54,7 @@ function state() {
   }
   return mapState;
 }
-function saveState() { try { store.write(MAP_STORE, state()); } catch (error) { xeonLog('WARN', `Recovery: could not save the ID list: ${error.message}`); } }
+function saveState() { try { store.write(MAP_STORE, state()); } catch (error) { botLog('WARN', `Recovery: could not save the ID list: ${error.message}`); } }
 
 const key = () => crypto.createHash('sha256').update(`groovix-recovery:${secret()}`).digest();
 function lock(text) {
@@ -78,7 +79,7 @@ function tokens() {
   }
   return tokenState;
 }
-function saveTokens() { try { store.writeQuiet(TOKEN_STORE, tokens()); } catch (error) { xeonLog('WARN', `Recovery: could not save an approval: ${error.message}`); } }
+function saveTokens() { try { store.writeQuiet(TOKEN_STORE, tokens()); } catch (error) { botLog('WARN', `Recovery: could not save an approval: ${error.message}`); } }
 const approved = userId => !!tokens().users[String(userId)];
 const approvedCount = () => Object.keys(tokens().users).length;
 function remember(userId, grant) {
@@ -185,7 +186,7 @@ async function handleCallback(client, query) {
     grant = await net.grant({ grant_type: 'authorization_code', code: String(query.code), redirect_uri: redirectUri() });
     who = await net.me(grant.access_token);
   } catch (error) {
-    xeonLog('WARN', `Recovery: Discord refused an approval: ${error.message}`);
+    botLog('WARN', `Recovery: Discord refused an approval: ${error.message}`);
     return bad('Discord did not confirm the approval', 'Go back to Discord and press Verify again. If this keeps happening, tell a staff member.', 502);
   }
   if (!who || String(who.id) !== st.userId) return bad('Wrong Discord account', 'Your browser is signed in to a different Discord account than the one that pressed Verify. Sign in to the right account in the browser, then press Verify again.');
@@ -202,7 +203,7 @@ async function handleCallback(client, query) {
       if (problem) return bad('Almost there', 'Your approval is saved, but I could not give you the Member role. Please tell a staff member.', 200);
       return { status: 200, title: 'You are verified', text: `Welcome to ${guild.name}. You can close this page and go back to Discord.`, good: true };
     } catch (error) {
-      xeonLog('WARN', `Recovery: could not finish verifying ${st.userId}: ${error.message}`);
+      botLog('WARN', `Recovery: could not finish verifying ${st.userId}: ${error.message}`);
       return bad('Almost there', 'Your approval is saved, but I could not find you in the server. Join again and press Verify.', 200);
     }
   }
@@ -229,7 +230,7 @@ function startServer(client) {
       }
       return send(404, page('Page not found', 'Press Verify in Discord to begin.', false));
     } catch (error) {
-      xeonLog('ERROR', `Recovery web page failed: ${error.message}`);
+      botLog('ERROR', `Recovery web page failed: ${error.message}`);
       try { send(500, page('Something went wrong', 'Go back to Discord and press Verify again.', false)); } catch { /* already answered */ }
     }
   });
@@ -237,10 +238,10 @@ function startServer(client) {
   server.on('error', (error) => {
     listening = false;
     listenError = error.code === 'EADDRINUSE' ? `port ${port()} is already in use` : error.message;
-    xeonLog('WARN', `Recovery web page could not start: ${listenError}. Verification carries on without the approval step.`);
+    botLog('WARN', `Recovery web page could not start: ${listenError}. Verification carries on without the approval step.`);
   });
   server.on('clientError', (_e, socket) => { try { socket.destroy(); } catch { /* gone */ } });
-  server.listen(port(), '0.0.0.0', () => { listening = true; listenError = ''; xeonLog('INFO', `Recovery web page is listening on port ${port()} (${baseUrl()}).`); });
+  server.listen(port(), '0.0.0.0', () => { listening = true; listenError = ''; botLog('INFO', `Recovery web page is listening on port ${port()} (${baseUrl()}).`); });
   if (server.unref) server.unref();
   return server;
 }
@@ -430,7 +431,7 @@ async function addMembers(guild, { progress = async () => {}, limit = Infinity, 
       } catch (error) {
         if (error.code === 40007) out.banned++; // banned from this server
         else if (error.status === 401 || error.status === 403 || error.code === 50025) { forget(userId); out.expired++; }
-        else { out.failed++; xeonLog('WARN', `Recovery: could not add ${userId} back: ${error.message}`); }
+        else { out.failed++; botLog('WARN', `Recovery: could not add ${userId} back: ${error.message}`); }
       }
       if (done % 25 === 0) await progress(`Added ${out.added} of ${ids.length} so far…`);
       if (pauseMs) await new Promise(resolve => setTimeout(resolve, pauseMs));

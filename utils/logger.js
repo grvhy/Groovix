@@ -27,7 +27,7 @@ function writeToFile(line) {
   }
 }
 
-function xeonLog(level, message) {
+function botLog(level, message) {
   try {
     const name = String(level || 'INFO').toUpperCase();
     const time = new Date().toLocaleString('en-GB', { timeZone: process.env.LOG_TIMEZONE || 'Europe/London', hour12: false });
@@ -38,4 +38,4 @@ function xeonLog(level, message) {
   } catch { /* logging must never throw */ }
 }
 
-module.exports = { xeonLog, logFilePath };
+module.exports = { botLog, logFilePath };

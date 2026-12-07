@@ -5,7 +5,7 @@ const axios = require('axios');
 const W = require('../utils/webhooks');
 const { form } = require('../commands/webhook');
 const { logModeration } = require('../utils/modlog');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 const MAX_BYTES = 8 * 1024 * 1024;
 const eph = { flags: 64 };
@@ -113,7 +113,7 @@ async function onForm(interaction) {
     if (!draft) { W.take(id); return interaction.editReply({ content: 'That message is no longer saved.', embeds: [], components: [] }); }
     return interaction.editReply(W.previewPayload(guild.client, draft, id));
   } catch (error) {
-    xeonLog('ERROR', `Webhook preview failed: ${error.message}`);
+    botLog('ERROR', `Webhook preview failed: ${error.message}`);
     return interaction.editReply({ content: `I couldn't draw the preview: ${error.message}. Nothing was posted.`, embeds: [], components: [] }).catch(() => {});
   }
 }
@@ -134,7 +134,7 @@ async function onButton(interaction) {
   try {
     return await interaction.editReply({ content: await publish(interaction, held), embeds: [], components: [] });
   } catch (error) {
-    xeonLog('ERROR', `Webhook message failed: ${error.message}`);
+    botLog('ERROR', `Webhook message failed: ${error.message}`);
     W.hold(held, id); // keep the preview usable so Publish can be pressed again
     return interaction.followUp({ content: `I couldn't do that: ${error.message}. Check that I have **Manage Webhooks** in that channel, then press **Publish** again.`, ...eph }).catch(() => {});
   }

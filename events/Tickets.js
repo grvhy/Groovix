@@ -15,7 +15,7 @@ async function openTicket(interaction, typeKey) {
   if (!type) return interaction.reply({ content: 'That service is not available.', ...eph });
   const { guild, user, member } = interaction;
   if (member.roles.cache.has(T.CFG.blacklist())) {
-    return interaction.reply({ content: '⛔ You are blacklisted from opening tickets.', ...eph });
+    return interaction.reply({ content: 'You are blacklisted from opening tickets.', ...eph });
   }
   const existing = T.openTicketOf(guild, user.id);
   if (existing) {
@@ -49,7 +49,7 @@ async function openTicket(interaction, typeKey) {
     const jump = new ActionRowBuilder().addComponents(
       new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Go to ticket').setURL(`https://discord.com/channels/${guild.id}/${channel.id}`),
     );
-    await interaction.editReply({ content: `✔ Ticket Created <#${channel.id}>`, components: [jump] });
+    await interaction.editReply({ content: `Ticket Created <#${channel.id}>`, components: [jump] });
     await T.logAction(guild, 'Ticket Opened', [
       { name: 'Ticket', value: `<#${channel.id}>` }, { name: 'Service', value: type.label }, { name: 'Customer', value: `<@${user.id}>` },
     ], 0x57f287);
@@ -63,7 +63,7 @@ function needTicket(interaction) {
 }
 function needHoster(interaction, t) {
   if (T.isHosterFor(interaction.member, t.type)) return true;
-  interaction.reply({ content: '🚫 Only staff and hosters can do that.', ...eph }).catch(() => {});
+  interaction.reply({ content: 'Only staff and hosters can do that.', ...eph }).catch(() => {});
   return false;
 }
 
@@ -80,12 +80,12 @@ function asCommand(interaction, sub, { user = null, strings = {} } = {}) {
 function managePayload(t) {
   const menu = (id, text) => new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId(`tk:m:${id}`).setPlaceholder(text).setMinValues(1).setMaxValues(1));
   const rows = [];
-  if (!t.closed) rows.push(menu('add', '➕ Add a member to this ticket'), menu('remove', '➖ Remove a member from this ticket'), menu('transfer', '🔁 Hand this ticket to another hoster'));
+  if (!t.closed) rows.push(menu('add', 'Add a member to this ticket'), menu('remove', 'Remove a member from this ticket'), menu('transfer', 'Hand this ticket to another hoster'));
   rows.push(new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('tk:rename').setLabel('Rename').setEmoji('✏️').setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId('tk:m:transcript').setLabel('Send transcript').setEmoji('📑').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('tk:rename').setLabel('Rename').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('tk:m:transcript').setLabel('Send transcript').setStyle(ButtonStyle.Secondary),
   ));
-  return { content: '🛠️ **Manage this ticket**\n-# Pick from a list or press a button. Only you can see this.', components: rows, ...eph };
+  return { content: '**Manage this ticket**\n-# Pick from a list or press a button. Only you can see this.', components: rows, ...eph };
 }
 async function handleSelect(interaction) {
   const t = needTicket(interaction); if (!t) return null;
@@ -109,7 +109,7 @@ async function handleButton(interaction) {
       if (!needHoster(interaction, t)) return;
       if (t.claimedBy) return interaction.reply({ content: `Already claimed by <@${t.claimedBy}>.`, ...eph });
       T.updateTicket(ch.id, { claimedBy: interaction.user.id });
-      await interaction.reply({ content: `🙋 Ticket claimed by <@${interaction.user.id}>` });
+      await interaction.reply({ content: `Ticket claimed by <@${interaction.user.id}>` });
       await T.refreshCard(ch);
       return T.logAction(interaction.guild, 'Ticket Claimed', [{ name: 'Ticket', value: `<#${ch.id}>` }, { name: 'Hoster', value: `<@${interaction.user.id}>` }]);
     }
@@ -118,7 +118,7 @@ async function handleButton(interaction) {
       const allowed = T.canUnclaim(interaction.member, t);
       if (allowed !== true) return interaction.reply({ content: allowed, allowedMentions: { parse: [] }, ...eph });
       T.updateTicket(ch.id, { claimedBy: null });
-      await interaction.reply({ content: `↩️ Ticket unclaimed by <@${interaction.user.id}> — free for another hoster.` });
+      await interaction.reply({ content: `Ticket unclaimed by <@${interaction.user.id}> — free for another hoster.` });
       await T.refreshCard(ch);
       return T.logAction(interaction.guild, 'Ticket Unclaimed', [{ name: 'Ticket', value: `<#${ch.id}>` }, { name: 'Was claimed by', value: `<@${t.claimedBy}>` }, { name: 'By', value: `<@${interaction.user.id}>` }]);
     }
@@ -127,7 +127,7 @@ async function handleButton(interaction) {
         return interaction.reply({ content: 'Only the ticket creator or staff can edit these details.', ...eph });
       }
       const modal = new ModalBuilder().setCustomId('tk:detailsmodal').setTitle('Order details').addComponents(
-        new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('gamertag').setLabel('Gamertag (cap and space sensitive)')
+        new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('gamertag').setLabel('Username (cap and space sensitive)')
           .setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(100).setValue(t.gamertag || '')),
         new ActionRowBuilder().addComponents(new TextInputBuilder().setCustomId('details').setLabel('Game / what you want done')
           .setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(1000).setValue(t.details || '')),
@@ -158,7 +158,7 @@ async function handleButton(interaction) {
     }
     case 'close': {
       if (!T.isHosterFor(interaction.member, t.type)) {
-        return interaction.reply({ content: '🚫 Only staff or hosters can close tickets. A team member will close it once you are done.', ...eph });
+        return interaction.reply({ content: 'Only staff or hosters can close tickets. A team member will close it once you are done.', ...eph });
       }
       if (t.closed) return interaction.reply({ content: 'This ticket is already closed.', ...eph });
       const row = new ActionRowBuilder().addComponents(
@@ -172,16 +172,16 @@ async function handleButton(interaction) {
     case 'confirm': {
       if (!needHoster(interaction, t)) return;
       const row = new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId('tk:reason:completed').setLabel('Order Completed').setEmoji('🟢').setStyle(ButtonStyle.Success),
-        new ButtonBuilder().setCustomId('tk:reason:noresponse').setLabel('No Response').setEmoji('🟡').setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder().setCustomId('tk:reason:cancelled').setLabel('Cancelled').setEmoji('🔴').setStyle(ButtonStyle.Danger),
+        new ButtonBuilder().setCustomId('tk:reason:completed').setLabel('Order Completed').setStyle(ButtonStyle.Success),
+        new ButtonBuilder().setCustomId('tk:reason:noresponse').setLabel('No Response').setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId('tk:reason:cancelled').setLabel('Cancelled').setStyle(ButtonStyle.Danger),
       );
       return interaction.update({ content: 'Pick a reason for closing:', components: [row] });
     }
     case 'reason': {
       if (!needHoster(interaction, t)) return;
       if (!T.REASONS[arg]) return;
-      await interaction.update({ content: `🔒 Closed — ${T.REASONS[arg]}`, components: [] });
+      await interaction.update({ content: `Closed — ${T.REASONS[arg]}`, components: [] });
       if (arg === 'completed') { T.updateTicket(ch.id, { status: 'completed' }); await T.refreshCard(ch); }
       return T.closeTicket(ch, arg, interaction.user.id);
     }
@@ -189,7 +189,7 @@ async function handleButton(interaction) {
       if (!needHoster(interaction, t)) return;
       await interaction.deferReply(eph);
       const ok = await T.sendTranscript(ch, t, interaction.user.id).catch(() => false);
-      return interaction.editReply(ok ? `📑 Transcript sent to <#${T.CFG.transcript()}>.` : 'Could not send the transcript — check the transcript channel ID and my permissions there.');
+      return interaction.editReply(ok ? `Transcript sent to <#${T.CFG.transcript()}>.` : 'Could not send the transcript — check the transcript channel ID and my permissions there.');
     }
     case 'reopen': {
       if (!needHoster(interaction, t)) return;
@@ -200,7 +200,7 @@ async function handleButton(interaction) {
     case 'delete': {
       if (!needHoster(interaction, t)) return;
       if (!t.closed) return interaction.reply({ content: 'Close the ticket first.', ...eph });
-      await interaction.reply({ content: `⛔ Deleting ticket for ${label}…` });
+      await interaction.reply({ content: `Deleting ticket for ${label}…` });
       if (!t.transcriptSent) await T.sendTranscript(ch, t, interaction.user.id).catch(() => false);
       await T.logAction(interaction.guild, 'Ticket Deleted', [
         { name: 'Ticket', value: `${label} #${t.number}` }, { name: 'Customer', value: `<@${t.ownerId}>` }, { name: 'By', value: `<@${interaction.user.id}>` },
@@ -216,7 +216,7 @@ async function handleModal(interaction) {
   const gamertag = interaction.fields.getTextInputValue('gamertag').trim() || null;
   const details = interaction.fields.getTextInputValue('details').trim() || null;
   T.updateTicket(interaction.channelId, { gamertag, details });
-  await interaction.reply({ content: '📝 Order card updated.', ...eph });
+  await interaction.reply({ content: 'Order card updated.', ...eph });
   await T.refreshCard(interaction.channel);
 }
 

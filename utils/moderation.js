@@ -1,7 +1,7 @@
 // Shared code for /timeout and /mute (the same thing in Discord), and /untimeout and /unmute.
 const { SlashCommandBuilder, PermissionsBitField } = require('discord.js');
 const { reasonOf, auditReason, withReason, blocked, logModeration } = require('./modlog');
-const { xeonLog } = require('./logger');
+const { botLog } = require('./logger');
 
 const DURATIONS = [
   ['60 seconds', 60], ['5 minutes', 300], ['10 minutes', 600], ['1 hour', 3600], ['6 hours', 21600],
@@ -38,7 +38,7 @@ function timeoutCommand(name, description) {
           target, moderator: interaction.user, reason, fields: [{ name: 'Length', value: label }],
         });
       } catch (error) {
-        xeonLog('error', `Failed to ${name} ${target.tag}: ${error.message}`);
+        botLog('error', `Failed to ${name} ${target.tag}: ${error.message}`);
         const msg = { content: `Failed to ${name} ${target.tag}: ${error.message}`, ...eph };
         await (interaction.replied ? interaction.followUp(msg) : interaction.reply(msg)).catch(() => {});
       }
@@ -69,7 +69,7 @@ function untimeoutCommand(name, description) {
           target, moderator: interaction.user, reason,
         });
       } catch (error) {
-        xeonLog('error', `Failed to ${name} ${target.tag}: ${error.message}`);
+        botLog('error', `Failed to ${name} ${target.tag}: ${error.message}`);
         const msg = { content: `Failed to ${name} ${target.tag}: ${error.message}`, ...eph };
         await (interaction.replied ? interaction.followUp(msg) : interaction.reply(msg)).catch(() => {});
       }

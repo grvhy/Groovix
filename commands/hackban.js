@@ -1,8 +1,5 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 const { SlashCommandBuilder, PermissionsBitField } = require('discord.js');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 const { reasonOf, auditReason, withReason, logModeration } = require('../utils/modlog');
 
 const data = new SlashCommandBuilder()
@@ -56,14 +53,14 @@ module.exports = {
 
       await interaction.reply({ content: `🔨 User with ID ${userId} has been banned (${banDuration}).\n**Reason:** ${reason}`, flags: 64 });
 
-      xeonLog('info', `User with ID ${userId} was hackbanned by ${interaction.user.tag}. Reason: ${reason}`);
+      botLog('info', `User with ID ${userId} was hackbanned by ${interaction.user.tag}. Reason: ${reason}`);
       const user = await interaction.client.users.fetch(userId).catch(() => null);
       await logModeration(interaction.guild, {
         action: 'ban', emoji: '🔨', title: 'User banned by ID', target: user, targetId: userId, moderator: interaction.user, reason,
         fields: [{ name: 'Messages deleted', value: days ? `Last ${days} day${days === 1 ? '' : 's'}` : 'None' }],
       });
     } catch (error) {
-      xeonLog('error', `Failed to hackban user ID ${userId}: ${error.message}`);
+      botLog('error', `Failed to hackban user ID ${userId}: ${error.message}`);
       const msg = { content: `Failed to ban user with ID ${userId}: ${error.message}`, flags: 64 };
       await (interaction.replied ? interaction.followUp(msg) : interaction.reply(msg)).catch(() => {});
     }

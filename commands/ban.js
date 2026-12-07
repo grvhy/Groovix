@@ -1,8 +1,5 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 const { SlashCommandBuilder, PermissionsBitField } = require('discord.js');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 const { reasonOf, auditReason, withReason, blocked, logModeration } = require('../utils/modlog');
 
 const data = new SlashCommandBuilder()
@@ -53,13 +50,13 @@ module.exports = {
       await interaction.guild.members.ban(target.id, { deleteMessageSeconds: days * 86400, reason: auditReason(interaction.user, reason) });
       await interaction.reply({ content: `🔨 ${target.tag} has been banned.\n**Reason:** ${reason}`, flags: 64 });
 
-      xeonLog('info', `${target.tag} was banned by ${interaction.user.tag} for ${days} days of message deletion. Reason: ${reason}`);
+      botLog('info', `${target.tag} was banned by ${interaction.user.tag} for ${days} days of message deletion. Reason: ${reason}`);
       await logModeration(interaction.guild, {
         action: 'ban', emoji: '🔨', title: 'Member banned', target, moderator: interaction.user, reason,
         fields: [{ name: 'Messages deleted', value: days ? `Last ${days} day${days === 1 ? '' : 's'}` : 'None' }],
       });
     } catch (error) {
-      xeonLog('error', `Failed to ban ${target.tag}: ${error.message}`);
+      botLog('error', `Failed to ban ${target.tag}: ${error.message}`);
       const msg = { content: `Failed to ban ${target.tag}: ${error.message}`, flags: 64 };
       await (interaction.replied ? interaction.followUp(msg) : interaction.reply(msg)).catch(() => {});
     }

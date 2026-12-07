@@ -1,11 +1,3 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-* @contributor: Thanks to https://github.com/Fantantonio for posting ALL Unicode emojis in JSON format.
-*
-* The goal of this command is to provide an embed creator for users within discord.
-* There's many web based JSON embed creators out there, but none of them are very mobile friendly.
-* Paired with the /embedextract command, this is a unique tool that makes editing embeds easy.
-*******************************************************************************************************/
 const { 
   SlashCommandBuilder, 
   EmbedBuilder, 
@@ -20,7 +12,7 @@ const {
   ChannelSelectMenuBuilder,
   ChannelType
 } = require('discord.js');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 const allEmojis = require('../data/all-emojis.json');
 const emojiSet = new Set();
@@ -61,7 +53,7 @@ async function safeUpdate(interaction, options) {
     ) {
       return;
     }
-    xeonLog('ERROR', err.message);
+    botLog('ERROR', err.message);
   }
 }
 
@@ -76,7 +68,7 @@ async function safeReply(interaction, options) {
     ) {
       return;
     }
-    xeonLog('ERROR', err.message);
+    botLog('ERROR', err.message);
   }
 }
 
@@ -203,7 +195,7 @@ module.exports = {
             components: disableRows(userId)
           });
         } catch (e) {
-          xeonLog('ERROR', e.message);
+          botLog('ERROR', e.message);
         }
         activeEmbedCreators.delete(userId);
       }
@@ -332,7 +324,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
         // Description
@@ -370,7 +362,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
         // Message Content
@@ -408,7 +400,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
         // Color
@@ -446,7 +438,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
         // URL
@@ -487,7 +479,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
         // Image
@@ -528,7 +520,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
         // Thumbnail
@@ -569,7 +561,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
         // Author
@@ -607,7 +599,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
         // Footer
@@ -653,7 +645,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
         // Footer Icon
@@ -701,7 +693,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
         // Clear modal
@@ -788,7 +780,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
         // Remove Field
@@ -863,7 +855,7 @@ module.exports = {
             });
             btnCollector.resetTimer();
           } catch (err) {
-            xeonLog('ERROR', err.message);
+            botLog('ERROR', err.message);
           }
         }
       });
@@ -940,7 +932,7 @@ module.exports = {
       });
       
     } catch (error) {
-      xeonLog('ERROR', `Error in embedcreator command: ${error.message}`);
+      botLog('ERROR', `Error in embedcreator command: ${error.message}`);
     }
   },
 };

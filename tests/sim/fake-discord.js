@@ -14,7 +14,7 @@ let counter = 0n;
 const snow = () => String(((BigInt(Date.now()) - 1420070400000n) << 22n) + (counter++));
 const oldSnow = daysAgo => String(((BigInt(Date.now() - daysAgo * 86400000) - 1420070400000n) << 22n) + (counter++));
 
-const BOT_ID = env('CLIENT_ID', '100000000000104000');
+const BOT_ID = env('CLIENT_ID', '100000000000106000');
 const GUILD_ID = '100000000000034000';
 const OWNER = env('OPERATOR', '100000000000009000');
 const IDS = { OWNER, MOD: '100000000000011000', HOSTER: '100000000000012000', MEMBER: '100000000000013000', TARGET: '100000000000014000', NEWBIE: '100000000000015000', SPAMMER: '100000000000016000', OUTSIDER: '100000000000023000' };
@@ -22,7 +22,7 @@ const BOT_ROLE = '100000000000032000';
 const BOOSTER_ROLE = '100000000000033000';
 const GENERAL = '100000000000029000';
 const VOICE = '100000000000030000';
-const SHIELD_EMOJI = '100000000000067000';
+const SHIELD_EMOJI = '100000000000069000';
 const GIVEAWAYS = '100000000000031000';
 const ARCANE = '100000000000020000';
 const PNG = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'groovix-shield.png'));
@@ -59,12 +59,12 @@ function member(id, roles = [], extra = {}) {
 function build() {
   const staff = list('STAFF_ROLE_IDS');
   const memberRole = env('MEMBER_ROLE_ID', '100000000000037000');
-  const unverified = env('UNVERIFIED_ROLE_ID', '100000000000049000');
+  const unverified = env('UNVERIFIED_ROLE_ID', '100000000000051000');
   role(GUILD_ID, '@everyone', 0, String(1024n | 2048n | 65536n | 64n));
   let pos = 1;
   role(unverified, 'Unverified', pos++);
   role(memberRole, 'Member', pos++);
-  role(env('TICKET_BLACKLIST_ROLE_ID', '100000000000057000'), 'Ticket Blacklist', pos++);
+  role(env('TICKET_BLACKLIST_ROLE_ID', '100000000000059000'), 'Ticket Blacklist', pos++);
   for (const id of list('VOUCH_ROLE_IDS')) if (!S.roles.has(id)) role(id, `Vouch role ${pos}`, pos++);
   for (const id of [env('OLD_GEN_HOSTER_ROLE_ID'), env('NEXT_GEN_HOSTER_ROLE_ID'), ...list('HOSTER_ROLE_ID')].filter(Boolean)) if (!S.roles.has(id) && !staff.includes(id)) role(id, `Hoster ${pos}`, pos++);
   const modPerms = String((1n << 1n) | (1n << 2n) | (1n << 13n) | (1n << 40n) | (1n << 28n) | (1n << 4n));
@@ -82,7 +82,7 @@ function build() {
   member(BOT_ID, [BOT_ROLE]);
   member(IDS.OWNER, [staff[0], memberRole].filter(Boolean));
   member(IDS.MOD, [staff[3] || staff[0], memberRole].filter(Boolean));
-  member(IDS.HOSTER, [env('OLD_GEN_HOSTER_ROLE_ID', '100000000000038000'), memberRole, '100000000000090000']); // already wears Ash | Level 10
+  member(IDS.HOSTER, [env('OLD_GEN_HOSTER_ROLE_ID', '100000000000038000'), memberRole, '100000000000092000']); // already wears Ash | Level 10
   member(IDS.MEMBER, [memberRole]);
   member(IDS.TARGET, [memberRole]);
   member(IDS.SPAMMER, [memberRole]);
@@ -98,6 +98,7 @@ function build() {
   channel(VOICE, 'Lounge', 2, '100000000000028000');
   txt('TICKET_PANEL_CHANNEL_ID', 'support', tickets); txt('TICKET_TRANSCRIPT_CHANNEL_ID', 'transcripts', logs); txt('TICKET_LOG_CHANNEL_ID', 'ticket-logs', logs);
   txt('HOSTER_ROLES_CHANNEL_ID','hoster-roles','100000000000028000');
+  txt('TICKET_SUPPORT_CHANNEL_ID', 'ticket-support', '100000000000028000'); txt('MEMES_CHANNEL_ID', 'memes', '100000000000028000');
   txt('VOUCH_CHANNEL_ID', 'vouches', '100000000000028000'); txt('DETECT_LOG_CHANNEL_ID', 'detect-log', logs);
   txt('VERIFY_CHANNEL_ID', 'verify', verify); txt('WELCOME_CHANNEL_ID', 'welcome', activity); txt('EXIT_CHANNEL_ID', 'exit', activity);
   txt('HONEYPOT_CHANNEL_ID', 'spam-trap', '100000000000028000'); txt('BOOSTER_CHANNEL_ID', 'boosters', '100000000000028000');
@@ -113,7 +114,7 @@ function build() {
   if (env('LEVELS_IMPORT_CHANNEL_ID')) {
     const arcane = user(ARCANE, 'Arcane', { bot: true });
     for (const [id, level] of [[IDS.MOD, 3], [IDS.MEMBER, 7], [IDS.HOSTER, 11], [IDS.MOD, 4], [IDS.HOSTER, 12]]) {
-      S.messages.get(env('LEVELS_IMPORT_CHANNEL_ID')).push(mkMessage(env('LEVELS_IMPORT_CHANNEL_ID'), { content: `<:xbox:100000000000068000> | <@${id}> is climbing the leaderboard — **Level ${level}** unlocked! <a:siren:100000000000056000>` }, [], arcane));
+      S.messages.get(env('LEVELS_IMPORT_CHANNEL_ID')).push(mkMessage(env('LEVELS_IMPORT_CHANNEL_ID'), { content: `<:xbox:100000000000070000> | <@${id}> is climbing the leaderboard — **Level ${level}** unlocked! <a:siren:100000000000058000>` }, [], arcane));
     }
   }
   txt('SECURITY_LOG_CHANNEL_ID', 'security-log', logs); txt('BACKUP_CHANNEL_ID', 'groovix-backup', logs);
@@ -137,7 +138,7 @@ const KNOWN_EMOJIS = new Map([[SHIELD_EMOJI, { name: 'Groovix_Shield', animated:
     for (const m of fs.readFileSync(full, 'utf8').matchAll(/<(a?):(\w{2,32}):(\d{17,20})>/g)) KNOWN_EMOJIS.set(m[3], { name: m[2], animated: m[1] === 'a' });
   }
 }(path.join(__dirname, '..', '..')));
-KNOWN_EMOJIS.set('100000000000153000', { name: 'CrowLove', animated: false }); // a plain server emoji no bot file mentions
+KNOWN_EMOJIS.set('100000000000155000', { name: 'CrowLove', animated: false }); // a plain server emoji no bot file mentions
 const EMOJIS = () => [...KNOWN_EMOJIS].map(([id, e]) => ({ id, name: e.name, animated: e.animated, available: true, roles: [], require_colons: true, managed: false }));
 const rawGuild = () => ({
   id: GUILD_ID, name: 'Old Gen / Next Gen Services', icon: null, owner_id: OWNER, features: ['VANITY_URL', 'ENHANCED_ROLE_COLORS', 'ROLE_ICONS'], vanity_url_code: 'xb360',
@@ -653,6 +654,7 @@ on('POST', `/guilds/${ID}/roles`, (req) => {
 });
 on('GET', `/guilds/${ID}/channels`, () => [...S.channels.values()].map(c => ({ ...c })));
 on('GET', `/guilds/${ID}`, () => ({ ...rawGuild(), approximate_member_count: S.members.size, approximate_presence_count: 3, members: undefined, channels: undefined }));
+on('GET', `/guilds/${ID}/threads/active`, () => ({ threads: [], members: [] }));
 on('GET', `/guilds/${ID}/audit-logs`, () => ({ audit_log_entries: [], users: [], webhooks: [], integrations: [], threads: [], guild_scheduled_events: [], auto_moderation_rules: [], application_commands: [] }));
 on('GET', `/guilds/${ID}/invites`, () => []);
 on('GET', `/guilds/${ID}/vanity-url`, () => ({ code: 'xb360', uses: 1200 }));

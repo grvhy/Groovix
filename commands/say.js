@@ -1,6 +1,3 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 const { SlashCommandBuilder, PermissionsBitField } = require('discord.js');
 const { resolveForSend } = require('../utils/emojis');
 

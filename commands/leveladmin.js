@@ -47,6 +47,8 @@ module.exports = {
     .addSubcommand(s => s.setName('reactions').setDescription('Sets how many reactions a member has on the Reactions leaderboard.')
       .addUserOption(o => o.setName('user').setDescription('The member').setRequired(true))
       .addIntegerOption(o => o.setName('count').setDescription('Their reaction total').setMinValue(0).setMaxValue(10000000).setRequired(true)))
+    .addSubcommand(s => s.setName('messages').setDescription('Message counts: shows how the history count is going, or counts every message again.')
+      .addBooleanOption(o => o.setName('recount').setDescription('Read the whole message history again from the start')))
     .addSubcommand(s => s.setName('reset').setDescription('Wipes one member\'s XP and level.')
       .addUserOption(o => o.setName('user').setDescription('The member').setRequired(true)))
     .addSubcommand(s => s.setName('sync').setDescription('Checks every member\'s name colour against their level and fixes it.'))
@@ -62,6 +64,19 @@ module.exports = {
 
     if (sub === 'status') return interaction.reply({ embeds: [statusEmbed(guild)], ...eph });
 
+    if (sub === 'messages') {
+      const recount = interaction.options.getBoolean('recount') === true;
+      const before = Levels.historyStatus(guild);
+      if (recount || before.state === 'not started' || before.state === 'paused') {
+        Levels.countHistory(guild, { restart: recount }).then(() => Levels.markBoardDirty()).catch(() => {});
+        return interaction.reply({ content: `**Message count started.** I am reading the message history of every channel I can see, in the background. New messages keep counting while I do. Run \`/leveladmin messages\` again to see how far I am.${!recount && before.state === 'paused' ? `\nCarrying on from **${before.messages.toLocaleString('en-GB')}** messages.` : ''}`, ...eph });
+      }
+      const n = v => Number(v || 0).toLocaleString('en-GB');
+      const text = before.state === 'done'
+        ? `**Message history counted.** ${n(before.messages)} messages from ${n(before.members)} members${before.skipped ? `, ${n(before.skipped)} channel(s) I could not read were left out` : ''}. Every new message is added as it is sent.`
+        : `**Reading the message history.** ${n(before.messages)} messages counted so far in ${n(before.channelsDone)} finished channel(s). The Messages leaderboard switches to the full totals when I finish.`;
+      return interaction.reply({ content: text, ...eph });
+    }
     if (sub === 'import') {
       const source = guild.channels.cache.get(Levels.importChannelId());
       const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Import levels')

@@ -3,7 +3,7 @@
 // A redraw that fails is written to the log and tried again on the next round; /healthcheck reports it.
 const { Events } = require('discord.js');
 const Levels = require('../utils/levels');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 const everyMs = () => { const n = Number((process.env.LEVELS_BOARD_REFRESH_SECONDS || '').trim()); return (Number.isFinite(n) && n >= 1 ? Math.min(n, 3600) : 30) * 1000; };
 let busy = false;
@@ -18,7 +18,7 @@ async function redraw(client) {
       catch (error) {
         Levels.boardDrawn(error);
         Levels.markBoardDirty();
-        try { xeonLog('WARN', `Levels: the leaderboard message could not be redrawn: ${error.message}`); } catch { /* logging never stops the bot */ }
+        try { botLog('WARN', `Levels: the leaderboard message could not be redrawn: ${error.message}`); } catch { /* logging never stops the bot */ }
       }
     }
   } finally { busy = false; }

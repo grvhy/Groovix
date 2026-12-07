@@ -11,36 +11,37 @@ const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const CFG = {
   category: () => process.env.TICKET_CATEGORY_ID || '100000000000035000',
   panel: () => process.env.TICKET_PANEL_CHANNEL_ID || '100000000000039000',
-  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000061000',
+  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000063000',
   // Ticket logs moved to Ticket-Logs in v1.5.6. An .env written for an older version still names the old
   // channel, so that one value is read as the new channel; any other channel set by hand is respected.
-  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000052000' ? '100000000000140000' : set; },
-  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000057000',
+  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000054000' ? '100000000000142000' : set; },
+  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000059000',
   vouch: () => process.env.VOUCH_CHANNEL_ID || '100000000000040000',
-  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000053000,100000000000066000,100000000000044000,100000000000079000,100000000000045000'),
-  // Owner, Co-Owner, Admin, Moderator: the only roles that may unclaim a ticket somebody else claimed.
-  senior: () => ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000053000,100000000000066000,100000000000044000,100000000000079000'),
+  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000055000,100000000000068000,100000000000046000,100000000000081000,100000000000047000'),
+  // Owner, Co-Owner, Admin, Moderator and Ticket Support: the only roles that may unclaim a ticket somebody else
+  // claimed. Ticket Support is added here as well, so an .env written before v1.6.3 does not leave it out.
+  senior: () => [...new Set([...ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000055000,100000000000068000,100000000000046000,100000000000081000,100000000000047000'), ...ids(process.env.TICKET_SUPPORT_ROLE_ID || '100000000000047000')])],
   oldGen: () => ids(process.env.OLD_GEN_HOSTER_ROLE_ID || '100000000000038000'),
-  nextGen: () => ids(process.env.NEXT_GEN_HOSTER_ROLE_ID || '100000000000043000'),
+  nextGen: () => ids(process.env.NEXT_GEN_HOSTER_ROLE_ID || '100000000000045000'),
 };
 
 const TYPES = {
   oldgen: {
-    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000059000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
+    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000061000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
     info: "When requesting a service, provide the following:\n• What game you're requesting for\n• What you want done\n• Your gamertag (cap and space sensitive)",
   },
   nextgen: {
-    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000060000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
+    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000062000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
     info: 'When requesting a service from Next Gen Services:\n• Please be specific in what you want\n• If you have any questions feel free to ask!',
   },
   general: {
-    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000085000>', style: ButtonStyle.Secondary, hosters: () => [],
+    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000087000>', style: ButtonStyle.Secondary, hosters: () => [],
     info: 'General Support is here to assist you with a wide range of enquiries.',
   },
 };
 
-const STATUS = { pending: '⏳ Pending', progress: '⚙️ In Progress', completed: '✅ Completed' };
-const REASONS = { completed: '🟢 Order Completed', noresponse: '🟡 No Response', cancelled: '🔴 Cancelled' };
+const STATUS = { pending: 'Pending', progress: 'In Progress', completed: 'Completed' };
+const REASONS = { completed: 'Order Completed', noresponse: 'No Response', cancelled: 'Cancelled' };
 
 // Ticket channels are named <service>-<user>-<number>, for example oldgen-alpha-0012. Tickets made before
 // v1.5.6 used the long names (oldgenservices-…); those are still recognised everywhere a name is read.
@@ -223,7 +224,7 @@ function isSenior(member) { return !!member && (member.permissions.has(P.Adminis
 function canUnclaim(member, t) {
   if (!t.claimedBy) return 'This ticket is not claimed.';
   if (t.claimedBy === member.id || isSenior(member)) return true;
-  return `Only <@${t.claimedBy}>, or an Owner, Co-Owner, Admin or Moderator, can unclaim this ticket.`;
+  return `This ticket is claimed by <@${t.claimedBy}>. Only they, or an Owner, Co-Owner, Admin, Moderator or Ticket Support, can unclaim it.`;
 }
 function isHosterFor(member, type) { return isStaff(member) || hasAny(member, (TYPES[type]?.hosters() || [])); }
 function cleanName(s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'user'; }
@@ -242,27 +243,27 @@ function statusCard(t) {
   const type = TYPES[t.type];
   const embed = new EmbedBuilder()
     .setColor(t.status === 'completed' ? 0x57f287 : t.status === 'progress' ? 0xfee75c : 0x5865f2)
-    .setTitle(`📋 Order Card — ${type.label} #${t.number}`)
+    .setTitle(`Order Card — ${type.label} #${t.number}`)
     .addFields(
       { name: 'Customer', value: `<@${t.ownerId}>`, inline: true },
       { name: 'Claimed by', value: t.claimedBy ? `<@${t.claimedBy}>` : 'Unclaimed', inline: true },
       { name: 'Order Status', value: STATUS[t.status] || STATUS.pending, inline: true },
-      { name: 'Gamertag', value: t.gamertag || 'Not set', inline: true },
+      { name: 'Username', value: t.gamertag || 'Not set', inline: true },
       { name: 'Ticket Description / Game', value: t.details || 'Not set', inline: false },
     )
     .setTimestamp();
   const rowA = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('tk:claim').setLabel('Claim').setEmoji('🙋').setStyle(ButtonStyle.Success).setDisabled(!!t.claimedBy),
-    new ButtonBuilder().setCustomId('tk:unclaim').setLabel('Unclaim').setEmoji('↩️').setStyle(ButtonStyle.Secondary).setDisabled(!t.claimedBy),
-    new ButtonBuilder().setCustomId('tk:details').setLabel('Set Gamertag / Details').setEmoji('📝').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('tk:close').setLabel('Close').setEmoji('🔒').setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId('tk:claim').setLabel('Claim').setStyle(ButtonStyle.Success).setDisabled(!!t.claimedBy),
+    new ButtonBuilder().setCustomId('tk:unclaim').setLabel('Unclaim').setStyle(ButtonStyle.Secondary).setDisabled(!t.claimedBy),
+    new ButtonBuilder().setCustomId('tk:details').setLabel('Set Username / Details').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('tk:close').setLabel('Close').setStyle(ButtonStyle.Danger),
     // Hosters do not see /ticket in Discord's command list, so everything it does is behind this button too.
-    new ButtonBuilder().setCustomId('tk:manage').setLabel('Manage').setEmoji('🛠️').setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId('tk:manage').setLabel('Manage Ticket').setStyle(ButtonStyle.Secondary),
   );
   const rowB = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('tk:status:pending').setLabel('Pending').setEmoji('⏳').setStyle(ButtonStyle.Secondary).setDisabled(t.status === 'pending'),
-    new ButtonBuilder().setCustomId('tk:status:progress').setLabel('In Progress').setEmoji('⚙️').setStyle(ButtonStyle.Secondary).setDisabled(t.status === 'progress'),
-    new ButtonBuilder().setCustomId('tk:status:completed').setLabel('Completed').setEmoji('✅').setStyle(ButtonStyle.Secondary).setDisabled(t.status === 'completed'),
+    new ButtonBuilder().setCustomId('tk:status:pending').setLabel('Pending').setStyle(ButtonStyle.Secondary).setDisabled(t.status === 'pending'),
+    new ButtonBuilder().setCustomId('tk:status:progress').setLabel('In Progress').setStyle(ButtonStyle.Secondary).setDisabled(t.status === 'progress'),
+    new ButtonBuilder().setCustomId('tk:status:completed').setLabel('Completed').setStyle(ButtonStyle.Secondary).setDisabled(t.status === 'completed'),
   );
   return { embeds: [embed], components: [rowA, rowB] };
 }
@@ -275,10 +276,11 @@ async function refreshCard(channel) {
 // ---- audit log ----
 async function logAction(guild, title, fields = [], color = 0x5865f2) {
   const ch = guild.channels.cache.get(CFG.log()); if (!ch) return;
-  const embed = new EmbedBuilder().setTitle(`🎫 ${title}`).setColor(color).setTimestamp()
+  const embed = new EmbedBuilder().setTitle(title).setColor(color).setTimestamp()
     .addFields(fields.filter(f => f && f.value).map(f => ({ name: f.name, value: String(f.value).slice(0, 1024), inline: f.inline ?? true })));
-  await require('./serverlogs').sign(guild,embed);
-  await ch.send({ embeds: [embed],allowedMentions:{parse:[]} }).catch(() => {});
+  const logs = require('./serverlogs');
+  await logs.sign(guild,embed,null,{group:'tickets',kind:'Ticket',type:title});
+  logs.sent(embed, await ch.send({ embeds: [embed],allowedMentions:{parse:[]} }).catch(() => null));
 }
 
 // ---- transcript ----
@@ -321,7 +323,7 @@ async function buildTranscript(channel, t, messages = null) {
       ${(e.fields || []).map(f => `<div class="ef"><b>${fmt(f.name, guild)}</b><div>${fmt(f.value, guild)}</div></div>`).join('')}</div>`).join('');
     const files = [...m.attachments.values()].map(a => (a.contentType || '').startsWith('image/')
       ? `<a href="${esc(a.url)}"><img class="img" src="${esc(a.url)}" alt="${esc(a.name)}"></a>`
-      : `<a class="file" href="${esc(a.url)}">📎 ${esc(a.name)}</a>`).join('');
+      : `<a class="file" href="${esc(a.url)}">${esc(a.name)}</a>`).join('');
     return `<div class="msg"><img class="av" src="${esc(m.author.displayAvatarURL({ size: 64 }))}" alt="">
       <div><div><span class="n">${esc(m.member?.displayName || m.author.username)}</span>${m.author.bot ? '<span class="bot">BOT</span>' : ''}
       <span class="ts">${esc(m.createdAt.toLocaleString('en-GB', { timeZone: 'UTC' }))} UTC</span></div>
@@ -380,9 +382,9 @@ async function sendTranscript(channel, t, byId) {
 // ---- close / reopen ----
 function closedControls() {
   return new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('tk:transcript').setLabel('Transcript').setEmoji('📑').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('tk:reopen').setLabel('Open').setEmoji('🔓').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('tk:delete').setLabel('Close').setEmoji('⛔').setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId('tk:transcript').setLabel('Transcript').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('tk:reopen').setLabel('Open').setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId('tk:delete').setLabel('Close').setStyle(ButtonStyle.Danger),
   );
 }
 async function closeTicket(channel, reasonKey, byId) {
@@ -392,7 +394,7 @@ async function closeTicket(channel, reasonKey, byId) {
   if (t.cardId) { const m = await channel.messages.fetch(t.cardId).catch(() => null); if (m) await m.delete().catch(() => {}); updateTicket(channel.id, { cardId: null }); }
   await channel.permissionOverwrites.edit(t.ownerId, { ViewChannel: true, ReadMessageHistory: true, SendMessages: false }).catch(() => {});
   await channel.setName(`closed-${t.number}`).catch(() => {});
-  const embed = new EmbedBuilder().setColor(0xed4245).setTitle('🔒 Ticket Closed')
+  const embed = new EmbedBuilder().setColor(0xed4245).setTitle('Ticket Closed')
     .setDescription(`Closed by ${byId ? `<@${byId}>` : 'the system'}\n**Reason:** ${reason}`).setTimestamp();
   const cm = await channel.send({ embeds: [embed], components: [closedControls()] }).catch(() => null);
   if (cm) updateTicket(channel.id, { closedMsgId: cm.id });

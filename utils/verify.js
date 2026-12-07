@@ -2,7 +2,7 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionsBitField, ChannelType } = require('discord.js');
 const { CFG, raidActive, setting } = require('./protect');
 const { avatar } = require('./branding');
-const { xeonLog } = require('./logger');
+const { botLog } = require('./logger');
 const Recovery = require('./recovery');
 const APPROVAL_MINUTES = 30;
 
@@ -17,7 +17,7 @@ const fails = new Map(); // userId -> { count, until }
 
 const PANEL_COLOR = 0x5865f2; // the Verify button uses the matching blurple (Discord's "Primary" button colour)
 // Changed in Discord with /verify emoji (saved), or VERIFY_BUTTON_EMOJI in .env.
-const BUTTON_EMOJI = () => (setting('VERIFY_BUTTON_EMOJI') || '<a:OGServices_Logo:100000000000059000>').trim();
+const BUTTON_EMOJI = () => (setting('VERIFY_BUTTON_EMOJI') || '<a:OGServices_Logo:100000000000061000>').trim();
 
 function panelPayload(client, emoji = BUTTON_EMOJI()) {
   const embed = new EmbedBuilder().setColor(PANEL_COLOR).setDescription(`**${PANEL_TEXT}**`)
@@ -61,7 +61,7 @@ async function giveUnverified(member) {
   const roleId = CFG.unverifiedRole();
   if (member.roles.cache.has(CFG.memberRole())) return;
   await member.roles.add(roleId, 'Joined: needs to verify').catch(error =>
-    xeonLog('ERROR', `Could not give the Unverified role to ${member.user.tag}: ${error.message}. My role must be above it and I need Manage Roles.`));
+    botLog('ERROR', `Could not give the Unverified role to ${member.user.tag}: ${error.message}. My role must be above it and I need Manage Roles.`));
 }
 
 // Swaps Unverified for Member. Returns null when it worked, or a message explaining what went wrong.
@@ -71,7 +71,7 @@ async function verifyMember(member, reason) {
     if (member.roles.cache.has(CFG.unverifiedRole())) await member.roles.remove(CFG.unverifiedRole(), reason);
     return null;
   } catch (error) {
-    xeonLog('ERROR', `Could not verify ${member.user.tag}: ${error.message}`);
+    botLog('ERROR', `Could not verify ${member.user.tag}: ${error.message}`);
     return "I couldn't update the roles. My role must sit above the Member and Unverified roles, and I need Manage Roles.";
   }
 }

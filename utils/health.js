@@ -49,8 +49,8 @@ function checkRoles(guild) {
   const out = [];
   const need = [
     ['Member', env('MEMBER_ROLE_ID', '100000000000037000'), 'MEMBER_ROLE_ID'],
-    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000049000'), 'UNVERIFIED_ROLE_ID'],
-    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000057000'), 'TICKET_BLACKLIST_ROLE_ID'],
+    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000051000'), 'UNVERIFIED_ROLE_ID'],
+    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000059000'), 'TICKET_BLACKLIST_ROLE_ID'],
   ];
   for (const [label, id, key] of need) {
     const role = guild.roles.cache.get(id);
@@ -77,10 +77,10 @@ const canSee = (channel, role) => !!channel.permissionsFor(role)?.has(P.ViewChan
 function checkVerification(guild) {
   const out = [];
   const me = guild.members.me;
-  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000048000'));
-  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000050000'));
+  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000050000'));
+  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000052000'));
   const member = guild.roles.cache.get(env('MEMBER_ROLE_ID', '100000000000037000'));
-  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000049000'));
+  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000051000'));
 
   if (!category || category.type !== ChannelType.GuildCategory) out.push(item('fail', 'The verification category was not found. Check VERIFY_CATEGORY_ID.'));
   else out.push(item('ok', `Verification category: **${category.name}**.`));
@@ -116,14 +116,14 @@ function channelList() {
   const T = require('./tickets').CFG;
   return [
     ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000036000'), 'WELCOME_CHANNEL_ID', send, true],
-    ['Exit', env('EXIT_CHANNEL_ID', '100000000000042000'), 'EXIT_CHANNEL_ID', send, true],
-    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000087000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
+    ['Exit', env('EXIT_CHANNEL_ID', '100000000000043000'), 'EXIT_CHANNEL_ID', send, true],
+    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000089000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
     ['Vouches', T.vouch(), 'VOUCH_CHANNEL_ID', [...send, P.ReadMessageHistory, P.ManageMessages], true],
     ['Ticket category', T.category(), 'TICKET_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Ticket transcripts', T.transcript(), 'TICKET_TRANSCRIPT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory], true],
     ['Ticket log', T.log(), 'TICKET_LOG_CHANNEL_ID', send, false],
     ['Giveaway log', require('./giveaways').logChannelId(), 'GIVEAWAY_LOG_CHANNEL_ID', send, false],
-    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000051000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
+    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000053000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Server boosts', require('./boosts').channelId(), 'BOOSTER_CHANNEL_ID', send, false],
     ['Server invite', require('./invite').channelId(), 'INVITE_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
     ['Server rules', require('./rules').channelId(), 'RULES_CHANNEL_ID', [...send, P.ReadMessageHistory], true],
@@ -329,6 +329,54 @@ function checkCommands(guild) {
   return out;
 }
 
+// v1.6.3 features: what members can see and do where, and what the bot needs there.
+function checkFeatures(guild) {
+  const out = [];
+  const me = guild.members.me;
+  const everyone = guild.roles.everyone;
+  const memberRole = guild.roles.cache.get(require('./protect').CFG.memberRole()) || everyone;
+  const can = (ch, who, flags) => { try { const p = ch.permissionsFor(who); return !!p && flags.every(f => p.has(f)); } catch { return false; } };
+  const need = (label, ch, flags) => { const lacks = flags.filter(f => !can(ch, me, [f])).map(f => FLAG_NAMES[String(f)]); if (lacks.length) out.push(item('fail', `**${label}** (<#${ch.id}>): I am missing ${lacks.join(', ')}.`)); return !lacks.length; };
+  const L = require('./levels');
+  if (L.enabled()) {
+    const levels = guild.channels.cache.get(L.channelId());
+    if (levels) {
+      need('Groovix-Levels', levels, [P.ViewChannel, P.SendMessages, P.EmbedLinks]);
+      if (!can(levels, memberRole, [P.ViewChannel, P.ReadMessageHistory])) out.push(item('warn', `Members can't see <#${levels.id}>, so nobody sees the level-up messages. Give the Member role View Channel and Read Message History there.`));
+      else if (can(levels, memberRole, [P.SendMessages])) out.push(item('warn', `Members can write in <#${levels.id}>. Turn Send Messages off for them there so it stays a clean list of level-ups.`));
+      else out.push(item('ok', 'Members can read Groovix-Levels and only I post there.'));
+    }
+    const history = L.historyStatus(guild);
+    if (history.state === 'done') out.push(item(history.skipped ? 'warn' : 'ok', `Message history counted for the Messages leaderboard: ${Number(history.messages).toLocaleString('en-GB')} messages${history.skipped ? `. ${history.skipped} channel(s) I can't read were left out` : ''}.`));
+    else out.push(item('ok', history.state === 'not started' ? 'The message history has not been counted yet. It starts by itself on start-up, or with `/leveladmin messages`.' : `Counting the message history in the background: ${Number(history.messages).toLocaleString('en-GB')} so far.`));
+  }
+  const support = guild.channels.cache.get(require('../events/TicketSupport').channelId());
+  if (!support) out.push(item('warn', 'The Ticket Support channel was not found. Check TICKET_SUPPORT_CHANNEL_ID.'));
+  else if (need('Ticket Support', support, [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory])) out.push(item('ok', 'Ticket Support replies are ready.'));
+  const G = require('./memeGuard');
+  const memes = G.channelIds().map(id => guild.channels.cache.get(id)).filter(Boolean);
+  if (!memes.length) out.push(item('warn', 'The Memes channel was not found. Check MEMES_CHANNEL_ID.'));
+  for (const ch of memes) need('Memes', ch, [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ManageMessages, P.ReadMessageHistory]);
+  if (memes.length && !me.permissions.has(P.ModerateMembers)) out.push(item('fail', 'I need Timeout Members to time out a member who posts an explicit picture in Memes.'));
+  const guard = G.status(); out.push(item(guard.level, guard.text));
+  const linkMode = (process.env.LINK_GUARD || 'on').trim().toLowerCase();
+  out.push(item(linkMode === 'off' ? 'warn' : 'ok', linkMode === 'off' ? 'The link guard is switched off (LINK_GUARD=off).' : linkMode === 'dodgy' ? 'The link guard removes only dangerous links (LINK_GUARD=dodgy).' : 'The link guard removes links posted by members, with a 15 second warning and no timeout.'));
+  if (linkMode !== 'off') {
+    const blind = [...guild.channels.cache.values()].filter(ch => ch.isTextBased?.() && !ch.isThread?.() && ch.type !== 4 && can(ch, memberRole, [P.ViewChannel, P.SendMessages]) && !can(ch, me, [P.ViewChannel, P.ManageMessages]));
+    if (blind.length) out.push(item('warn', `Members can write in ${blind.length} channel(s) where I can't remove messages (${blind.slice(0, 5).map(ch => `<#${ch.id}>`).join(', ')}${blind.length > 5 ? '…' : ''}), so links stay up there. Give me View Channel and Manage Messages.`));
+  }
+  const backup = guild.channels.cache.find(ch => ch.name === require('./backup').CHANNEL_NAME);
+  if (backup && can(backup, everyone, [P.ViewChannel])) out.push(item('warn', `Everyone can see <#${backup.id}>. Hide the backup channel from members: it holds the saved counts and logs.`));
+  const old = guild.channels.cache.get(L.importChannelId());
+  if (L.enabled() && old && old.id !== L.channelId() && can(old, memberRole, [P.ViewChannel, P.SendMessages])) out.push(item('warn', `Members can still write in the old rankings channel <#${old.id}>. Make it read-only or hide it now that level-ups go to Groovix-Levels.`));
+  return out;
+}
+
+// Refreshes what the checks read from Discord (the verify channel as it is now). Await it before run().
+async function prepare(guild) {
+  try { await require('./verifyWatch').scan(guild); } catch { /* the check still runs on what is known */ }
+}
+
 // Runs every check. Returns { sections: [{ title, items }], ok, warn, fail }.
 function run(guild) {
   const safe = (title, job) => {
@@ -342,7 +390,8 @@ function run(guild) {
     safe('Verification', () => checkVerification(guild)),
     safe('Channels', () => checkChannels(guild)),
     safe('Server logs', () => checkLogs(guild)),
-    safe('Hoster role icons',()=>require('./hosterIcons').health(guild)),
+    safe('Hoster roles',()=>require('./hosterIcons').health(guild)),
+    safe('Channels and moderation', () => checkFeatures(guild)),
     safe('Server statistics',()=>require('./serverStats').health(guild)),
     safe('Scheduled polls',()=>{const waiting=require('./polls').list(guild.id,{open:true}).filter(p=>p.pending&&p.lastError);return waiting.length?waiting.map(p=>item('warn',`Scheduled poll #${p.id} will retry: ${p.lastError}`)):[item('ok','No failed scheduled poll posts.')];}),
     safe('Levels and self roles', () => checkLevels(guild)),
@@ -392,6 +441,7 @@ function toText(result) {
 
 // Start-up: problems are posted in the server logs, once per set of problems, so a healthy server stays quiet.
 async function reportOnStart(guild) {
+  await prepare(guild);
   const result = run(guild);
   const problems = result.sections.flatMap(s => s.items.filter(i => i.level !== 'ok').map(i => `${s.title}:${i.text}`));
   const hash = crypto.createHash('sha1').update(problems.join('|')).digest('hex').slice(0, 12);
@@ -399,10 +449,10 @@ async function reportOnStart(guild) {
   const key = `HEALTH_SEEN_${guild.id}`;
   if (problems.length && seen[key] !== hash) {
     const ch = await require('./incidents').securityChannel(guild).catch(() => null);
-    if (ch) { const embed=toEmbed(guild.client,result,{problemsOnly:true}); await require('./serverlogs').sign(guild,embed,guild.client.user); await ch.send({embeds:[embed]}).catch(()=>{}); }
+    if (ch) { const embed=toEmbed(guild.client,result,{problemsOnly:true}); await require('./serverlogs').sign(guild,embed,guild.client.user,{group:'health',kind:'Health Check',type:'Health Check'}); await ch.send({embeds:[embed]}).catch(()=>{}); }
   }
   if (seen[key] !== hash) require('./protect').setSetting(key, problems.length ? hash : '');
   return `Health check: ${verdict(result)}${result.fail || result.warn ? ' Run /healthcheck in Discord for the list.' : ''}`;
 }
 
-module.exports = { checkCommands, run, toEmbed, toText, verdict, reportOnStart, checkStorage, checkPermissions, checkRoles, checkVerification, checkChannels, checkLogs, checkLevels, checkProfile, checkRecovery };
+module.exports = { checkCommands, checkFeatures, prepare, run, toEmbed, toText, verdict, reportOnStart, checkStorage, checkPermissions, checkRoles, checkVerification, checkChannels, checkLogs, checkLevels, checkProfile, checkRecovery };

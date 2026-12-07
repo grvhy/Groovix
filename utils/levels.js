@@ -12,7 +12,7 @@
 //  - Roles, badge emojis and role icons a server does not have yet are made by the bot. Starting the level
 //    system never adds anyone to a level role or removes anyone from one.
 const path = require('path');
-const { PermissionsBitField, ChannelType } = require('discord.js');
+const { PermissionsBitField, ChannelType, EmbedBuilder } = require('discord.js');
 const store = require('./store');
 
 const P = PermissionsBitField.Flags;
@@ -27,19 +27,18 @@ const ids = text => String(text || '').split(',').map(s => s.trim()).filter(Bool
 const enabled = () => env('LEVELS', 'on').toLowerCase() !== 'off';
 // Older host configurations sometimes pointed level-up messages at the Arcane import/history channel.
 // Keep that channel for history only; send new announcements to Groovix-Levels.
-const channelId = () => { const id=env('LEVELS_CHANNEL_ID','100000000000147000'); return id==='100000000000088000' ? '100000000000147000' : id; };
-const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000149000');
-const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000148000');
-const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000088000');
+const channelId = () => { const id=env('LEVELS_CHANNEL_ID','100000000000149000'); return id==='100000000000090000' ? '100000000000149000' : id; };
+const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000151000');
+const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000150000');
+const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000090000');
 const xpMin = () => Math.max(1, Math.round(number('LEVEL_XP_MIN', 15)));
 const xpMax = () => Math.max(xpMin(), Math.round(number('LEVEL_XP_MAX', 25)));
 const cooldownMs = () => number('LEVEL_XP_COOLDOWN_SECONDS', 60) * 1000;
 const boostWeekday = () => Math.max(1, number('LEVEL_BOOST_WEEKDAY', 1.5));
 const boostWeekend = () => Math.max(1, number('LEVEL_BOOST_WEEKEND', 2.5));
-const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000059000>');
-const SIREN = () => env('LEVEL_UP_END_EMOJI', '<a:siren:100000000000056000>');
+const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000061000>');
 // Channels where writing earns nothing: the spam trap, the verify channel and anything listed in .env.
-const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000087000'), env('VERIFY_CHANNEL_ID', '100000000000050000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
+const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000089000'), env('VERIFY_CHANNEL_ID', '100000000000052000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
 
 // ---- the maths: level L needs 50 x L x L XP in total (level 5 = 1,250, level 100 = 500,000) ----
 const xpFor = level => 50 * level * level;
@@ -70,7 +69,7 @@ function flush() {
   if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
   if (!data || !data.unsaved) return;
   delete data.unsaved;
-  try { store.write(STORE, data); } catch (error) { data.unsaved = true; try { require('./logger').xeonLog('WARN', `Levels could not be saved: ${error.message}`); } catch { /* no logger */ } }
+  try { store.write(STORE, data); } catch (error) { data.unsaved = true; try { require('./logger').botLog('WARN', `Levels could not be saved: ${error.message}`); } catch { /* no logger */ } }
 }
 // Chat can be busy, so XP is written to disk a few seconds after it changes (and always when the bot stops).
 function save({ now = false } = {}) {
@@ -253,6 +252,46 @@ async function ensureEmojis(guild) {
   }
   return { added, own, failed };
 }
+// The pictures of the bot-made badges (levels 80 to 100) were redrawn in v1.6.3 to match levels 5 to 75. This swaps
+// the old pictures for the new ones, once: the badge emoji the bot made (in the server or in its own collection)
+// and the role icon. Only pictures are touched: nobody is added to or removed from a role.
+const BADGE_SET = '1.6.3';
+async function refreshBadges(guild) {
+  const d = load();
+  if (!d.badgeSets || typeof d.badgeSets !== 'object') d.badgeSets = {};
+  // No levels saved yet means no older version ever ran here: every picture was just made from the new files.
+  if (!d.badgeSets[guild.id] && !Object.keys(d.users || {}).length) { d.badgeSets[guild.id] = { set: BADGE_SET }; save(); return { done: [], failed: [], skipped: true }; }
+  const seen = d.badgeSets[guild.id] || {};
+  if (seen.set === BADGE_SET || (seen.tries || 0) >= 5) return { done: [], failed: [], skipped: true };
+  const done = []; const failed = [];
+  const manager = guild.client?.application?.emojis;
+  if (manager && typeof manager.fetch === 'function') { try { await manager.fetch(); emojisListed = true; } catch { /* use what is in memory */ } }
+  const me = guild.client.user.id;
+  for (const tier of TIERS.filter(t => !t.emoji)) {
+    try {
+      const own = manager?.cache?.find?.(e => e.name === appEmojiName(tier));
+      if (own && typeof manager.delete === 'function' && typeof manager.create === 'function') {
+        await manager.delete(own.id);
+        await manager.create({ attachment: badgeFile(tier), name: appEmojiName(tier) });
+      }
+      const inGuild = guild.emojis?.cache?.find?.(e => e.name === tier.emojiName);
+      if (inGuild && guild.members.me?.permissions?.has(P.ManageGuildExpressions)) {
+        // Only an emoji this bot uploaded is replaced; one a person uploaded is theirs to keep.
+        const author = inGuild.author || (typeof inGuild.fetchAuthor === 'function' ? await inGuild.fetchAuthor().catch(() => null) : null);
+        if (author && author.id === me) {
+          await inGuild.delete('Groovix level badge: new picture');
+          await guild.emojis.create({ attachment: badgeFile(tier), name: tier.emojiName, reason: 'Groovix level badge: new picture' });
+        }
+      }
+      const role = roleFor(tier, guild);
+      if (role && guild.features?.includes?.('ROLE_ICONS') && canGive(guild, role) && typeof role.setIcon === 'function') await role.setIcon(badgeFile(tier), 'Groovix level badge: new picture');
+      done.push(tier.level);
+    } catch (error) { failed.push(`Level ${tier.level}: ${error.message}`); }
+  }
+  d.badgeSets[guild.id] = failed.length ? { tries: (seen.tries || 0) + 1 } : { set: BADGE_SET };
+  save();
+  return { done, failed, skipped: false };
+}
 // Puts the badge picture on each level role as its role icon (servers with role icons: boost Level 2 and up).
 // Only the icon is touched: nobody is added to or removed from a role. With all = false, roles that already
 // have an icon are left as they are.
@@ -330,23 +369,29 @@ function nextLine() {
   save();
   return items[index];
 }
+// The level-up message is an embed: logo, the line, and on a new colour tier the badge and the role underneath.
+// The member is mentioned inside the embed, the colour is their tier's, and the footer is "Groovix | Levels | time".
 async function announce(guild, member, level, tierChanged) {
   const ch = guild.channels.cache.get(channelId());
   if (!ch || !ch.isTextBased?.()) { delivery.error='Groovix-Levels channel is missing or not a text channel.'; delivery.at=Date.now(); return false; }
   const tier = tierFor(level);
-  let text = `${LOGO()}︱${nextLine().replaceAll('{user}', `<@${member.id}>`).replaceAll('{level}', String(level))} ${SIREN()}`;
+  let text = `${LOGO()}︱${nextLine().replaceAll('{user}', `<@${member.id}>`).replaceAll('{level}', String(level))}`;
   if (tierChanged && tier) {
     const role = roleFor(tier, guild);
-    text += `\n${emojiFor(tier, guild) || '🎨'} New name colour: ${role ? `<@&${role.id}>` : `**${tier.name}**`}`;
+    text += `\n${`${emojiFor(tier, guild)} New name colour:`.trim()} ${role ? `<@&${role.id}>` : `**${tier.name}**`}`;
   }
   try { text = (await require('./emojis').resolveForSend(text, guild)).text; } catch { /* post it as written */ }
-  return ch.send({ content: text, allowedMentions: { users: [member.id] } }).then(() => {delivery.error='';return true;}).catch(e=>{delivery.error=String(e.message);delivery.at=Date.now();return false;});
+  const embed = new EmbedBuilder().setColor(tier ? parseInt(tier.color.slice(1), 16) : 0x5865f2).setDescription(text.slice(0, 4000));
+  try { const avatar = member.displayAvatarURL?.({ size: 128 }) || member.user?.displayAvatarURL?.({ size: 128 }); if (avatar) embed.setThumbnail(avatar); } catch { /* no picture */ }
+  try { embed.setFooter(require('./branding').footer(guild.client, 'Levels')).setTimestamp(); } catch { /* posted without a footer */ }
+  return ch.send({ embeds: [embed], allowedMentions: { parse: [] } }).then(() => {delivery.error='';return true;}).catch(e=>{delivery.error=String(e.message);delivery.at=Date.now();return false;});
 }
 
 // ---- a message was sent ----
 const lastGain = new Map();
 async function onMessage(message, { now = Date.now(), random = Math.random } = {}) {
   if (!enabled() || !message.guild || !message.author || message.author.bot || message.webhookId || message.system) return null;
+  countMessage(message); // every message counts towards the Messages leaderboard, XP or not
   if (ignoredChannels().has(message.channelId)) return null;
   const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
   if (!member || isOut(member)) return null;
@@ -355,7 +400,7 @@ async function onMessage(message, { now = Date.now(), random = Math.random } = {
   lastGain.set(key, now);
   if (lastGain.size > 20000) for (const [k, at] of lastGain) if (now - at > cooldownMs()) lastGain.delete(k);
   const base = xpMin() + Math.floor(random() * (xpMax() - xpMin() + 1));
-  const result = addXp(member.id, base * multiplier(member, now), { message: true, now });
+  const result = addXp(member.id, base * multiplier(member, now), { now });
   if (result.after > result.before) await levelUp(member, result.before, result.after);
   return result;
 }
@@ -363,6 +408,89 @@ async function levelUp(member, before, after, { quiet = false } = {}) {
   const tierChanged = (tierFor(after) || {}).level !== (tierFor(before) || {}).level;
   try { if (tierChanged) await syncRoles(member, after); } catch { /* the message is still posted */ }
   if (!quiet) await announce(member.guild, member, after, tierChanged && !!tierFor(after));
+}
+
+// ---- message counts ----
+// The Messages leaderboard counts every message a member sends. New messages are counted as they arrive; the
+// messages already in the server are counted once by reading the history of every channel the bot can read
+// (countHistory), a page at a time in the background. Progress is saved, so a restart carries on where it stopped.
+function scanFor(guildId) {
+  const d = load();
+  if (!d.msgScan || typeof d.msgScan !== 'object') d.msgScan = {};
+  return d.msgScan[guildId] || null;
+}
+function countMessage(message) {
+  try {
+    const id = message.author.id;
+    const r = record(id, { create: true });
+    r.msgs = (r.msgs || 0) + 1;
+    const scan = scanFor(message.guild.id);
+    if (scan && !scan.done) scan.live[id] = (scan.live[id] || 0) + 1; // sent while the history is still being read
+    save();
+  } catch { /* a count is never worth stopping a message for */ }
+}
+const snowflake = ms => String((BigInt(ms) - 1420070400000n) << 22n);
+const pauseFor = ms => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (t.unref) t.unref(); });
+const scanning = new Set();
+// Reads the history and sets every member's message count to: messages found + messages sent since the read began.
+// options: restart (count again from scratch), pause (ms between pages), maxPages (stop early; carries on next time)
+async function countHistory(guild, { restart = false, pause = 1000, maxPages = Infinity } = {}) {
+  if (scanning.has(guild.id)) return { busy: true };
+  const d = load();
+  if (!d.msgScan || typeof d.msgScan !== 'object') d.msgScan = {};
+  let scan = d.msgScan[guild.id];
+  if (restart || !scan || typeof scan !== 'object') {
+    scan = d.msgScan[guild.id] = { startId: snowflake(Date.now()), startedAt: Date.now(), channels: {}, counts: {}, live: {}, pages: 0, messages: 0, skipped: 0, done: false };
+    save({ now: true });
+  }
+  if (scan.done) return { done: true, already: true, messages: scan.messages, members: scan.members || 0, skipped: scan.skipped || 0 };
+  scanning.add(guild.id);
+  let pages = 0;
+  try {
+    const me = guild.members.me;
+    const readable = (ch) => { try { const p = ch.permissionsFor(me); return !!p && p.has(P.ViewChannel) && p.has(P.ReadMessageHistory); } catch { return false; } };
+    const list = [...guild.channels.cache.values()].filter(ch => ch.isTextBased?.() && !ch.isThread?.() && typeof ch.messages?.fetch === 'function');
+    try { const active = await guild.channels.fetchActiveThreads(); for (const t of active.threads.values()) list.push(t); } catch { /* threads are a bonus */ }
+    for (const ch of list) {
+      const c = scan.channels[ch.id] || (scan.channels[ch.id] = { before: scan.startId, done: false });
+      if (c.done) continue;
+      if (!readable(ch)) { c.done = true; c.skipped = true; continue; }
+      while (!c.done) {
+        if (pages >= maxPages) { save(); return { done: false, paused: true, messages: scan.messages }; }
+        const page = await ch.messages.fetch({ limit: 100, before: c.before }).catch(() => null);
+        if (!page) { c.done = true; c.skipped = true; break; }
+        let oldest = null;
+        for (const m of page.values()) {
+          if (!oldest || BigInt(m.id) < BigInt(oldest)) oldest = m.id;
+          if (!m.author || m.author.bot || m.webhookId || m.system) continue;
+          scan.counts[m.author.id] = (scan.counts[m.author.id] || 0) + 1;
+          scan.messages++;
+        }
+        if (oldest) c.before = oldest;
+        if (page.size < 100) c.done = true;
+        pages++; scan.pages++;
+        if (scan.pages % 20 === 0) save();
+        if (!c.done && pause > 0) await pauseFor(pause);
+      }
+    }
+    // Finished: the history plus everything sent since the read began is each member's total.
+    for (const id of new Set([...Object.keys(scan.counts), ...Object.keys(scan.live)])) {
+      record(id, { create: true }).msgs = (scan.counts[id] || 0) + (scan.live[id] || 0);
+    }
+    scan.skipped = Object.values(scan.channels).filter(c => c.skipped).length;
+    scan.members = Object.keys(scan.counts).length;
+    scan.done = true; scan.finishedAt = Date.now();
+    delete scan.counts; delete scan.live; delete scan.channels;
+    save({ now: true });
+    return { done: true, messages: scan.messages, members: scan.members, skipped: scan.skipped };
+  } finally { scanning.delete(guild.id); }
+}
+// For /leveladmin messages and /healthcheck.
+function historyStatus(guild) {
+  const scan = scanFor(guild.id);
+  if (!scan) return { state: 'not started' };
+  if (scan.done) return { state: 'done', messages: scan.messages, members: scan.members || 0, skipped: scan.skipped || 0, finishedAt: scan.finishedAt };
+  return { state: scanning.has(guild.id) ? 'reading' : 'paused', messages: scan.messages, pages: scan.pages, channelsDone: Object.values(scan.channels || {}).filter(c => c.done).length };
 }
 
 // ---- leaderboards ----
@@ -515,7 +643,7 @@ const clearCooldowns = () => lastGain.clear();
 module.exports = {
   TIERS, MAX_LEVEL, BOARDS, enabled, channelId, roadmapChannelId, leaderboardChannelId, importChannelId, xpMin, xpMax, cooldownMs, boostWeekday, boostWeekend,
   xpFor, levelOf, tierFor, nextTier, roleName, profile, addXp, setLevel, reset, flush, takeBoardDirty, markBoardDirty, boardDrawn, boardStatus, periodKeys,
-  isWeekend, isBooster, multiplier, exemptRole, isOut, setOut, roleFor, emojiFor, usableEmoji, ensureEmojis, ensureIcons, ensureRoles, colorsFor, canGive, syncRoles, syncAll,
-  delivery, announce, onMessage, levelUp, board, rankOf, parseLevelUps, importLevels, size, clearCooldowns,
+  isWeekend, isBooster, multiplier, exemptRole, isOut, setOut, roleFor, emojiFor, usableEmoji, ensureEmojis, refreshBadges, ensureIcons, ensureRoles, colorsFor, canGive, syncRoles, syncAll,
+  delivery, announce, onMessage, countMessage, countHistory, historyStatus, levelUp, board, rankOf, parseLevelUps, importLevels, size, clearCooldowns,
   lines, nextLine, addReaction, setReactions, onReaction, parseReactionCounts, importReactions,
 };

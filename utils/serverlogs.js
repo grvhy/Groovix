@@ -32,7 +32,7 @@ const GROUPS = {
 const SECURITY_HOLDS = ['Anti-Nuke', 'Anti-Raid', 'Anti-Bot', 'Anti-Spam', 'Spam Trap', 'Moderation'];
 
 const enabled = () => (process.env.SERVER_LOGS || 'on').trim().toLowerCase() !== 'off';
-const categoryId = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000051000').trim();
+const categoryId = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000053000').trim();
 const cut = (text, max = 1000) => { const s = String(text ?? ''); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
 const who = user => (user ? `<@${user.id}> (${user.tag || user.username || 'unknown'})\n\`${user.id}\`` : 'Unknown');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -118,7 +118,7 @@ function allowed(ch) {
 }
 
 
-// Every log uses the actor's avatar and name, an event number from the existing incident counter and the time.
+// Every log uses the actor's avatar and name, its own event number and the time.
 const actors = new WeakMap();
 const strip = t => String(t || '').replace(/<a?:\w+:\d+>|[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\p{Emoji_Modifier}]/gu,'').trim();
 const box = t => String(t || '').replace(/(?<![`<@#&:/=\w])(\d{17,20})(?![`>\w])/g,'`$1`');
@@ -128,10 +128,21 @@ function actorFrom(embed) {
   }
   return null;
 }
-async function sign(guild,embed,actor=null,number=null) {
+// What the entry is about: every member mentioned in it.
+function mentioned(data) {
+  const text = [data.description || '', ...(data.fields || []).map(f => f.value || '')].join('\n');
+  return [...text.matchAll(/<@!?(\d{5,20})>/g)].map(m => m[1]);
+}
+// Finishes one log entry: clean headline, IDs in code boxes, and a footer with the avatar and name of whoever did
+// it, followed by this entry's own number ("Timeout Event #004"). Every kind of entry counts separately in each log
+// (utils/logbook.js). `opts`: group, kind, command, action, incident (the incident ID), type (to name it outright).
+// A plain number is still accepted and used as the event number (older callers).
+async function sign(guild,embed,actor=null,opts=null) {
   try {
-    const n=number ?? require('./incidents').nextEvent();
+    const logbook=require('./logbook');
+    const o=opts && typeof opts==='object' ? opts : {};
     const data=embed.data;
+    const rawTitle=data.title||'';
     if (data.title) embed.setTitle(strip(data.title)||'Event');
     if (data.description) embed.setDescription(box(data.description).slice(0,4096));
     if (data.fields) embed.setFields(data.fields.map(f=>({name:strip(f.name)||'Details',value:box(f.value)||'—',inline:f.inline})));
@@ -140,11 +151,19 @@ async function sign(guild,embed,actor=null,number=null) {
     if (!person && id!==guild.client.user.id && guild.client.users?.fetch) person=await guild.client.users.fetch(id).catch(()=>null);
     if (!person && id===guild.client.user.id) person=guild.client.user;
     const who=require('./branding').look(person,{name:id===guild.client.user.id ? 'Groovix' : `Unknown (${id})`});
-    embed.setFooter({text:`@${who.name.replace(/^@+/,'')} | Event #${String(n).padStart(3,'0')}`, ...(who.avatar ? {iconURL:who.avatar} : {})});
+    const group=o.group||'log';
+    const type=o.type||logbook.typeFor({group,kind:o.kind,title:strip(rawTitle),action:o.action,command:o.command});
+    const n=typeof opts==='number' ? opts : logbook.next(group,type);
+    embed.setFooter({text:`@${who.name.replace(/^@+/,'')} | ${logbook.label(type,n)}`, ...(who.avatar ? {iconURL:who.avatar} : {})});
     if (!data.timestamp) embed.setTimestamp();
+    const item=logbook.record({guildId:guild.id,group,type,n,command:o.command||null,by:id,users:[...(o.users||[]),...mentioned(embed.data)],title:strip(rawTitle),incident:o.incident||null});
+    if (item) entries.set(embed,item);
     return n;
   } catch { return null; } // logging must never throw
 }
+// Call after the entry is posted, so /logs search can link to the message.
+const entries = new WeakMap();
+function sent(embed,message) { try { require('./logbook').sent(entries.get(embed),message); } catch { /* not fatal */ } return message; }
 
 // Posts one entry. `kind` is the name shown in the footer ("Groovix | <kind> Logs").
 async function post(guild, group, kind, embed, extra = {}) {
@@ -152,9 +171,9 @@ async function post(guild, group, kind, embed, extra = {}) {
     if (!enabled() || !guild) return null;
     const ch = await channelFor(guild, group);
     if (!ch || !allowed(ch)) return null;
-    await sign(guild,embed,extra.actor||null);
+    await sign(guild,embed,extra.actor||null,{group,kind,command:extra.command||null,type:extra.type||null,users:extra.users||[]});
     if (!embed.data.timestamp) embed.setTimestamp();
-    return await ch.send({ embeds: [embed], files: extra.files, allowedMentions: { parse: [] } });
+    return sent(embed,await ch.send({ embeds: [embed], files: extra.files, allowedMentions: { parse: [] } }));
   } catch { return null; }
 }
 
@@ -213,6 +232,8 @@ const CHANNEL_TYPES = { 0: 'Text', 2: 'Voice', 4: 'Category', 5: 'Announcement',
 const typeName = ch => CHANNEL_TYPES[ch.type] || 'Channel';
 const diff = (list, label, a, b, show = v => v) => { if (a !== b && !(a == null && b == null)) list.push(`**${label}:** ${cut(show(a) ?? 'none', 300) || 'none'} ➜ ${cut(show(b) ?? 'none', 300) || 'none'}`); };
 const permNames = bits => bits.map(n => n.replace(/([a-z])([A-Z])/g, '$1 $2')).join(', ');
+
+const statusSeen = new Map(); // userId -> time of their last logged status change
 
 // ----- the handlers -----
 const H = {
@@ -286,15 +307,33 @@ const H = {
     diff(changes, 'Username', before.username, after.username);
     diff(changes, 'Display name', before.globalName, after.globalName);
     const avatar = before.avatar !== after.avatar;
+    // Discord only sends the banner with some updates, so it is compared only when both sides are known.
+    const banner = before.banner !== undefined && after.banner !== undefined && (before.banner || null) !== (after.banner || null);
+    if (banner) changes.push(`**Banner:** ${after.banner ? 'a new profile banner was set' : 'the profile banner was removed'}`);
     if (!changes.length && !avatar) return null;
     for (const guild of after.client.guilds.cache.values()) {
       if (!guild.members.cache.has(after.id)) continue;
-      const e = entry(AMBER, avatar && !changes.length ? '🖼️ Avatar changed' : '✏️ Profile changed', changes.join('\n')).setThumbnail(after.displayAvatarURL({ size: 256 }));
+      const e = entry(AMBER, avatar && !changes.length ? 'Avatar changed' : banner && changes.length === 1 && !avatar ? 'Banner changed' : 'Profile changed', changes.join('\n')).setThumbnail(after.displayAvatarURL({ size: 256 }));
       field(e, 'User', who(after));
       if (avatar) field(e, 'Avatar', 'New avatar shown on the right');
       await post(guild, 'members', 'User', e);
     }
     return null;
+  },
+  // The custom status line (the bubble over the avatar). Online, idle and games are not logged.
+  async [Events.PresenceUpdate](before, after) {
+    const guild = after?.guild; const user = after?.user || after?.member?.user;
+    if (!guild || !user || user.bot || !before) return null;
+    const text = p => { const a = (p.activities || []).find(x => x.type === 4); return a ? [a.emoji && !a.emoji.id ? a.emoji.name : '', a.state || ''].filter(Boolean).join(' ').trim() : ''; };
+    const was = text(before); const now = text(after);
+    if (was === now) return null;
+    const last = statusSeen.get(user.id) || 0;
+    if (Date.now() - last < 60000) return null; // one entry a minute per person is plenty
+    statusSeen.set(user.id, Date.now());
+    if (statusSeen.size > 5000) statusSeen.clear();
+    const e = entry(AMBER, 'Status changed').setThumbnail(user.displayAvatarURL({ size: 128 }));
+    field(e, 'User', who(user)); field(e, 'Before', cut(was, 300) || 'none'); field(e, 'After', cut(now, 300) || 'none');
+    return post(guild, 'members', 'User', e, { actor: user });
   },
 
   async [Events.GuildRoleCreate](role) {
@@ -610,7 +649,7 @@ async function logCommand(interaction, failed = false) {
     const staff = interaction.memberPermissions?.has(P.ManageMessages);
     const e = entry(failed ? RED : staff ? BLUE : 0x99aab5, `${failed ? '⚠️' : '⌨️'} /${interaction.commandName}${failed ? ' (failed)' : ''}`, parts.length ? cut(`\`/${interaction.commandName}\` ${parts.join(' · ')}`, 2000) : null);
     field(e, 'By', who(interaction.user)); field(e, 'Channel', interaction.channelId ? `<#${interaction.channelId}>` : null); field(e, 'Access', staff ? 'Staff' : 'Member');
-    return await post(interaction.guild, 'commands', 'Admin Command', e,{actor:interaction.member||interaction.user});
+    return await post(interaction.guild, 'commands', 'Admin Command', e,{actor:interaction.member||interaction.user,command:interaction.commandName});
   } catch { return null; }
 }
 
@@ -628,4 +667,4 @@ function attach(client) {
   return n;
 }
 
-module.exports = { sign, strip, box, GROUPS, SECURITY_HOLDS, enabled, categoryId, inLogs, channelFor, ensureChannels, status, post, entry, field, who, logCommand, attach, handlers: H };
+module.exports = { sign, sent, strip, box, GROUPS, SECURITY_HOLDS, enabled, categoryId, inLogs, channelFor, ensureChannels, status, post, entry, field, who, logCommand, attach, handlers: H };

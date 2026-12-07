@@ -7,8 +7,8 @@
       "emojiName": "Slate",
       "color": "#6B6F76",
       "phrase": "a slate",
-      "roleId": "100000000000089000",
-      "emoji": "<:Slate:100000000000109000>"
+      "roleId": "100000000000091000",
+      "emoji": "<:Slate:100000000000111000>"
     },
     {
       "level": 10,
@@ -16,8 +16,8 @@
       "emojiName": "Ash",
       "color": "#8C9096",
       "phrase": "an ash",
-      "roleId": "100000000000090000",
-      "emoji": "<:Ash:100000000000110000>"
+      "roleId": "100000000000092000",
+      "emoji": "<:Ash:100000000000112000>"
     },
     {
       "level": 15,
@@ -25,8 +25,8 @@
       "emojiName": "Stone",
       "color": "#A39382",
       "phrase": "a stone",
-      "roleId": "100000000000091000",
-      "emoji": "<:Stone:100000000000111000>"
+      "roleId": "100000000000093000",
+      "emoji": "<:Stone:100000000000113000>"
     },
     {
       "level": 20,
@@ -34,8 +34,8 @@
       "emojiName": "Bronze",
       "color": "#A8733A",
       "phrase": "a bronze",
-      "roleId": "100000000000092000",
-      "emoji": "<:Bronze:100000000000112000>"
+      "roleId": "100000000000094000",
+      "emoji": "<:Bronze:100000000000114000>"
     },
     {
       "level": 25,
@@ -43,8 +43,8 @@
       "emojiName": "Copper",
       "color": "#C9773A",
       "phrase": "a copper",
-      "roleId": "100000000000093000",
-      "emoji": "<:Copper:100000000000113000>"
+      "roleId": "100000000000095000",
+      "emoji": "<:Copper:100000000000115000>"
     },
     {
       "level": 30,
@@ -52,8 +52,8 @@
       "emojiName": "Silver",
       "color": "#C3CBD4",
       "phrase": "a silver",
-      "roleId": "100000000000094000",
-      "emoji": "<:Silver:100000000000114000>"
+      "roleId": "100000000000096000",
+      "emoji": "<:Silver:100000000000116000>"
     },
     {
       "level": 35,
@@ -61,8 +61,8 @@
       "emojiName": "Jade",
       "color": "#3E9E6E",
       "phrase": "a jade",
-      "roleId": "100000000000095000",
-      "emoji": "<:Jade:100000000000115000>"
+      "roleId": "100000000000097000",
+      "emoji": "<:Jade:100000000000117000>"
     },
     {
       "level": 40,
@@ -70,8 +70,8 @@
       "emojiName": "Emerald",
       "color": "#22C46E",
       "phrase": "an emerald",
-      "roleId": "100000000000096000",
-      "emoji": "<:Emerald:100000000000116000>"
+      "roleId": "100000000000098000",
+      "emoji": "<:Emerald:100000000000118000>"
     },
     {
       "level": 45,
@@ -79,8 +79,8 @@
       "emojiName": "Gold",
       "color": "#FFC21F",
       "phrase": "a gold",
-      "roleId": "100000000000097000",
-      "emoji": "<:Gold:100000000000117000>"
+      "roleId": "100000000000099000",
+      "emoji": "<:Gold:100000000000119000>"
     },
     {
       "level": 50,
@@ -88,8 +88,8 @@
       "emojiName": "Sapphire",
       "color": "#2E7BFF",
       "phrase": "a sapphire",
-      "roleId": "100000000000098000",
-      "emoji": "<:Sapphire:100000000000118000>"
+      "roleId": "100000000000100000",
+      "emoji": "<:Sapphire:100000000000120000>"
     },
     {
       "level": 55,
@@ -97,8 +97,8 @@
       "emojiName": "Azure",
       "color": "#33B5FF",
       "phrase": "an azure",
-      "roleId": "100000000000099000",
-      "emoji": "<:Azure:100000000000119000>"
+      "roleId": "100000000000101000",
+      "emoji": "<:Azure:100000000000121000>"
     },
     {
       "level": 60,
@@ -106,8 +106,8 @@
       "emojiName": "Amethyst",
       "color": "#8B5CFF",
       "phrase": "an amethyst",
-      "roleId": "100000000000100000",
-      "emoji": "<:Amethyst:100000000000120000>"
+      "roleId": "100000000000102000",
+      "emoji": "<:Amethyst:100000000000122000>"
     },
     {
       "level": 65,
@@ -115,8 +115,8 @@
       "emojiName": "Violet",
       "color": "#C24DFF",
       "phrase": "a violet",
-      "roleId": "100000000000101000",
-      "emoji": "<:Violet:100000000000121000>"
+      "roleId": "100000000000103000",
+      "emoji": "<:Violet:100000000000123000>"
     },
     {
       "level": 70,
@@ -124,8 +124,8 @@
       "emojiName": "Rose",
       "color": "#FF45C8",
       "phrase": "a neon rose",
-      "roleId": "100000000000102000",
-      "emoji": "<:Rose:100000000000122000>"
+      "roleId": "100000000000104000",
+      "emoji": "<:Rose:100000000000124000>"
     },
     {
       "level": 75,
@@ -133,8 +133,8 @@
       "emojiName": "Prism",
       "color": "#5CFFF4",
       "phrase": "a prism",
-      "roleId": "100000000000103000",
-      "emoji": "<:Prism:100000000000123000>"
+      "roleId": "100000000000105000",
+      "emoji": "<:Prism:100000000000125000>"
     },
     {
       "level": 80,

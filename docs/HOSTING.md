@@ -1,7 +1,6 @@
 # Running this bot 24/7 on a bot hosting service
 
-Groovix started from Nexus LITE by Xeon (https://github.com/Avexiis/Nexus_LITE) and has grown well beyond it.
-This guide covers hosting and every feature added since.
+This folder is the Groovix bot by grvhy.
 
 ## What you need
 - An account on any Discord bot hosting service that supports **Node.js 20 or newer**.
@@ -12,7 +11,7 @@ This guide covers hosting and every feature added since.
 ## Steps
 1. Create a Node.js server on the hosting site.
 2. Upload this zip and unpack it so `index.js` and `package.json` sit in the main folder.
-3. Rename `.env.example` to `.env` and replace `paste_your_bot_token_here` with your token.
+3. Rename `.env.example` to `.env` and replace `paste_your_bot_token_here` and `paste_your_client_secret_here` with your own.
    (If the host has an "Environment Variables" page, you can enter the same names and values there instead.)
 4. Set the start file / start command to `index.js` (or `npm start`). Most hosts install packages
    automatically; if not, run `npm install` once in the host's console.
@@ -24,7 +23,6 @@ This guide covers hosting and every feature added since.
   Message Content Intent. The bot will not start without them.
 - Tickets are created as private channels in the Support/Tickets category. Closed tickets are noted
   in the Ticket-Log channel.
-- The original author tested Nexus LITE on Windows only; see README.MD.
 
 ## Status line
 The bot's profile shows a rotating line. See "Status and bio (v1.5.7)" below.
@@ -122,7 +120,7 @@ Commands (staff and hosters):
 How it works:
 - One open ticket per member; members with the Ticket Blacklist role cannot open tickets.
 - Channels are named like `oldgen-groovhy-0001`, `nextgen-groovhy-0001` and `support-groovhy-0001` in the Services category (since v1.5.6; open tickets with the old long names are renamed on start). The number is saved in `storage/tickets.json` (since v1.4.0) and survives restarts and updates.
-- The Order Card in each ticket has Claim / Unclaim, Set Gamertag / Details, Close and Pending / In Progress / Completed buttons.
+- The Order Card in each ticket has Claim / Unclaim, Set Username / Details, Close and Pending / In Progress / Completed buttons.
 - Only staff and hosters can close. Close → confirm → pick a reason (Order Completed, No Response, Cancelled).
 - Closed tickets become `closed-0001`; the creator can read but not type. Buttons: Transcript, Open, Delete (5-second countdown).
 - Transcripts (HTML) go only to # 📕 | Ticket-Transcript, never to DMs.
@@ -162,7 +160,7 @@ How it works:
   From then on they stay.
 
 **Groovix Shield spam trap**
-- Channel `100000000000087000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+- Channel `100000000000089000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
   with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
 - Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
   posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
@@ -233,7 +231,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000127000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000129000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -275,7 +273,7 @@ Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
 ## v1.5.3: server rules message
 
-- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000041000` from `.env.example` to your
+- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000042000` from `.env.example` to your
   existing `.env`; if you leave it out, the bot still uses that channel by default.
 - On start, Groovix keeps one clean rules message in the rules channel. It contains two matching embeds so all
   twelve rules and the reminder fit Discord's limits. Ticket and vouch channel names are clickable.
@@ -512,7 +510,7 @@ read by another bot: where a number is off, `/leveladmin reactions user count` s
 the Developer Portal for this.
 
 **Level-up messages.** 100 lines in `data/levelup-messages.json`, used in turn. `{user}` is the member and `{level}` the
-new level; the logo goes in front and the siren at the end.
+new level; the logo goes in front. Since v1.6.3 the message is an embed and has no siren.
 
 **Notices.** The Xbox Enforcement Notice is posted in its thread (`XBOX_NOTICE_THREAD_ID`) and the vouch reminder in the
 updates channel (`SERVER_UPDATES_CHANNEL_ID`). Each is posted once, without a ping (only `/notice post ping:True` pings `NOTICE_PING_ROLE_ID`), and
@@ -599,7 +597,7 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   Server Members Intent and Manage Channels. Names update within six minutes; unchanged names are not edited.
   Disable the old statistics bot's renaming so the two bots do not fight over channel names.
 - **Levels** uses all 100 distinct lines already included in v1.6.1, saving its place through restarts. New
-  announcements go to `100000000000147000`; Rankings `100000000000088000` is import history, not a destination.
+  announcements go to `100000000000149000`; Rankings `100000000000090000` is import history, not a destination.
   A legacy `.env` pointing announcements at that history channel is corrected without moving any role members.
   If introducing Groovix levels, run `/leveladmin import` and confirm its preview to carry Arcane progress across;
   the import only raises progress and does not change members' level roles. New messages are posted on an actual
@@ -633,9 +631,9 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   user without Manage Messages still needs a Discord command-permission override to see `/giveaway`; the bot cannot
   change that through its bot token. The health report no longer sends hosters to Integrations.
 
-**Hoster icons:** startup applies Cipher to role `100000000000076000`, xbG to `100000000000077000`,
-and the xbls emoji to XBLX role `100000000000078000`. A read-only Hoster Roles message is kept in
-`100000000000072000`; it does not grant hoster access. Existing role members, permissions, names and colours
+**Hoster icons:** startup applies Cipher to role `100000000000078000`, xbG to `100000000000079000`,
+and the xbls emoji to XBLX role `100000000000080000`. A read-only Hoster Roles message is kept in
+`100000000000074000`; it does not grant hoster access. Existing role members, permissions, names and colours
 stay unchanged. Groovix needs Manage Roles and must sit above these roles; custom role icons require Discord
 role-icon support. If unavailable, the emojis still appear in the message and `/healthcheck` explains why.
 Messages owned by another bot are left alone.
@@ -643,3 +641,52 @@ Messages owned by another bot are left alone.
 These checks use simulated Discord, not live attacks. Keep Groovix above roles it must moderate, enable audit-log
 access, and do not give untrusted bots Administrator; no bot can guarantee protection against the server owner,
 roles above its own, Discord outages or actions it cannot observe.
+
+## v1.6.3: counted logs, log search, cleaner tickets, link and picture rules
+
+**Setting up.** `.env.example` has two lines to fill in, both at the top: `BOT_TOKEN` and `CLIENT_SECRET`. Keep your
+existing `.env` and `storage` folder when you update; the new settings all have working defaults.
+
+**Log counters.** Every kind of log entry counts on its own, in its own log: `Timeout Event #004` is the fourth
+timeout, `/ban Event #012` the twelfth `/ban`. The footer still shows the avatar and name of whoever did it and the
+time. The counts are saved (`storage/logcounters.json`) and are part of the backup, so a restart or an update never
+restarts or skips a number. Security entries also carry an **Incident ID**: that is the number `/incidents view` and
+`/incidents undo` ask for.
+
+**Log search.** `/logs search` filters by event type, slash command, user and time range (`today`, `yesterday`, `7d`,
+`24h`, `01/12/2026`, `01/12/2026 18:30`; UK dates and UK time), with Previous and Next buttons and a link to each
+entry. `/logs counters` lists every count. Admins only. Entries logged before v1.6.3 are searchable where they were
+security incidents; other older entries were never recorded and are not.
+
+**Profile logs.** Avatar, username, display name, nickname, banner and custom status changes are logged as Profile
+events. Discord does not show a member's bio (About Me) to bots, so bio changes cannot be logged.
+
+**Tickets.** No emojis on ticket messages or buttons. `Set Username / Details`, `Manage Ticket`. Only the hoster who
+claimed a ticket, or an Owner, Co-Owner, Admin, Moderator or Ticket Support, can unclaim it.
+
+**Levels.** Level-ups are embeds in Groovix-Levels. Give the Member role View Channel and Read Message History there
+and turn Send Messages off; `/healthcheck` tells you if members can't see it. The badges for levels 80 to 100 were
+redrawn; the bot swaps the pictures once on the first start (emojis it made and the role icons). The leaderboard has a
+Messages top 10: the bot reads the message history once in the background (`/leveladmin messages` shows progress,
+`recount:True` starts again).
+
+**Hoster Roles.** Cipher, xbG, XBLX and Clear Roles buttons under the Hoster Roles message. Hosters only.
+
+**Ticket Support channel.** A member who writes there gets one of 50 replies pointing to their ticket
+(`data/ticket-support-replies.json`), at most one a minute each. Staff and hosters are not answered.
+
+**Links.** A link posted by a member is removed and a warning is shown for 15 seconds (50 lines,
+`data/link-warnings.json`). Nobody is timed out. Left alone: staff, hosters, ticket channels, the GIF picker and
+Discord's own links. `LINK_ALLOWED_DOMAINS`, `LINK_EXEMPT_CHANNEL_IDS` and `LINK_EXEMPT_ROLE_IDS` add exceptions;
+`LINK_GUARD=dodgy` goes back to removing only dangerous links.
+
+**Memes pictures.** An explicit picture in the Memes channel is removed, the member is timed out
+(`MEME_GUARD_TIMEOUT_MINUTES`, 60) and warned in the channel and in private; staff can reverse it with
+`/incidents undo`. The pictures are judged by a picture model that `npm install` adds as an optional package. It
+needs about 500 MB of memory while it checks a picture and a few seconds per picture, runs in its own process and
+closes when idle. On a host that can't run it the bot keeps working and reads only file names and captions;
+`/healthcheck` says which of the two is in use. No model is perfect: it can miss a picture or flag a harmless one,
+which is why the action can be undone. `MEME_GUARD=names` or `off` switches the model off.
+
+**Spam Trap and backup messages.** New Spam Trap wording, redrawn on start. The backup message no longer has an emoji;
+older backups are still read.

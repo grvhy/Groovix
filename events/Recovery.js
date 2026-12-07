@@ -1,7 +1,7 @@
 // The "Approve Groovix" button on the message posted with /recovery post: each member gets a link of their own.
 const { Events } = require('discord.js');
 const Recovery = require('../utils/recovery');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 module.exports = {
   name: Events.InteractionCreate,
@@ -14,7 +14,7 @@ module.exports = {
       return await interaction.reply({ content: 'Press the button below and approve on Discord\'s page. The link is yours alone and works for 30 minutes.',
         components: [Recovery.approvalRow(interaction.client, interaction.user.id, interaction.guildId, 'l')], ...eph });
     } catch (error) {
-      xeonLog('ERROR', `Approval button failed: ${error.message}`);
+      botLog('ERROR', `Approval button failed: ${error.message}`);
       if (!interaction.replied && !interaction.deferred) await interaction.reply({ content: 'Something went wrong. Please press the button again.', flags: 64 }).catch(() => {});
     }
   },

@@ -4,7 +4,7 @@ const path = require('path');
 const axios = require('axios');
 const { PermissionsBitField } = require('discord.js');
 const store = require('./store');
-const { CHANNEL_NAME, MARK, mine } = require('./backup');
+const { CHANNEL_NAME, marked, mine } = require('./backup');
 
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const count = value => Number.isSafeInteger(value) && value >= 0;
@@ -50,7 +50,7 @@ async function checkLatest(guild, { download } = {}) {
   // Backups come through the bot's "Groovix Backup" webhook (older ones were posted by the bot itself). Reading the webhook list changes nothing.
   let hookIds = null;
   try { if (typeof channel.fetchWebhooks === 'function') hookIds = new Set([...(await channel.fetchWebhooks()).values()].filter(hook => hook.owner?.id === guild.client.user.id || hook.applicationId === guild.client.user.id).map(hook => hook.id)); } catch { hookIds = null; }
-  const latest = [...messages.values()].filter(message => mine(message, guild.client.user.id, hookIds) && message.content.startsWith(MARK) && message.attachments.size > 0).sort((a, b) => b.createdTimestamp - a.createdTimestamp)[0];
+  const latest = [...messages.values()].filter(message => mine(message, guild.client.user.id, hookIds) && marked(message.content) && message.attachments.size > 0).sort((a, b) => b.createdTimestamp - a.createdTimestamp)[0];
   if (!latest) return { rows, discordError: 'No bot-authored backup found in the latest 100 messages.' };
   const get = download || (async url => {
     const parsed = new URL(url);

@@ -2,13 +2,13 @@
 // The log channels themselves are created by the start-up steps in StartupSync.js.
 const { Events } = require('discord.js');
 const { attach } = require('../utils/serverlogs');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 module.exports = {
   name: Events.ClientReady,
   once: true,
   execute(client) {
     const n = attach(client);
-    if (n) xeonLog('INFO', `Server logs are watching ${n} kinds of activity.`);
+    if (n) botLog('INFO', `Server logs are watching ${n} kinds of activity.`);
   },
 };

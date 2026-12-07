@@ -12,14 +12,14 @@ const LEGACY = path.join(__dirname, '..', 'data');
 const DIR = (process.env.DATA_DIR || '').trim() ? path.resolve(process.env.DATA_DIR.trim()) : path.join(__dirname, '..', 'storage');
 const BACKUPS = path.join(DIR, 'backups');
 const KEEP_DAYS = 7;
-const NAMES = ['vouches', 'tickets', 'honeypot', 'incidents', 'settings', 'greetings', 'branding', 'webhooks', 'updates', 'counts', 'polls', 'serverlogs', 'rules', 'giveaways', 'emojis', 'levels', 'selfroles', 'notices', 'verifywatch', 'snapshot', 'recoverymap'];
+const NAMES = ['vouches', 'tickets', 'honeypot', 'incidents', 'settings', 'greetings', 'branding', 'webhooks', 'updates', 'counts', 'polls', 'serverlogs', 'rules', 'giveaways', 'emojis', 'levels', 'selfroles', 'notices', 'verifywatch', 'snapshot', 'recoverymap', 'logcounters'];
 
 const changed = new Set(); // names written since the last Discord backup
 const lastBak = new Map(); // name -> time the .bak copy was last refreshed
 const file = name => path.join(DIR, `${name}.json`);
 
 function warn(text) {
-  try { require('./logger').xeonLog('WARN', text); } catch { console.warn(text); }
+  try { require('./logger').botLog('WARN', text); } catch { console.warn(text); }
 }
 function parse(p) {
   const text = fs.readFileSync(p, 'utf8');

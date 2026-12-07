@@ -75,7 +75,7 @@ async function securityChannel(guild) {
   if (creating.has(guild.id)) return creating.get(guild.id);
 
   const job = (async () => {
-    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000051000').trim();
+    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000053000').trim();
     const category = guild.channels.cache.get(categoryId);
     const parent = category && category.type === ChannelType.GuildCategory ? category.id : null;
     let ch = guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === CHANNEL_NAME && (!parent || c.parentId === parent));
@@ -134,9 +134,13 @@ async function logIncident(guild, type, embed, options = {}) {
   save();
   if (options.silent) return item;
   try {
-    await require('./serverlogs').sign(guild,embed,options.by||guild.client.user,item.id);
+    const logs = require('./serverlogs');
+    // The incident ID is what /incidents view and /incidents undo ask for, so it stays on the entry.
+    try { embed.addFields({ name: 'Incident ID', value: `\`${item.id}\``, inline: true }); } catch { /* too many fields: the footer still numbers it */ }
+    const n = await logs.sign(guild,embed,options.by||guild.client.user,{group:'security',kind:TYPES[item.type]?.label,action:item.action,incident:item.id,users:[options.userId].filter(Boolean)});
+    if (n) { item.event = { type: require('./logbook').typeFor({ group: 'security', kind: TYPES[item.type]?.label, title: logs.strip(item.title), action: item.action }), n }; save(); }
     const ch = await securityChannel(guild) || fallbackChannel(guild);
-    if (ch) await ch.send({ content: options.content || undefined, embeds: [embed], allowedMentions: options.allowedMentions || { parse: [] } });
+    if (ch) logs.sent(embed, await ch.send({ content: options.content || undefined, embeds: [embed], allowedMentions: options.allowedMentions || { parse: [] } }));
   } catch { /* the incident is still saved in the file */ }
   return item;
 }

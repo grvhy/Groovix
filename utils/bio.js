@@ -52,7 +52,7 @@ async function sync(client, guild = require('./status').pickGuild(client)) {
 function startTimer(client) {
   const timer = setInterval(async () => {
     const note = await sync(client);
-    if (note && last.ok === false) { try { require('./logger').xeonLog('WARN', note); } catch { /* not fatal */ } }
+    if (note && last.ok === false) { try { require('./logger').botLog('WARN', note); } catch { /* not fatal */ } }
   }, minutes() * 60000);
   if (timer.unref) timer.unref();
   return timer;

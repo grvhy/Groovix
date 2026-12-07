@@ -1,11 +1,8 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 require('dotenv').config();
 const { SlashCommandBuilder, REST, Routes } = require('discord.js');
 const fs = require('fs');
 const path = require('path');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 
 const token = process.env.BOT_TOKEN;
 const clientId = process.env.CLIENT_ID;
@@ -62,7 +59,7 @@ module.exports = {
         }
         return await interaction.reply({ content: `Reloaded command \`${selectedCommandName}\` successfully!`, flags: 64 });
       } catch (error) {
-        xeonLog('ERROR', `Error reloading command: ${error.message}`);
+        botLog('ERROR', `Error reloading command: ${error.message}`);
         return await interaction.reply({ content: `Error reloading command: ${error.message}`, flags: 64 });
       }
     }
@@ -104,7 +101,7 @@ module.exports = {
         return await interaction.reply({ content: 'Reloaded all slash commands successfully!', flags: 64 });
       }
     } catch (error) {
-      xeonLog('ERROR', `Error reloading slash commands: ${error.message}`);
+      botLog('ERROR', `Error reloading slash commands: ${error.message}`);
       return await interaction.reply({ content: `Error reloading slash commands: ${error.message}`, flags: 64 });
     }
   },
@@ -128,7 +125,7 @@ module.exports = {
           }
         }
       } catch (error) {
-        xeonLog('ERROR', `Error loading command ${file}: ${error.message}`);
+        botLog('ERROR', `Error loading command ${file}: ${error.message}`);
       }
     }
     await interaction.respond(suggestions.slice(0, 25));

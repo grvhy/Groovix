@@ -1,8 +1,5 @@
-/*******************************************************************************************************
-* @author: Xeon (https://github.com/Avexiis / https://discord.com/users/975580212236521512)
-*******************************************************************************************************/
 const { SlashCommandBuilder, PermissionsBitField } = require('discord.js');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 const { reasonOf, auditReason, logModeration } = require('../utils/modlog');
 
 module.exports = {
@@ -37,10 +34,10 @@ module.exports = {
       const user = await interaction.guild.members.unban(userId, auditReason(interaction.user, reason, 'Unban'));
       await interaction.reply({ content: `✅ User with ID ${userId} has been unbanned.\n**Reason:** ${reason}`, flags: 64 });
 
-      xeonLog('info', `User with ID ${userId} was unbanned by ${interaction.user.tag}. Reason: ${reason}`);
+      botLog('info', `User with ID ${userId} was unbanned by ${interaction.user.tag}. Reason: ${reason}`);
       await logModeration(interaction.guild, { action: 'unban', emoji: '✅', title: 'User unbanned', color: 0x57f287, target: user, targetId: userId, moderator: interaction.user, reason });
     } catch (error) {
-      xeonLog('error', `Failed to unban user with ID ${userId}: ${error.message}`);
+      botLog('error', `Failed to unban user with ID ${userId}: ${error.message}`);
       const msg = { content: `Failed to unban user with ID ${userId}: ${error.message}`, flags: 64 };
       await (interaction.replied ? interaction.followUp(msg) : interaction.reply(msg)).catch(() => {});
     }

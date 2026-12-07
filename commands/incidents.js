@@ -10,7 +10,7 @@ const { TYPES, ACTIONS, actionOf, listIncidents, getIncident, securityChannel, f
 const { buildAuditPdf } = require('../utils/auditPdf');
 const { avatarPng } = require('../utils/branding');
 const { trappedCount } = require('../utils/honeypot');
-const { xeonLog } = require('../utils/logger');
+const { botLog } = require('../utils/logger');
 const { canUndo, undoIncident } = require('../utils/undo');
 const { isTrusted } = require('../utils/protect');
 const { withReason } = require('../utils/modlog');
@@ -133,7 +133,7 @@ async function sendPdf(interaction) {
     if (out.size > 9.5 * 1024 * 1024) return interaction.editReply('The report is too big for Discord to send (over 10 MB).');
     return interaction.editReply({ content: `📄 **${out.name}** — all ${out.count} incident${out.count === 1 ? '' : 's'}, no filters.`, files: [out.file] });
   } catch (error) {
-    xeonLog('ERROR', `PDF export failed: ${error.message}`);
+    botLog('ERROR', `PDF export failed: ${error.message}`);
     return interaction.editReply('I could not build the PDF. The error is in the bot console.');
   }
 }
@@ -233,7 +233,7 @@ module.exports = {
         else if (i.customId === 'inc_next') state.page++;
         else if (i.customId === 'inc_prev') state.page--;
         await i.update(panel(guild.id, state));
-      } catch (error) { xeonLog('ERROR', `/incidents panel failed: ${error.message}`); }
+      } catch (error) { botLog('ERROR', `/incidents panel failed: ${error.message}`); }
     });
     collector.on('end', () => { interaction.editReply({ components: [] }).catch(() => {}); });
   },

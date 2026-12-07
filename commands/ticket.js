@@ -9,7 +9,7 @@ const ago = ms => { const m = Math.floor(ms / 60000); if (m < 60) return `${m}m`
 const isAnyHoster = m => T.isStaff(m) || Object.keys(T.TYPES).some(k => T.isHosterFor(m, k));
 
 async function stats(interaction) {
-  if (!isAnyHoster(interaction.member)) return interaction.reply({ content: '🚫 Only staff and hosters can view ticket stats.', ...eph });
+  if (!isAnyHoster(interaction.member)) return interaction.reply({ content: 'Only staff and hosters can view ticket stats.', ...eph });
   const service = interaction.options.getString('service') || 'all';
   const timeframe = interaction.options.getString('timeframe') || 'all';
   const since = timeframe === '7d' ? Date.now() - 7 * DAY : 0;
@@ -21,7 +21,7 @@ async function stats(interaction) {
   for (const t of closed) if (t.claimedBy && t.closeReason === T.REASONS.completed) hosters[t.claimedBy] = (hosters[t.claimedBy] || 0) + 1;
   const top = Object.entries(hosters).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n], i) => `${i + 1}. <@${id}> — ${n}`).join('\n') || 'None yet';
   const perType = Object.entries(T.TYPES).map(([k, ty]) => `${ty.label}: **${rows.filter(t => t.type === k).length}**`).join('\n');
-  const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('📊 Ticket Stats').setTimestamp()
+  const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Ticket Stats').setTimestamp()
     .setDescription(`${service === 'all' ? 'All Services' : T.TYPES[service].label} • ${timeframe === '7d' ? 'Last 7 Days' : 'All Time'}`)
     .addFields(
       { name: 'Total Opened', value: String(rows.length), inline: true },
@@ -38,7 +38,7 @@ async function stats(interaction) {
 }
 
 async function list(interaction) {
-  if (!isAnyHoster(interaction.member)) return interaction.reply({ content: '🚫 Only staff and hosters can list tickets.', ...eph });
+  if (!isAnyHoster(interaction.member)) return interaction.reply({ content: 'Only staff and hosters can list tickets.', ...eph });
   const filter = interaction.options.getString('filter') || 'all';
   const service = interaction.options.getString('service') || 'all';
   const d = T.load();
@@ -48,17 +48,17 @@ async function list(interaction) {
     .filter(([, t]) => filter === 'all' || (filter === 'claimed' ? !!t.claimedBy : !t.claimedBy))
     .filter(([, t]) => T.isHosterFor(interaction.member, t.type))
     .sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
-  const lines = rows.map(([cid, t]) => `<#${cid}> • <@${t.ownerId}> • ${t.claimedBy ? `🙋 <@${t.claimedBy}>` : '⚠️ Unclaimed'} • open ${ago(Date.now() - (t.createdAt || Date.now()))}`);
+  const lines = rows.map(([cid, t]) => `<#${cid}> • <@${t.ownerId}> • ${t.claimedBy ? `<@${t.claimedBy}>` : 'Unclaimed'} • open ${ago(Date.now() - (t.createdAt || Date.now()))}`);
   let text = lines.join('\n');
   if (text.length > 3900) { const shown = []; let len = 0; for (const l of lines) { if (len + l.length > 3800) break; shown.push(l); len += l.length + 1; } text = `${shown.join('\n')}\n…and ${lines.length - shown.length} more`; }
-  const label = { all: 'All Open', unclaimed: '⚠️ Unclaimed Only', claimed: '🙋 Claimed Only' }[filter];
-  const embed = new EmbedBuilder().setColor(0x5865f2).setTitle(`📋 Open Tickets (${rows.length})`)
+  const label = { all: 'All Open', unclaimed: 'Unclaimed Only', claimed: 'Claimed Only' }[filter];
+  const embed = new EmbedBuilder().setColor(0x5865f2).setTitle(`Open Tickets (${rows.length})`)
     .setDescription(text || 'No tickets match.').setFooter({ text: `${label} • ${service === 'all' ? 'All Services' : T.TYPES[service].label}` });
   return interaction.reply({ embeds: [embed], ...eph });
 }
 
 async function blacklist(interaction) {
-  if (!T.isStaff(interaction.member)) return interaction.reply({ content: '🚫 Only staff can manage the ticket blacklist.', ...eph });
+  if (!T.isStaff(interaction.member)) return interaction.reply({ content: 'Only staff can manage the ticket blacklist.', ...eph });
   const action = interaction.options.getString('action');
   const user = interaction.options.getUser('user');
   const reason = interaction.options.getString('reason') || null;
@@ -71,7 +71,7 @@ async function blacklist(interaction) {
   if (action === 'check') {
     const on = member?.roles.cache.has(roleId) || !!saved;
     const info = saved ? `\n**Reason:** ${saved.reason || 'No reason given'}\n**By:** <@${saved.by}> • <t:${Math.floor(saved.at / 1000)}:R>` : '';
-    return interaction.reply({ content: on ? `⛔ <@${user.id}> is blacklisted from tickets.${info}` : `✅ <@${user.id}> is not blacklisted.`, ...eph });
+    return interaction.reply({ content: on ? `<@${user.id}> is blacklisted from tickets.${info}` : `<@${user.id}> is not blacklisted.`, ...eph });
   }
   if (!role) return interaction.reply({ content: `The blacklist role (${roleId}) was not found in this server.`, ...eph });
   if (T.botMissing(guild, null, [T.P.ManageRoles]).length) return interaction.reply({ content: 'I need the **Manage Roles** permission to do that.', ...eph });
@@ -85,18 +85,17 @@ async function blacklist(interaction) {
     if (T.isStaff(member)) return interaction.reply({ content: "You can't blacklist a staff member.", ...eph });
     await member.roles.add(roleId, `Ticket blacklist by ${interaction.user.tag}${reason ? `: ${reason}` : ''}`);
     T.setBlacklist(user.id, { reason, by: interaction.user.id, at: Date.now() });
-    await interaction.reply({ content: `⛔ <@${user.id}> can no longer open tickets.${reason ? `\n**Reason:** ${reason}` : ''}`, ...eph });
+    await interaction.reply({ content: `<@${user.id}> can no longer open tickets.${reason ? `\n**Reason:** ${reason}` : ''}`, ...eph });
   } else {
     await member.roles.remove(roleId, `Ticket blacklist removed by ${interaction.user.tag}${reason ? `: ${reason}` : ''}`);
     T.setBlacklist(user.id, null);
-    await interaction.reply({ content: `✅ <@${user.id}> can open tickets again.`, ...eph });
+    await interaction.reply({ content: `<@${user.id}> can open tickets again.`, ...eph });
   }
   await T.logAction(guild, action === 'add' ? 'Blacklist Added' : 'Blacklist Removed', [
     { name: 'Member', value: `<@${user.id}>` }, { name: 'By', value: `<@${interaction.user.id}>` }, { name: 'Reason', value: reason || 'No reason given', inline: false },
   ], action === 'add' ? 0xed4245 : 0x57f287);
   return logModeration(guild, {
-    action: action === 'add' ? 'blacklist' : 'unblacklist', emoji: action === 'add' ? '⛔' : '✅',
-    title: action === 'add' ? 'Ticket blacklist added' : 'Ticket blacklist removed', color: action === 'add' ? 0xed4245 : 0x57f287,
+    action: action === 'add' ? 'blacklist' : 'unblacklist', title: action === 'add' ? 'Ticket blacklist added' : 'Ticket blacklist removed', color: action === 'add' ? 0xed4245 : 0x57f287,
     target: user, moderator: interaction.user, reason,
   });
 }
@@ -108,7 +107,7 @@ async function transfer(interaction, t) {
   const ch = interaction.channel;
   if (t.closed) return interaction.reply({ content: 'This ticket is closed. Reopen it first.', ...eph });
   if (t.claimedBy && t.claimedBy !== interaction.user.id && !T.isSenior(interaction.member)) {
-    return interaction.reply({ content: `🚫 This ticket is claimed by <@${t.claimedBy}>. Only they, or an Owner, Co-Owner, Admin or Moderator, can transfer it.`, allowedMentions: { parse: [] }, ...eph });
+    return interaction.reply({ content: `This ticket is claimed by <@${t.claimedBy}>. Only they, or an Owner, Co-Owner, Admin, Moderator or Ticket Support, can transfer it.`, allowedMentions: { parse: [] }, ...eph });
   }
   const user = interaction.options.getUser('user');
   const reason = interaction.options.getString('reason') || null;
@@ -117,14 +116,14 @@ async function transfer(interaction, t) {
   if (user.id === t.claimedBy) return interaction.reply({ content: `<@${user.id}> already has this ticket.`, ...eph });
   if (user.id === t.ownerId) return interaction.reply({ content: "You can't transfer a ticket to its customer.", ...eph });
   if (!T.isHosterFor(target, t.type)) {
-    return interaction.reply({ content: `🚫 <@${user.id}> doesn't have a ${T.TYPES[t.type].label} hoster or staff role.`, ...eph });
+    return interaction.reply({ content: `<@${user.id}> doesn't have a ${T.TYPES[t.type].label} hoster or staff role.`, ...eph });
   }
   if (T.botMissing(interaction.guild, ch, [T.P.ManageChannels]).length) return interaction.reply({ content: 'I need **Manage Channels** in this ticket to transfer it.', ...eph });
   const from = t.claimedBy;
   await ch.permissionOverwrites.edit(user.id, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, AttachFiles: true, EmbedLinks: true }).catch(() => {});
   T.updateTicket(ch.id, { claimedBy: user.id });
   await T.refreshCard(ch);
-  await interaction.reply({ content: `🔁 Ticket transferred ${from ? `from <@${from}> ` : ''}to <@${user.id}>.${reason ? `\n**Reason:** ${reason}` : ''}` });
+  await interaction.reply({ content: `Ticket transferred ${from ? `from <@${from}> ` : ''}to <@${user.id}>.${reason ? `\n**Reason:** ${reason}` : ''}` });
   return T.logAction(interaction.guild, 'Ticket Transferred', [
     { name: 'Ticket', value: `<#${ch.id}>` }, { name: 'From', value: from ? `<@${from}>` : 'Unclaimed' }, { name: 'To', value: `<@${user.id}>` },
     { name: 'By', value: `<@${interaction.user.id}>` }, { name: 'Reason', value: reason || 'None given', inline: false },
@@ -135,7 +134,7 @@ async function close(interaction, t) {
   const ch = interaction.channel;
   if (t.closed) return interaction.reply({ content: 'This ticket is already closed.', ...eph });
   if (!T.isStaff(interaction.member) && t.claimedBy !== interaction.user.id) {
-    return interaction.reply({ content: '🚫 Only staff or the hoster assigned to this ticket can close it.', ...eph });
+    return interaction.reply({ content: 'Only staff or the hoster assigned to this ticket can close it.', ...eph });
   }
   const missing = T.botMissing(interaction.guild, ch, [T.P.ManageChannels, T.P.EmbedLinks]);
   if (missing.length) return interaction.reply({ content: `I need **${T.permNames(missing)}** in this ticket to close it.`, ...eph });
@@ -167,7 +166,7 @@ module.exports = {
         { name: 'All Time', value: 'all' }, { name: 'Last 7 Days', value: '7d' })))
     .addSubcommand(s => s.setName('list').setDescription('List open tickets (only you can see the reply).')
       .addStringOption(o => o.setName('filter').setDescription('Which tickets').addChoices(
-        { name: 'All Open', value: 'all' }, { name: '⚠️ Unclaimed Only', value: 'unclaimed' }, { name: '🙋 Claimed Only', value: 'claimed' }))
+        { name: 'All Open', value: 'all' }, { name: 'Unclaimed Only', value: 'unclaimed' }, { name: 'Claimed Only', value: 'claimed' }))
       .addStringOption(o => o.setName('service').setDescription('Service type').addChoices(
         { name: 'All Services', value: 'all' }, { name: 'Old Gen Services', value: 'oldgen' },
         { name: 'Next Gen Services', value: 'nextgen' }, { name: 'General Support', value: 'general' })))
@@ -181,7 +180,7 @@ module.exports = {
       .addStringOption(o => o.setName('reason').setDescription('e.g. Going offline').setMaxLength(300)))
     .addSubcommand(s => s.setName('close').setDescription('Close this ticket.')
       .addStringOption(o => o.setName('reason').setDescription('Close reason (default: Order Completed)').addChoices(
-        { name: '🟢 Order Completed', value: 'completed' }, { name: '🟡 No Response', value: 'noresponse' }, { name: '🔴 Cancelled', value: 'cancelled' })))
+        { name: 'Order Completed', value: 'completed' }, { name: 'No Response', value: 'noresponse' }, { name: 'Cancelled', value: 'cancelled' })))
     .addSubcommand(s => s.setName('transcript').setDescription('Send this ticket\'s transcript to the transcript channel.')),
 
   async execute(interaction) {
@@ -189,7 +188,7 @@ module.exports = {
     const ch = interaction.channel;
 
     if (sub === 'panel') {
-      if (!T.isStaff(interaction.member)) return interaction.reply({ content: '🚫 Only staff can deploy the ticket panel.', ...eph });
+      if (!T.isStaff(interaction.member)) return interaction.reply({ content: 'Only staff can deploy the ticket panel.', ...eph });
       const perms = ch.permissionsFor(interaction.client.user);
       if (!perms || !perms.has([P.ViewChannel, P.SendMessages, P.EmbedLinks])) {
         return interaction.reply({ content: "I can't post here. Give me View Channel, Send Messages and Embed Links in this channel.", ...eph });
@@ -200,7 +199,7 @@ module.exports = {
       const posted = await ch.send(T.panelPayload(interaction.client));
       T.rememberPanel(posted);
       const note = ch.id === T.CFG.panel() ? '' : ` (tip: the usual panel channel is <#${T.CFG.panel()}>)`;
-      return interaction.reply({ content: `✔ Ticket panel posted${note}.`, ...eph });
+      return interaction.reply({ content: `Ticket panel posted${note}.`, ...eph });
     }
 
     if (sub === 'stats') return stats(interaction);
@@ -209,7 +208,7 @@ module.exports = {
 
     const t = T.getTicket(ch.id);
     if (!t) return interaction.reply({ content: 'Use this inside a ticket channel.', ...eph });
-    if (!T.isHosterFor(interaction.member, t.type)) return interaction.reply({ content: '🚫 Only staff and hosters can do that.', ...eph });
+    if (!T.isHosterFor(interaction.member, t.type)) return interaction.reply({ content: 'Only staff and hosters can do that.', ...eph });
 
     if (sub === 'transfer') return transfer(interaction, t);
     if (sub === 'close') return close(interaction, t);
@@ -217,7 +216,7 @@ module.exports = {
       await interaction.deferReply(eph);
       const ok = await T.sendTranscript(ch, t, interaction.user.id).catch(() => false);
       return interaction.editReply(ok
-        ? `📑 Transcript **${T.transcriptName(t)}** sent to <#${T.CFG.transcript()}>.`
+        ? `Transcript **${T.transcriptName(t)}** sent to <#${T.CFG.transcript()}>.`
         : 'Could not send the transcript — I need View Channel, Send Messages, Embed Links and Attach Files in the transcript channel.');
     }
 
@@ -229,7 +228,7 @@ module.exports = {
         if (user.id === t.ownerId) return interaction.reply({ content: "You can't remove the ticket creator.", ...eph });
         await ch.permissionOverwrites.delete(user.id).catch(() => {});
       }
-      await interaction.reply({ content: sub === 'add' ? `➕ <@${user.id}> was added to the ticket.` : `➖ <@${user.id}> was removed from the ticket.` });
+      await interaction.reply({ content: sub === 'add' ? `<@${user.id}> was added to the ticket.` : `<@${user.id}> was removed from the ticket.` });
       return T.logAction(interaction.guild, sub === 'add' ? 'Member Added' : 'Member Removed', [
         { name: 'Ticket', value: `<#${ch.id}>` }, { name: 'Member', value: `<@${user.id}>` }, { name: 'By', value: `<@${interaction.user.id}>` },
       ]);
@@ -241,7 +240,7 @@ module.exports = {
       const old = ch.name;
       await ch.setName(name);
       if (!t.closed) T.updateTicket(ch.id, { name });
-      await interaction.reply({ content: `✏️ Ticket renamed to **${name}**.` });
+      await interaction.reply({ content: `Ticket renamed to **${name}**.` });
       return T.logAction(interaction.guild, 'Ticket Renamed', [
         { name: 'Ticket', value: `<#${ch.id}>` }, { name: 'From', value: old }, { name: 'To', value: name }, { name: 'By', value: `<@${interaction.user.id}>` },
       ]);

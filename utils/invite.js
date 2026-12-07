@@ -5,13 +5,13 @@ const { footer } = require('./branding');
 const P = PermissionsBitField.Flags;
 const FOOTER = 'Groovix | Invite';
 const COLOR = 0x5865f2;
-const channelId = () => (process.env.INVITE_CHANNEL_ID || '100000000000071000').trim();
+const channelId = () => (process.env.INVITE_CHANNEL_ID || '100000000000073000').trim();
 // Upgrade the previous server link even when the host keeps its existing .env.
 const inviteUrl = () => {
   const configured = (process.env.INVITE_URL || 'https://discord.gg/xb360').trim();
   return configured === 'https://discord.gg/oldgenservices' ? 'https://discord.gg/xb360' : configured;
 };
-const inviteEmoji = () => (process.env.INVITE_EMOJI || '<a:OGServices_Logo:100000000000059000>').trim();
+const inviteEmoji = () => (process.env.INVITE_EMOJI || '<a:OGServices_Logo:100000000000061000>').trim();
 
 // The link is shown twice on purpose: once to tap, once in a box that is easy to copy.
 function panelPayload(client) {
