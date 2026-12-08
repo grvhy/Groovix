@@ -16,8 +16,8 @@ const COLOR = 0x5865f2;
 const DEFS = require('../data/notice-texts.json').notices;
 const env = (key, fallback = '') => (process.env[key] || fallback).trim();
 
-const servicesChannelId = () => env('XBOX_NOTICE_CHANNEL_ID', '100000000000088000');
-const threadId = () => env('XBOX_NOTICE_THREAD_ID', '100000000000154000');
+const servicesChannelId = () => env('XBOX_NOTICE_CHANNEL_ID', '100000000000089000');
+const threadId = () => env('XBOX_NOTICE_THREAD_ID', '100000000000155000');
 const announceChannelId = () => env('SERVER_UPDATES_CHANNEL_ID', '100000000000056000');
 const pingRoleId = () => env('NOTICE_PING_ROLE_ID', '100000000000057000');
 const enabled = () => env('NOTICES', 'on').toLowerCase() !== 'off';
@@ -33,7 +33,7 @@ function fill(text, guild) {
     tickets: env('TICKET_PANEL_CHANNEL_ID', '100000000000039000'),
     vouches: env('VOUCH_CHANNEL_ID', '100000000000040000'),
     hoster: env('OLD_GEN_HOSTER_ROLE_ID', '100000000000038000'),
-    logo: env('NOTICE_LOGO_EMOJI', '<a:OGS_Logo:100000000000067000>'),
+    logo: env('NOTICE_LOGO_EMOJI', '<a:OGS_Logo:100000000000068000>'),
   };
   return String(text).replace(/\{(\w+)\}/g, (whole, name) => (values[name] !== undefined ? values[name] : whole));
 }

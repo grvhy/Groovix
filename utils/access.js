@@ -13,6 +13,19 @@ const STAFF_PERMISSIONS = [P.Administrator, P.ManageGuild, P.ManageMessages, P.M
 const ROLE_KEYS = ['STAFF_ROLE_IDS', 'TICKET_SENIOR_ROLE_IDS', 'HOSTER_ROLE_ID', 'OLD_GEN_HOSTER_ROLE_ID', 'NEXT_GEN_HOSTER_ROLE_ID', 'GIVEAWAY_ROLE_IDS', 'GIVEAWAYS_ROLE_ID'];
 
 const ids = key => String(process.env[key] || '').split(',').map(s => s.trim()).filter(Boolean);
+// "Staff" on this server is four roles and nothing else: Owner, Co-Owner, Admin and Moderator (MOD_ROLE_IDS).
+// Hosters, Ticket Support and the Giveaways role are not staff.
+const MOD_DEFAULT = '100000000000055000,100000000000069000,100000000000046000,100000000000082000';
+const modRoles = () => { const set = ids('MOD_ROLE_IDS'); return set.length ? set : MOD_DEFAULT.split(','); };
+function isMod(member, guild = member?.guild) {
+  if (!member) return false;
+  if (guild && member.id === guild.ownerId) return true;
+  if (member.id === (process.env.OPERATOR || '').trim()) return true;
+  if (member.permissions && typeof member.permissions.has === 'function' && member.permissions.has(P.Administrator)) return true;
+  return modRoles().some(id => hasRole(member, id));
+}
+// The private answer for someone who is not staff, or null when they may go ahead.
+const modOnly = interaction => (isMod(interaction.member, interaction.guild) ? null : `\`/${interaction.commandName}\` is for staff: **Owner**, **Co-Owner**, **Admin** and **Moderator**.`);
 const trustedRoles = () => new Set(ROLE_KEYS.flatMap(ids));
 const hasRole = (member, id) => (member.roles?.cache ? member.roles.cache.has(id) : Array.isArray(member.roles) && member.roles.includes(id));
 
@@ -97,4 +110,4 @@ function hiddenFrom(guild) {
   return out;
 }
 
-module.exports = { MEMBER_COMMANDS, ADMIN_COMMANDS, DEVELOPER_COMMANDS, tierOf, isPlainMember, refusal, applyVisibility, loadOverrides, hiddenFrom };
+module.exports = { isMod, modOnly, modRoles, MEMBER_COMMANDS, ADMIN_COMMANDS, DEVELOPER_COMMANDS, tierOf, isPlainMember, refusal, applyVisibility, loadOverrides, hiddenFrom };

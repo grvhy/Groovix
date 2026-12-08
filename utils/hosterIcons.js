@@ -6,7 +6,7 @@ const path=require('path'),fs=require('fs'),crypto=require('crypto');
 const {EmbedBuilder,PermissionsBitField,ActionRowBuilder,ButtonBuilder,ButtonStyle}=require('discord.js');
 const store=require('./store'),B=require('./branding');
 const definitions=require('../data/hoster-icons.json');
-const channelId=()=>process.env.HOSTER_ROLES_CHANNEL_ID||'100000000000074000';
+const channelId=()=>process.env.HOSTER_ROLES_CHANNEL_ID||'100000000000075000';
 const key=guild=>`HOSTER_ICONS_${guild.id}`;
 const settings=()=>store.read('settings',()=>({}))||{};
 function save(guild,state) {const all=settings();all[key(guild)]=state;store.write('settings',all);}
@@ -59,7 +59,7 @@ async function syncPanel(guild,{onlyIfPosted=false}={}) {
       '',
       ...definitions.map(d=>`${d.emoji} **${d.name}** — ${require('./mentions').role(roleId(d),guild.id)}`),
       '',
-      '**Only pick a Stealth Server you own.** Clear Roles takes all three off.',
+      '**Only pick a Stealth Server you own.**',
     ].join('\n'))
     .setFooter(B.footer(guild.client,'Hoster Roles')).setTimestamp(at);
   const usable=require('./levels').usableEmoji;
@@ -69,7 +69,6 @@ async function syncPanel(guild,{onlyIfPosted=false}={}) {
     if(emoji){try{b.setEmoji(emoji);}catch{/* the name alone is enough */}}
     return b;
   });
-  buttons.push(new ButtonBuilder().setCustomId('hr:clear').setLabel('Clear Roles').setStyle(ButtonStyle.Danger));
   const row=new ActionRowBuilder().addComponents(buttons);
   const json=embed.toJSON(),hash=crypto.createHash('sha256').update(JSON.stringify([json,row.toJSON()])).digest('hex');
   if(message && state.panelHash===hash)return message;
@@ -81,7 +80,7 @@ async function syncPanel(guild,{onlyIfPosted=false}={}) {
 // Who may use the buttons: every hoster role (Owner, Co-Owner, Admin, Moderator, Old Gen Hoster, Next Gen Hoster, Ticket Support).
 const list=name=>String(process.env[name]||'').split(',').map(x=>x.trim()).filter(Boolean);
 const hosterRoles=()=>[...new Set([...list('HOSTER_ROLE_ID'),...list('OLD_GEN_HOSTER_ROLE_ID'),...list('NEXT_GEN_HOSTER_ROLE_ID'),
-  ...(list('HOSTER_ROLE_ID').length?[]:['100000000000055000','100000000000068000','100000000000046000','100000000000081000','100000000000038000','100000000000045000','100000000000047000'])])];
+  ...(list('HOSTER_ROLE_ID').length?[]:['100000000000055000','100000000000069000','100000000000046000','100000000000082000','100000000000038000','100000000000045000','100000000000047000'])])];
 function isHoster(member) {
   if(!member)return false;
   if(member.id===member.guild?.ownerId || member.permissions?.has?.(PermissionsBitField.Flags.Administrator))return true;

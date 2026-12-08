@@ -100,11 +100,11 @@ module.exports = {
       await interaction.deferReply(eph);
       await W.remove(guild, record);
       await logModeration(guild, {
-        action: 'settings', type: 'settings', title: 'Webhook message deleted', emoji: '🪝', color: 0x95a5a6, moderator: interaction.user,
+        action: 'settings', type: 'settings', title: 'Webhook message deleted', color: 0x95a5a6, moderator: interaction.user,
         reason: interaction.options.getString('reason'),
         fields: [{ name: 'Channel', value: `<#${record.channelId}>` }, { name: 'Headline', value: short(record.headline || record.text, 200) || '(none)' }],
       });
-      return interaction.editReply('🗑️ Webhook message deleted.');
+      return interaction.editReply('Webhook message deleted.');
     }
 
     const id = hold({ mode: 'edit', chosen: {

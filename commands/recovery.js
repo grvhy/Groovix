@@ -81,7 +81,7 @@ module.exports = {
       if (/^(off|none|remove)$/i.test(typed)) { Recovery.setBackupInvite(''); return interaction.reply({ content: '✅ Backup server link removed.', ...eph }); }
       if (!Recovery.validInvite(typed)) return interaction.reply({ content: '⚠️ That is not a Discord invite link. It must look like `https://discord.gg/abc123`.', ...eph });
       Recovery.setBackupInvite(typed);
-      await logModeration(guild, { action: 'settings', type: 'mod', title: 'Backup server link saved', emoji: '🛟', color: 0x5865f2, moderator: interaction.user, reason: 'Server recovery', fields: [{ name: 'Link', value: typed }] }).catch(() => {});
+      await logModeration(guild, { action: 'settings', type: 'mod', title: 'Backup server link saved', color: 0x5865f2, moderator: interaction.user, reason: 'Server recovery', fields: [{ name: 'Link', value: typed }] }).catch(() => {});
       return interaction.reply({ content: `✅ Saved: ${typed}\nMake sure the invite **never expires** and has **no limit of uses**. If this server is ever lost, \`/recovery notify\` sends this link to every member.`, ...eph });
     }
 
@@ -100,11 +100,11 @@ module.exports = {
       }
       let out;
       const report = async (content) => { try { await interaction.editReply({ content, ...quiet }); } catch { await interaction.channel?.send({ content, ...quiet }).catch(() => {}); } };
-      try { out = await Recovery.notify(guild, { note, progress: text => interaction.editReply({ content: `⏳ ${text}` }).catch(() => {}) }); }
+      try { out = await Recovery.notify(guild, { note, progress: text => interaction.editReply({ content: `${text}` }).catch(() => {}) }); }
       catch (error) { return report(`⚠️ ${error.message}`); }
-      await logModeration(guild, { action: 'settings', type: 'mod', title: 'Backup server link sent to members', emoji: '📨', color: 0x5865f2, moderator: interaction.user, reason: 'Server recovery',
+      await logModeration(guild, { action: 'settings', type: 'mod', title: 'Backup server link sent to members', color: 0x5865f2, moderator: interaction.user, reason: 'Server recovery',
         fields: [{ name: 'Sent', value: out.sent }, { name: 'Could not be reached', value: out.closed }, { name: 'Failed', value: out.failed }, { name: 'Link', value: invite }] }).catch(() => {});
-      return report(`📨 Sent the backup server link to **${out.sent}** member(s). Could not be reached (private messages closed or no shared server): ${out.closed}.${out.failed ? ` Failed: ${out.failed}.` : ''}${out.skipped ? ` Already had it: ${out.skipped}.` : ''}${out.stopped ? `\n⚠️ ${out.stopped}` : ''}`);
+      return report(`Sent the backup server link to **${out.sent}** member(s). Could not be reached (private messages closed or no shared server): ${out.closed}.${out.failed ? ` Failed: ${out.failed}.` : ''}${out.skipped ? ` Already had it: ${out.skipped}.` : ''}${out.stopped ? `\n⚠️ ${out.stopped}` : ''}`);
     }
 
     if (sub === 'save') {
@@ -113,8 +113,8 @@ module.exports = {
       await interaction.deferReply(eph);
       if (guild.members.cache.size < guild.memberCount) await guild.members.fetch().catch(() => {});
       const note = Snapshot.save(guild, { force: true });
-      await logModeration(guild, { action: 'settings', type: 'mod', title: 'Server layout saved by hand', emoji: '💾', color: 0x5865f2, moderator: interaction.user, reason: 'Server recovery' }).catch(() => {});
-      return interaction.editReply({ content: `💾 ${note}`, ...quiet });
+      await logModeration(guild, { action: 'settings', type: 'mod', title: 'Server layout saved by hand', color: 0x5865f2, moderator: interaction.user, reason: 'Server recovery' }).catch(() => {});
+      return interaction.editReply({ content: `${note}`, ...quiet });
     }
 
     const confirm = interaction.options.getBoolean('confirm') === true;
@@ -131,11 +131,11 @@ module.exports = {
       if (!guild.members.me.permissions.has([P.ManageRoles, P.ManageChannels])) return interaction.reply({ content: '⚠️ I need **Manage Roles** and **Manage Channels** (best: Administrator) to rebuild.', ...eph });
       await interaction.deferReply(eph);
       let out;
-      try { out = await Recovery.rebuild(guild, { progress: text => interaction.editReply({ content: `⏳ ${text}` }).catch(() => {}) }); }
+      try { out = await Recovery.rebuild(guild, { progress: text => interaction.editReply({ content: `${text}` }).catch(() => {}) }); }
       catch (error) { return interaction.editReply({ content: `⚠️ ${error.message}` }); }
-      await logModeration(guild, { action: 'settings', type: 'mod', title: 'Server layout rebuilt', emoji: '🧱', color: 0x5865f2, moderator: interaction.user, reason: 'Server recovery',
+      await logModeration(guild, { action: 'settings', type: 'mod', title: 'Server layout rebuilt', color: 0x5865f2, moderator: interaction.user, reason: 'Server recovery',
         fields: [{ name: 'Roles made', value: out.roles }, { name: 'Channels made', value: out.channels }, { name: 'Roles handed back', value: out.rolesGiven }] }).catch(() => {});
-      const lines = [`🧱 Rebuilt: **${out.roles}** role(s) and **${out.channels}** channel(s) made${out.rolesGiven ? `, **${out.rolesGiven}** role(s) handed back to members` : ''}.`,
+      const lines = [`Rebuilt: **${out.roles}** role(s) and **${out.channels}** channel(s) made${out.rolesGiven ? `, **${out.rolesGiven}** role(s) handed back to members` : ''}.`,
         out.envKeys ? `My settings now point at the new channels and roles (${out.envKeys} setting(s)). **Restart me once** so every message and panel is posted in its new place.` : '',
         'Roles with staff powers were made but not handed out: give those by hand. New roles sit below my role; drag them where they belong.',
         out.failed.length ? `⚠️ Could not make ${out.failed.length}: ${out.failed.slice(0, 8).join('; ')}` : '',
@@ -152,11 +152,11 @@ module.exports = {
       if (!guild.members.me.permissions.has(P.CreateInstantInvite)) return interaction.reply({ content: '⚠️ I need **Create Invite** in this server to add members.', ...eph });
       await interaction.deferReply(eph);
       let out;
-      try { out = await Recovery.addMembers(guild, { progress: text => interaction.editReply({ content: `⏳ ${text}` }).catch(() => {}) }); }
+      try { out = await Recovery.addMembers(guild, { progress: text => interaction.editReply({ content: `${text}` }).catch(() => {}) }); }
       catch (error) { return interaction.editReply({ content: `⚠️ ${error.message}` }); }
-      await logModeration(guild, { action: 'settings', type: 'mod', title: 'Members added back', emoji: '🛟', color: 0x57f287, moderator: interaction.user, reason: 'Server recovery',
+      await logModeration(guild, { action: 'settings', type: 'mod', title: 'Members added back', color: 0x57f287, moderator: interaction.user, reason: 'Server recovery',
         fields: [{ name: 'Added', value: out.added }, { name: 'Already here', value: out.already }, { name: 'Approval gone', value: out.expired }, { name: 'Banned (skipped)', value: out.banned }] }).catch(() => {});
-      return interaction.editReply({ content: `🛟 Added **${out.added}** member(s) back. Already here: ${out.already}. Approval taken away or run out: ${out.expired}. Banned here (skipped): ${out.banned}.${out.failed ? ` Could not add: ${out.failed}.` : ''}`, ...quiet });
+      return interaction.editReply({ content: `Added **${out.added}** member(s) back. Already here: ${out.already}. Approval taken away or run out: ${out.expired}. Banned here (skipped): ${out.banned}.${out.failed ? ` Could not add: ${out.failed}.` : ''}`, ...quiet });
     }
     return null;
   },

@@ -161,7 +161,7 @@ function reportPayload(client, report, id) {
 }
 function historyEmbed(client, entries) {
   const lines = entries.slice(0, 10).map((e) => {
-    const head = `<t:${Math.floor(e.at / 1000)}:f> by <@${e.by}>${e.undoneAt ? ` • ↩️ put back by <@${e.undoneBy}>` : ''}`;
+    const head = `<t:${Math.floor(e.at / 1000)}:f> by <@${e.by}>${e.undoneAt ? ` • put back by <@${e.undoneBy}>` : ''}`;
     return `${head}\n${capped(e.changes.map(changeLine)).slice(0, 6).join('\n')}${e.changes.length > 6 ? `\n…and ${e.changes.length - 6} more` : ''}`;
   });
   return new EmbedBuilder().setColor(0x5865f2).setFooter(footer(client, FOOTER))

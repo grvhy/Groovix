@@ -68,7 +68,7 @@ const STICKY_FOOTER = 'Groovix | StickyNote';
 const stickyEmbed = client => new EmbedBuilder()
   .setColor(0x5865f2)
   .setDescription(
-    '<a:pin:100000000000128000> **How To Vouch!**\n\n' +
+    '<a:pin:100000000000129000> **How To Vouch!**\n\n' +
     '@mention your hoster and leave a review.\n' +
     '`@alpha.xex 10/10 services`'
   )
@@ -103,11 +103,13 @@ function refreshSticky(channel) {
 }
 
 // Returns [ [hosterId, count], ... ] highest first, skipping anything that isn't a real number.
-function sortedCounts() {
+// With a server ID, hosters who have left that server are left out (their count is kept for when they return).
+function sortedCounts(guildId = null) {
   const d = load();
+  const Roster = require('./roster');
   return Object.entries(d.counts || {})
     .map(([id, n]) => [id, Number(n) || 0])
-    .filter(([, n]) => n > 0)
+    .filter(([id, n]) => n > 0 && Roster.here(guildId, id))
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 

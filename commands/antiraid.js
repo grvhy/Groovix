@@ -58,7 +58,7 @@ module.exports = {
         .map(name => `**${SETTINGS[name].label}:** ${SETTINGS[name].show(before[name])} → ${SETTINGS[name].show(after[name])}`);
       if (!changes.length) return interaction.reply({ content: 'Nothing changed: those are already the current settings.', ...eph });
       await logIncident(guild, 'settings', new EmbedBuilder().setColor(0x5865f2)
-        .setTitle(sub === 'set' ? '⚙️ Anti-raid settings changed' : '⚙️ Anti-raid settings reset')
+        .setTitle(sub === 'set' ? 'Anti-raid settings changed' : 'Anti-raid settings reset')
         .setDescription(changes.join('\n')).addFields({ name: 'By', value: `<@${interaction.user.id}>` }).setTimestamp(), { by: interaction.user.id });
       return interaction.reply({ content: `✅ ${sub === 'set' ? 'Saved' : 'Reset'}. This takes effect straight away and stays after a restart.\n${changes.join('\n')}`, ...eph });
     }
@@ -66,7 +66,7 @@ module.exports = {
     if (sub === 'on') {
       const minutes = interaction.options.getInteger('minutes') || 30;
       await startRaid(guild, `**Switched on by ${interaction.user.tag}.**`, minutes, interaction.user.id);
-      return interaction.reply({ content: `🚨 Raid mode is ON until <t:${Math.floor(raidEndsAt(guild.id) / 1000)}:t>. New joins are removed and verification is paused.`, ...eph });
+      return interaction.reply({ content: `Raid mode is ON until <t:${Math.floor(raidEndsAt(guild.id) / 1000)}:t>. New joins are removed and verification is paused.`, ...eph });
     }
     if (sub === 'off') {
       const was = await stopRaid(guild);
@@ -76,7 +76,7 @@ module.exports = {
     const changed = Object.values(SETTINGS).filter(s => loadOverrides()[s.key] !== undefined).map(s => s.label.toLowerCase());
     return interaction.reply({
       content: [
-        `**Raid mode:** ${on ? `🚨 ON until <t:${Math.floor(raidEndsAt(guild.id) / 1000)}:t>` : '✅ off'}`,
+        `**Raid mode:** ${on ? `ON until <t:${Math.floor(raidEndsAt(guild.id) / 1000)}:t>` : '✅ off'}`,
         `**Join flood:** ${CFG.raidJoins() > 0 ? `${CFG.raidJoins()} joins in ${CFG.raidSeconds()}s switches it on` : 'does not switch on by itself; when on, it lasts'} for ${CFG.raidMinutes()} minutes (new joins are ${CFG.raidAction() === 'ban' ? 'banned' : 'kicked'})`,
         `**New accounts:** ${CFG.minAccountHours() > 0 ? `removed on join if newer than ${CFG.minAccountHours()} hours` : 'no age limit'}`,
         `**Spam:** ${CFG.spamMessages()} messages in ${CFG.spamSeconds()}s, the same message ${CFG.spamRepeats()} times, or ${CFG.spamMentions()}+ pings = ${CFG.spamTimeoutMinutes()} minute timeout`,

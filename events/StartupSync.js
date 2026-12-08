@@ -55,8 +55,8 @@ module.exports = {
         if (!Levels.enabled()) return 'Levels are switched off (LEVELS=off).';
         const roles = (process.env.LEVEL_ROLES_AUTO || 'on').trim().toLowerCase() === 'off' ? { created: [], failed: [] } : await Levels.ensureRoles(guild);
         const emojis = await Levels.ensureEmojis(guild);
-        const icons = await Levels.ensureIcons(guild);
-        const fresh = await Levels.refreshBadges(guild);
+        const fresh = await Levels.refreshBadges(guild); // first, so each role icon is set once
+        const icons = await Levels.ensureIcons(guild, { skip: fresh.done || [] });
         const notes = [];
         if (roles.created.length) notes.push(`created the level role(s) for ${roles.created.join(', ')}`);
         if (emojis.added.length) notes.push(`uploaded the badge emoji(s) for ${emojis.added.join(', ')} to the server`);
@@ -68,6 +68,7 @@ module.exports = {
         return notes.length ? `Levels: ${notes.join('; ')}.` : null;
       });
       await step('Level roadmap', () => (require('../utils/levels').enabled() && guild.channels.cache.has(require('../utils/levels').roadmapChannelId()) ? require('../utils/levelPanels').ensureRoadmap(guild) : null));
+      await step('Leaderboard members', () => require('../utils/roster').sync(guild));
       await step('Leaderboard', () => (require('../utils/levels').enabled() && guild.channels.cache.has(require('../utils/levels').leaderboardChannelId()) ? require('../utils/levelPanels').ensureLeaderboard(guild) : null));
       await step('Message counts', () => {
         // Reads the message history once, in the background, for the Messages leaderboard. Start-up does not wait for it.

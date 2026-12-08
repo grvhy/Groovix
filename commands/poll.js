@@ -107,7 +107,7 @@ async function create(interaction) {
   Polls.update(poll.id, { messageId: message.id, image: files.length ? `attachment://${files[0].name}` : null });
 
   const L = require('../utils/serverlogs');
-  const e = L.entry(Polls.DEFAULT_COLOR, '📊 Poll started', `**${poll.question}**\n${poll.options.map((x, i) => `${Polls.NUMBERS[i]} ${x}`).join('\n')}`);
+  const e = L.entry(Polls.DEFAULT_COLOR, 'Poll started', `**${poll.question}**\n${poll.options.map((x, i) => `${Polls.NUMBERS[i]} ${x}`).join('\n')}`);
   L.field(e, 'By', L.who(interaction.user)); L.field(e, 'Channel', `<#${channel.id}>\n[Jump to poll](${Polls.linkOf(poll)})`);
   L.field(e, 'Closes', poll.endsAt ? `<t:${Math.floor(poll.endsAt / 1000)}:R>` : 'When staff end it');
   L.field(e, 'Settings', [poll.multiple ? 'several answers' : 'one answer', poll.anonymous ? 'anonymous' : 'votes visible', poll.hideResults ? 'results hidden until it closes' : null, poll.roleId ? `voters: ${Mentions.role(poll.roleId,poll.guildId)}` : null].filter(Boolean).join(', '), false);
@@ -133,14 +133,14 @@ module.exports = {
     if (sub === 'create') return create(interaction);
     if (sub === 'list') {
       const open = Polls.list(interaction.guildId, { open: true });
-      const embed = new EmbedBuilder().setColor(Polls.DEFAULT_COLOR).setTitle('📊 Open polls').setFooter(footer(interaction.client, 'Polls')).setTimestamp()
+      const embed = new EmbedBuilder().setColor(Polls.DEFAULT_COLOR).setTitle('Open polls').setFooter(footer(interaction.client, 'Polls')).setTimestamp()
         .setDescription(open.length ? open.slice(0, 20).map(p => `**#${p.id}** ${p.pending ? `${p.question.slice(0,80)} · scheduled <t:${Math.floor(p.postAt/1000)}:f>` : `[${p.question.slice(0,80)}](${Polls.linkOf(p)})`} · ${Polls.tally(p).voters} voter(s) · ${p.endsAt ? `closes <t:${Math.floor(p.endsAt / 1000)}:R>` : 'no time limit'}`).join('\n') : 'There are no open polls. Start one with `/poll create`.');
       return interaction.reply({ embeds: [embed], ...eph });
     }
     const poll = Polls.get(interaction.options.getInteger('id'));
     if (!poll || poll.guildId !== interaction.guildId) return interaction.reply({ content: 'I can\'t find a poll with that number. `/poll list` shows the open ones.', ...eph });
     if (sub === 'results') {
-      const embed = new EmbedBuilder().setColor(Polls.drawable(poll.color ?? Polls.DEFAULT_COLOR)).setTitle(`📊 Poll #${poll.id} results`).setFooter(footer(interaction.client, 'Polls')).setTimestamp()
+      const embed = new EmbedBuilder().setColor(Polls.drawable(poll.color ?? Polls.DEFAULT_COLOR)).setTitle(`Poll #${poll.id} results`).setFooter(footer(interaction.client, 'Polls')).setTimestamp()
         .setDescription(`**${poll.question}**\n\n${Polls.breakdown(poll)}\n\n${poll.closed ? Polls.resultLine(poll) : `Still open · ${Polls.tally(poll).voters} voter(s) so far`}${poll.anonymous ? '\n-# This poll is anonymous, so names are not kept on show.' : ''}`);
       return interaction.reply({ embeds: [embed], ...eph });
     }

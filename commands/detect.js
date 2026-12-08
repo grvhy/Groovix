@@ -57,10 +57,10 @@ module.exports = {
       .filter(m => m.id !== interaction.client.user.id && m.id !== interaction.guild.ownerId && (includeBots || !m.user.bot))
       .map(m => ({ m, r: reasonsFor(m) })).filter(x => x.r.length)
       .sort((a, b) => b.r.length - a.r.length);
-    if (!hits.length) return interaction.editReply('No bot or suspicious accounts found. 🎉');
+    if (!hits.length) return interaction.editReply('No bot or suspicious accounts found. ');
 
     const shown = hits.slice(0, 25);
-    const embed = new EmbedBuilder().setColor(0xfee75c).setTitle(`🔍 ${hits.length} account(s) found`)
+    const embed = new EmbedBuilder().setColor(0xfee75c).setTitle(`${hits.length} account(s) found`)
       .setDescription(shown.map(x => `<@${x.m.id}> — ${x.r.join(', ')}`).join('\n').slice(0, 4000))
       .setFooter({ text: hits.length > 25 ? 'Showing the 25 most suspicious. Deal with these, then scan again.' : 'Pick accounts, then choose an action.' });
     const menu = new StringSelectMenuBuilder().setCustomId('detect:pick').setPlaceholder('Pick accounts')

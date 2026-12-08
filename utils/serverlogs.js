@@ -120,6 +120,18 @@ function allowed(ch) {
 
 // Every log uses the actor's avatar and name, its own event number and the time.
 const actors = new WeakMap();
+// The sentence at the top of an entry: who did what ("@Mia deleted a message by @Sam in #general.").
+//   did      the rest of the sentence after the person, past tense
+//   self     the member's ID when the event is something only they can do themselves (joining, editing their message)
+//   unknown  what to write when nobody can be named; without it: "Discord did not say who <did>."
+const says = new WeakMap();
+const say = (embed, did, { self = null, unknown = null } = {}) => { if (embed && did) says.set(embed, { did: String(did), self, unknown }); return embed; };
+function sentence(spec, confirmed) {
+  if (!spec || !spec.did) return null;
+  const id = confirmed || spec.self;
+  if (id) return `<@${id}> ${spec.did}.`;
+  return spec.unknown || `Discord did not say who ${spec.did}.`;
+}
 const strip = t => String(t || '').replace(/<a?:\w+:\d+>|[\p{Extended_Pictographic}\p{Regional_Indicator}\uFE0F\u200D\p{Emoji_Modifier}]/gu,'').trim();
 const box = t => String(t || '').replace(/(?<![`<@#&:/=\w])(\d{17,20})(?![`>\w])/g,'`$1`');
 function actorFrom(embed) {
@@ -146,7 +158,12 @@ async function sign(guild,embed,actor=null,opts=null) {
     if (data.title) embed.setTitle(strip(data.title)||'Event');
     if (data.description) embed.setDescription(box(data.description).slice(0,4096));
     if (data.fields) embed.setFields(data.fields.map(f=>({name:strip(f.name)||'Details',value:box(f.value)||'—',inline:f.inline})));
-    const id=(actor && typeof actor==='object' ? actor.id : actor)||actors.get(embed)||actorFrom(embed)||guild.client.user.id;
+    const spec=says.get(embed) || (typeof o.say==='string' ? {did:o.say} : o.say && o.say.did ? o.say : null);
+    const confirmed=(actor && typeof actor==='object' ? actor.id : actor)||actors.get(embed)||null;
+    // With a sentence, the footer never borrows the face of the person the entry is about.
+    const id=confirmed||(spec ? spec.self : actorFrom(embed))||guild.client.user.id;
+    const line=sentence(spec,confirmed);
+    if (line) embed.setDescription(`${line}${embed.data.description ? `\n\n${embed.data.description}` : ''}`.slice(0,4096));
     let person=guild.members?.cache?.get(id) || (actor && typeof actor==='object' ? actor : null) || guild.client.users?.cache?.get(id);
     if (!person && id!==guild.client.user.id && guild.client.users?.fetch) person=await guild.client.users.fetch(id).catch(()=>null);
     if (!person && id===guild.client.user.id) person=guild.client.user;
@@ -154,9 +171,11 @@ async function sign(guild,embed,actor=null,opts=null) {
     const group=o.group||'log';
     const type=o.type||logbook.typeFor({group,kind:o.kind,title:strip(rawTitle),action:o.action,command:o.command});
     const n=typeof opts==='number' ? opts : logbook.next(group,type);
-    embed.setFooter({text:`@${who.name.replace(/^@+/,'')} | ${logbook.label(type,n)}`, ...(who.avatar ? {iconURL:who.avatar} : {})});
+    // The footer number is the log channel's own running count ("Message Events #012").
+    const cn=typeof opts==='number' ? opts : logbook.nextIn(group);
+    embed.setFooter({text:`@${who.name.replace(/^@+/,'')} | ${logbook.channelLabel(group,cn)}`, ...(who.avatar ? {iconURL:who.avatar} : {})});
     if (!data.timestamp) embed.setTimestamp();
-    const item=logbook.record({guildId:guild.id,group,type,n,command:o.command||null,by:id,users:[...(o.users||[]),...mentioned(embed.data)],title:strip(rawTitle),incident:o.incident||null});
+    const item=logbook.record({guildId:guild.id,group,type,n,cn,command:o.command||null,by:id,users:[...(o.users||[]),...mentioned(embed.data)],title:strip(rawTitle),incident:o.incident||null});
     if (item) entries.set(embed,item);
     return n;
   } catch { return null; } // logging must never throw
@@ -171,7 +190,7 @@ async function post(guild, group, kind, embed, extra = {}) {
     if (!enabled() || !guild) return null;
     const ch = await channelFor(guild, group);
     if (!ch || !allowed(ch)) return null;
-    await sign(guild,embed,extra.actor||null,{group,kind,command:extra.command||null,type:extra.type||null,users:extra.users||[]});
+    await sign(guild,embed,extra.actor||null,{group,kind,command:extra.command||null,type:extra.type||null,users:extra.users||[],say:extra.say||null});
     if (!embed.data.timestamp) embed.setTimestamp();
     return sent(embed,await ch.send({ embeds: [embed], files: extra.files, allowedMentions: { parse: [] } }));
   } catch { return null; }
@@ -203,7 +222,9 @@ async function doer(guild, actions, targetId) {
   if (!hit) { await sleep(600); hit = find(); }
   return hit;
 }
-const by = (embed, hit) => { if (hit && hit.by) { actors.set(embed,hit.by); field(embed, 'By', `<@${hit.by}>`); if (hit.reason) field(embed, 'Reason', hit.reason, false); } return embed; };
+// `did` finishes the sentence "<who> ...": "deleted the channel #general". When the audit log names nobody the entry
+// says so instead of guessing.
+const by = (embed, hit, did = null, options = {}) => { if (did) say(embed, did, options); if (hit && hit.by) { actors.set(embed,hit.by); field(embed, 'By', `<@${hit.by}>`); if (hit.reason) field(embed, 'Reason', hit.reason, false); } return embed; };
 
 // ----- which invite a new member used -----
 const invites = new Map(); // guildId -> Map(code -> uses)
@@ -233,6 +254,9 @@ const typeName = ch => CHANNEL_TYPES[ch.type] || 'Channel';
 const diff = (list, label, a, b, show = v => v) => { if (a !== b && !(a == null && b == null)) list.push(`**${label}:** ${cut(show(a) ?? 'none', 300) || 'none'} ➜ ${cut(show(b) ?? 'none', 300) || 'none'}`); };
 const permNames = bits => bits.map(n => n.replace(/([a-z])([A-Z])/g, '$1 $2')).join(', ');
 
+// Discord only reports who deleted a message when it was somebody other than the author.
+const deletedUnknown = (authorId, channelId) => `A message by <@${authorId}> was deleted in <#${channelId}>. Discord did not say who deleted it, which usually means the author removed it themselves.`;
+
 const statusSeen = new Map(); // userId -> time of their last logged status change
 
 // ----- the handlers -----
@@ -241,7 +265,7 @@ const H = {
     const user = member.user;
     if (user.bot) {
       const hit = await doer(member.guild, AuditLogEvent.BotAdd, user.id);
-      return post(member.guild, 'server', 'Application', by(field(entry(BLUE, '🤖 Bot added to the server').setThumbnail(user.displayAvatarURL({ size: 128 })), 'Bot', who(user)), hit));
+      return post(member.guild, 'server', 'Application', by(field(entry(BLUE, '🤖 Bot added to the server').setThumbnail(user.displayAvatarURL({ size: 128 })), 'Bot', who(user)), hit, `added the bot <@${user.id}> to the server`));
     }
     const fresh = Date.now() - user.createdTimestamp;
     const days = Number(process.env.DETECT_NEW_ACCOUNT_DAYS) || 7;
@@ -250,7 +274,7 @@ const H = {
     field(e, 'Account created', `${stamp(user.createdTimestamp, 'R')}${fresh < days * 86400000 ? `\n⚠️ New account (${age(fresh)} old)` : ''}`);
     field(e, 'Members now', String(member.guild.memberCount));
     field(e, 'Invite used', await usedInvite(member.guild), false);
-    return post(member.guild, 'members', 'New Member', e);
+    return post(member.guild, 'members', 'New Member', say(e, 'joined the server', { self: user.id }));
   },
   async [Events.GuildMemberRemove](member) {
     const user = member.user;
@@ -261,15 +285,15 @@ const H = {
     if (member.joinedTimestamp) field(e, 'Was here for', age(Date.now() - member.joinedTimestamp));
     const roles = member.roles ? [...member.roles.cache.values()].filter(r => r.id !== member.guild.id).map(r => `<@&${r.id}>`) : [];
     if (roles.length) field(e, 'Roles', roles.slice(0, 20).join(' '), false);
-    return post(member.guild, 'members', 'User', by(e, kick));
+    return post(member.guild, 'members', 'User', kick ? by(e, kick, `kicked <@${user.id}> from the server`) : say(e, 'left the server', { self: user.id }));
   },
   async [Events.GuildBanAdd](ban) {
     const hit = await doer(ban.guild, AuditLogEvent.MemberBanAdd, ban.user.id);
-    return post(ban.guild, 'members', 'User', by(field(entry(RED, '🔨 Member banned').setThumbnail(ban.user.displayAvatarURL({ size: 128 })), 'User', who(ban.user)), hit));
+    return post(ban.guild, 'members', 'User', by(field(entry(RED, '🔨 Member banned').setThumbnail(ban.user.displayAvatarURL({ size: 128 })), 'User', who(ban.user)), hit, `banned <@${ban.user.id}> from the server`));
   },
   async [Events.GuildBanRemove](ban) {
     const hit = await doer(ban.guild, AuditLogEvent.MemberBanRemove, ban.user.id);
-    return post(ban.guild, 'members', 'User', by(field(entry(GREEN, '🔓 Member unbanned').setThumbnail(ban.user.displayAvatarURL({ size: 128 })), 'User', who(ban.user)), hit));
+    return post(ban.guild, 'members', 'User', by(field(entry(GREEN, '🔓 Member unbanned').setThumbnail(ban.user.displayAvatarURL({ size: 128 })), 'User', who(ban.user)), hit, `unbanned <@${ban.user.id}>`));
   },
   async [Events.GuildMemberUpdate](before, after) {
     const guild = after.guild;
@@ -277,7 +301,7 @@ const H = {
       const hit = await doer(guild, AuditLogEvent.MemberUpdate, after.id);
       const e = entry(AMBER, '✏️ Nickname changed');
       field(e, 'Member', who(after.user)); field(e, 'Before', before.nickname || 'none'); field(e, 'After', after.nickname || 'none');
-      await post(guild, 'members', 'User', by(e, hit));
+      await post(guild, 'members', 'User', by(e, hit, hit && hit.by === after.id ? 'changed their own nickname' : `changed the nickname of <@${after.id}>`));
     }
     if (!before.partial) {
       const added = after.roles.cache.filter(r => !before.roles.cache.has(r.id));
@@ -288,7 +312,8 @@ const H = {
         field(e, 'Member', who(after.user));
         if (added.size) field(e, 'Given', added.map(r => `<@&${r.id}>`).join(' '));
         if (removed.size) field(e, 'Removed', removed.map(r => `<@&${r.id}>`).join(' '));
-        await post(guild, 'roles', 'Role', by(e, hit));
+        const names = list => list.map(r => `<@&${r.id}>`).join(' ');
+        await post(guild, 'roles', 'Role', by(e, hit, added.size && removed.size ? `changed the roles of <@${after.id}>` : added.size ? `gave <@${after.id}> ${names(added)}` : `removed ${names(removed)} from <@${after.id}>`));
       }
       const was = before.communicationDisabledUntilTimestamp || 0; const now = after.communicationDisabledUntilTimestamp || 0;
       if (was !== now && (now > Date.now() || was > Date.now())) {
@@ -296,7 +321,7 @@ const H = {
         const e = entry(now > Date.now() ? AMBER : GREEN, now > Date.now() ? '🔇 Member timed out' : '🔊 Timeout removed');
         field(e, 'Member', who(after.user));
         if (now > Date.now()) field(e, 'Until', `${stamp(now)} (${stamp(now, 'R')})`);
-        await post(guild, 'members', 'User', by(e, hit));
+        await post(guild, 'members', 'User', by(e, hit, now > Date.now() ? `timed out <@${after.id}>` : `removed the timeout from <@${after.id}>`));
       }
     }
     return null;
@@ -316,7 +341,7 @@ const H = {
       const e = entry(AMBER, avatar && !changes.length ? 'Avatar changed' : banner && changes.length === 1 && !avatar ? 'Banner changed' : 'Profile changed', changes.join('\n')).setThumbnail(after.displayAvatarURL({ size: 256 }));
       field(e, 'User', who(after));
       if (avatar) field(e, 'Avatar', 'New avatar shown on the right');
-      await post(guild, 'members', 'User', e);
+      await post(guild, 'members', 'User', say(e, avatar && !changes.length ? 'changed their avatar' : 'changed their profile', { self: after.id }));
     }
     return null;
   },
@@ -333,16 +358,16 @@ const H = {
     if (statusSeen.size > 5000) statusSeen.clear();
     const e = entry(AMBER, 'Status changed').setThumbnail(user.displayAvatarURL({ size: 128 }));
     field(e, 'User', who(user)); field(e, 'Before', cut(was, 300) || 'none'); field(e, 'After', cut(now, 300) || 'none');
-    return post(guild, 'members', 'User', e, { actor: user });
+    return post(guild, 'members', 'User', say(e, 'changed their status', { self: user.id }), { actor: user });
   },
 
   async [Events.GuildRoleCreate](role) {
     const hit = await doer(role.guild, AuditLogEvent.RoleCreate, role.id);
-    return post(role.guild, 'roles', 'Role', by(field(entry(GREEN, '🆕 Role created'), 'Role', `${require("./mentions").role(role.id,role.guild.id)} (${role.name})\n\`${role.id}\``), hit));
+    return post(role.guild, 'roles', 'Role', by(field(entry(GREEN, '🆕 Role created'), 'Role', `${require("./mentions").role(role.id,role.guild.id)} (${role.name})\n\`${role.id}\``), hit, `created the role <@&${role.id}>`));
   },
   async [Events.GuildRoleDelete](role) {
     const hit = await doer(role.guild, AuditLogEvent.RoleDelete, role.id);
-    return post(role.guild, 'roles', 'Role', by(field(entry(RED, '🗑️ Role deleted'), 'Role', `${role.name}\n\`${role.id}\``), hit));
+    return post(role.guild, 'roles', 'Role', by(field(entry(RED, '🗑️ Role deleted'), 'Role', `${role.name}\n\`${role.id}\``), hit, `deleted the role **${cut(role.name, 80)}**`));
   },
   async [Events.GuildRoleUpdate](before, after) {
     const changes = [];
@@ -357,7 +382,7 @@ const H = {
     if (!changes.length) return null; // only its position moved
     const hit = await doer(after.guild, AuditLogEvent.RoleUpdate, after.id);
     const danger = gained.some(n => ['Administrator', 'BanMembers', 'KickMembers', 'ManageGuild', 'ManageRoles', 'ManageChannels', 'ManageWebhooks'].includes(n));
-    return post(after.guild, 'roles', 'Role', by(field(entry(danger ? RED : AMBER, `${danger ? '⚠️' : '✏️'} Role changed`, changes.join('\n')), 'Role', `${require("./mentions").role(after.id,after.guild.id)}`), hit));
+    return post(after.guild, 'roles', 'Role', by(field(entry(danger ? RED : AMBER, `${danger ? '⚠️' : '✏️'} Role changed`, changes.join('\n')), 'Role', `${require("./mentions").role(after.id,after.guild.id)}`), hit, `changed the role ${require("./mentions").role(after.id,after.guild.id)}`));
   },
 
   async [Events.ChannelCreate](channel) {
@@ -366,7 +391,7 @@ const H = {
     const e = entry(GREEN, `🆕 ${typeName(channel)} channel created`);
     field(e, 'Channel', `<#${channel.id}> (${channel.name})\n\`${channel.id}\``);
     if (channel.parent) field(e, 'Category', channel.parent.name);
-    return post(channel.guild, 'channels', 'Channel', by(e, hit));
+    return post(channel.guild, 'channels', 'Channel', by(e, hit, `created the channel <#${channel.id}>`));
   },
   async [Events.ChannelDelete](channel) {
     if (!channel.guild) return null;
@@ -374,7 +399,7 @@ const H = {
     const e = entry(RED, `🗑️ ${typeName(channel)} channel deleted`);
     field(e, 'Channel', `#${channel.name}\n\`${channel.id}\``);
     if (channel.parent) field(e, 'Category', channel.parent.name);
-    return post(channel.guild, 'channels', 'Channel', by(e, hit));
+    return post(channel.guild, 'channels', 'Channel', by(e, hit, `deleted the channel **#${cut(channel.name, 80)}**`));
   },
   async [Events.ChannelUpdate](before, after) {
     if (!after.guild) return null;
@@ -392,20 +417,20 @@ const H = {
     if (permissions) changes.push('**Permissions:** who can see or use this channel was changed');
     if (!changes.length) return null; // only its position moved
     const hit = await doer(after.guild, [AuditLogEvent.ChannelUpdate, AuditLogEvent.ChannelOverwriteUpdate, AuditLogEvent.ChannelOverwriteCreate, AuditLogEvent.ChannelOverwriteDelete], after.id);
-    return post(after.guild, 'channels', 'Channel', by(field(entry(AMBER, `✏️ ${typeName(after)} channel changed`, changes.join('\n')), 'Channel', `<#${after.id}>`), hit));
+    return post(after.guild, 'channels', 'Channel', by(field(entry(AMBER, `✏️ ${typeName(after)} channel changed`, changes.join('\n')), 'Channel', `<#${after.id}>`), hit, `changed the channel <#${after.id}>`));
   },
   async [Events.ThreadCreate](thread, fresh) {
     if (!fresh || !thread.guild) return null;
     const e = entry(GREEN, '🧵 Thread created');
     field(e, 'Thread', `<#${thread.id}> (${thread.name})`); if (thread.parentId) field(e, 'In', `<#${thread.parentId}>`); if (thread.ownerId) field(e, 'By', `<@${thread.ownerId}>`);
-    return post(thread.guild, 'channels', 'Thread', e);
+    return post(thread.guild, 'channels', 'Thread', say(e, `created the thread <#${thread.id}>`, { self: thread.ownerId || null }));
   },
   async [Events.ThreadDelete](thread) {
     if (!thread.guild) return null;
     const hit = await doer(thread.guild, AuditLogEvent.ThreadDelete, thread.id);
     const e = entry(RED, '🗑️ Thread deleted');
     field(e, 'Thread', `${thread.name}\n\`${thread.id}\``); if (thread.parentId) field(e, 'In', `<#${thread.parentId}>`);
-    return post(thread.guild, 'channels', 'Thread', by(e, hit));
+    return post(thread.guild, 'channels', 'Thread', by(e, hit, `deleted the thread **${cut(thread.name, 80)}**`));
   },
   async [Events.ThreadUpdate](before, after) {
     if (!after.guild) return null;
@@ -415,7 +440,8 @@ const H = {
     diff(changes, 'Locked', !!before.locked, !!after.locked, v => (v ? 'yes' : 'no'));
     diff(changes, 'Slow mode', before.rateLimitPerUser || 0, after.rateLimitPerUser || 0, v => `${v}s`);
     if (!changes.length) return null;
-    return post(after.guild, 'channels', 'Thread', field(entry(AMBER, '✏️ Thread changed', changes.join('\n')), 'Thread', `<#${after.id}>`));
+    const hit = await doer(after.guild, AuditLogEvent.ThreadUpdate, after.id);
+    return post(after.guild, 'channels', 'Thread', by(field(entry(AMBER, '✏️ Thread changed', changes.join('\n')), 'Thread', `<#${after.id}>`), hit, `changed the thread <#${after.id}>`));
   },
 
   async [Events.MessageDelete](message) {
@@ -434,11 +460,11 @@ const H = {
         if (kept.extra.length) field(e, 'Also', cut(kept.extra.join(', '), 1000), false);
         const hit = await doer(message.guild, AuditLogEvent.MessageDelete, kept.authorId);
         if (hit && hit.by) { field(e, 'Deleted by', `<@${hit.by}>`); actors.set(e,hit.by); }
-        return post(message.guild, 'messages', 'Message', e);
+        return post(message.guild, 'messages', 'Message', say(e, `deleted a message by <@${kept.authorId}> in <#${message.channelId}>`, { unknown: deletedUnknown(kept.authorId, message.channelId) }));
       }
       // The vouch note is replaced all day: skip that channel.
       if (message.channelId === (process.env.VOUCH_CHANNEL_ID || '').trim()) return null;
-      return post(message.guild, 'messages', 'Message', field(entry(RED, '🗑️ Message deleted', '-# I have no copy of this one: it was a bot or embed message, or it is older than the messages I keep.'), 'Channel', `<#${message.channelId}>`));
+      return post(message.guild, 'messages', 'Message', field(entry(RED, '🗑️ Message deleted', '-# I have no copy of this one: it was a bot or embed message, or it is older than the messages I keep.'), 'Channel', `<#${message.channelId}>`), { say: { did: `deleted a message in <#${message.channelId}>`, unknown: `A message was deleted in <#${message.channelId}>. Discord did not say who deleted it.` } });
     }
     Memory.forget(message.id);
     if (message.author.bot) return null;
@@ -450,7 +476,7 @@ const H = {
     if (message.poll) field(e, 'Poll', message.poll.question?.text || 'A poll', false);
     const hit = await doer(message.guild, AuditLogEvent.MessageDelete, message.author.id);
     if (hit && hit.by) { field(e, 'Deleted by', `<@${hit.by}>`); actors.set(e,hit.by); }
-    return post(message.guild, 'messages', 'Message', e);
+    return post(message.guild, 'messages', 'Message', say(e, `deleted a message by <@${message.author.id}> in <#${message.channelId}>`, { unknown: deletedUnknown(message.author.id, message.channelId) }));
   },
   async [Events.MessageBulkDelete](messages, channel) {
     if (!channel.guild || inLogs(channel)) return null;
@@ -467,7 +493,8 @@ const H = {
     field(e, 'Channel', `<#${channel.id}>`);
     const files = lines.length ? [new AttachmentBuilder(Buffer.from(lines.join('\n'), 'utf8'), { name: `deleted-messages-${channel.id}.txt` })] : undefined;
     if (lines.length) field(e, 'Copy', 'The deleted messages are in the attached text file.');
-    return post(channel.guild, 'messages', 'Message', e, { files });
+    const hit = await doer(channel.guild, AuditLogEvent.MessageBulkDelete, channel.id);
+    return post(channel.guild, 'messages', 'Message', by(e, hit, `deleted ${messages.size} messages at once in <#${channel.id}>`), { files });
   },
   async [Events.MessageUpdate](before, after) {
     if (!after.guild || inLogs(after.channel) || !after.author || after.author.bot) return null;
@@ -478,7 +505,7 @@ const H = {
     const e = entry(AMBER, '✏️ Message edited');
     field(e, 'Author', who(after.author)); field(e, 'Channel', `<#${after.channelId}>\n[Jump to message](${after.url})`);
     field(e, 'Before', old || '(no text)', false); field(e, 'After', after.content || '(no text)', false);
-    return post(after.guild, 'messages', 'Message', e);
+    return post(after.guild, 'messages', 'Message', say(e, `edited their message in <#${after.channelId}>`, { self: after.author.id }));
   },
   async [Events.MessageCreate](message) {
     if (!message.guild || !message.poll || !message.author || message.author.id === message.client.user.id) return null;
@@ -486,51 +513,63 @@ const H = {
     const e = entry(BLUE, '📊 Discord poll started', `**${cut(poll.question?.text || 'Poll', 300)}**\n${[...poll.answers.values()].map((a, i) => `${i + 1}. ${a.text || ''}`).join('\n')}`);
     field(e, 'By', who(message.author)); field(e, 'Channel', `<#${message.channelId}>\n[Jump to poll](${message.url})`);
     if (poll.expiresTimestamp) field(e, 'Ends', stamp(poll.expiresTimestamp, 'R'));
-    return post(message.guild, 'messages', 'Poll', e);
+    return post(message.guild, 'messages', 'Poll', say(e, `started a poll in <#${message.channelId}>`, { self: message.author.id }));
   },
 
   async [Events.VoiceStateUpdate](before, after) {
     const guild = after.guild; const member = after.member || before.member;
     if (!member) return null;
     const lines = [];
-    let color = BLUE; let title = '🔊 Voice update';
+    let color = BLUE; let title = '🔊 Voice update'; let did = 'changed their voice settings';
     if (before.channelId !== after.channelId) {
-      if (!before.channelId) { color = GREEN; title = '🔊 Joined voice'; lines.push(`Joined <#${after.channelId}>`); }
-      else if (!after.channelId) { color = RED; title = '🔇 Left voice'; lines.push(`Left <#${before.channelId}>`); }
-      else { color = AMBER; title = '🔀 Moved voice channel'; lines.push(`<#${before.channelId}> ➜ <#${after.channelId}>`); }
+      if (!before.channelId) { color = GREEN; title = '🔊 Joined voice'; did = `joined the voice channel <#${after.channelId}>`; lines.push(`Joined <#${after.channelId}>`); }
+      else if (!after.channelId) { color = RED; title = '🔇 Left voice'; did = `left the voice channel <#${before.channelId}>`; lines.push(`Left <#${before.channelId}>`); }
+      else { color = AMBER; title = '🔀 Moved voice channel'; did = `moved from <#${before.channelId}> to <#${after.channelId}>`; lines.push(`<#${before.channelId}> ➜ <#${after.channelId}>`); }
     }
     if (before.serverMute !== after.serverMute) lines.push(after.serverMute ? 'Muted by staff' : 'Unmuted by staff');
     if (before.serverDeaf !== after.serverDeaf) lines.push(after.serverDeaf ? 'Deafened by staff' : 'Undeafened by staff');
     if (before.streaming !== after.streaming && after.channelId) lines.push(after.streaming ? 'Started sharing their screen' : 'Stopped sharing their screen');
     if (before.selfVideo !== after.selfVideo && after.channelId) lines.push(after.selfVideo ? 'Turned their camera on' : 'Turned their camera off');
     if (!lines.length) return null;
-    return post(guild, 'voice', 'Voice Channel', field(entry(color, title, lines.join('\n')), 'Member', who(member.user)));
+    const e = field(entry(color, title, lines.join('\n')), 'Member', who(member.user));
+    // A server mute or deafen is done by staff, and the audit log names them.
+    if (before.serverMute !== after.serverMute || before.serverDeaf !== after.serverDeaf) {
+      const hit = await doer(guild, AuditLogEvent.MemberUpdate, member.id);
+      const what = before.serverMute !== after.serverMute ? (after.serverMute ? 'server-muted' : 'server-unmuted') : (after.serverDeaf ? 'server-deafened' : 'server-undeafened');
+      return post(guild, 'voice', 'Voice Channel', by(e, hit, `${what} <@${member.id}> in voice`));
+    }
+    return post(guild, 'voice', 'Voice Channel', say(e, did, { self: member.id }));
   },
   async [Events.StageInstanceCreate](stage) {
-    return post(stage.guild, 'voice', 'Stage', field(field(entry(GREEN, '🎙️ Stage started'), 'Topic', stage.topic), 'Channel', `<#${stage.channelId}>`));
+    const hit = await doer(stage.guild, AuditLogEvent.StageInstanceCreate, stage.id);
+    return post(stage.guild, 'voice', 'Stage', by(field(field(entry(GREEN, '🎙️ Stage started'), 'Topic', stage.topic), 'Channel', `<#${stage.channelId}>`), hit, `started a stage in <#${stage.channelId}>`));
   },
   async [Events.StageInstanceDelete](stage) {
-    return post(stage.guild, 'voice', 'Stage', field(field(entry(RED, '🎙️ Stage ended'), 'Topic', stage.topic), 'Channel', `<#${stage.channelId}>`));
+    const hit = await doer(stage.guild, AuditLogEvent.StageInstanceDelete, stage.id);
+    return post(stage.guild, 'voice', 'Stage', by(field(field(entry(RED, '🎙️ Stage ended'), 'Topic', stage.topic), 'Channel', `<#${stage.channelId}>`), hit, `ended the stage in <#${stage.channelId}>`));
   },
   async [Events.StageInstanceUpdate](before, after) {
     if (!before || before.topic === after.topic) return null;
-    return post(after.guild, 'voice', 'Stage', field(entry(AMBER, '🎙️ Stage topic changed', `${before.topic} ➜ ${after.topic}`), 'Channel', `<#${after.channelId}>`));
+    const hit = await doer(after.guild, AuditLogEvent.StageInstanceUpdate, after.id);
+    return post(after.guild, 'voice', 'Stage', by(field(entry(AMBER, '🎙️ Stage topic changed', `${before.topic} ➜ ${after.topic}`), 'Channel', `<#${after.channelId}>`), hit, `changed the stage topic in <#${after.channelId}>`));
   },
   async [Events.GuildSoundboardSoundCreate](sound) {
-    return post(sound.guild, 'voice', 'Soundboard', field(field(entry(GREEN, '🔔 Soundboard sound added'), 'Sound', sound.name), 'By', sound.user ? `<@${sound.user.id}>` : null));
+    return post(sound.guild, 'voice', 'Soundboard', field(field(entry(GREEN, '🔔 Soundboard sound added'), 'Sound', sound.name), 'By', sound.user ? `<@${sound.user.id}>` : null), { say: { did: `added the soundboard sound **${cut(sound.name, 80)}**`, self: sound.user ? sound.user.id : null } });
   },
   async [Events.GuildSoundboardSoundDelete](sound) {
-    return post(sound.guild, 'voice', 'Soundboard', field(entry(RED, '🔕 Soundboard sound removed'), 'Sound', sound.name || sound.soundId));
+    const hit = await doer(sound.guild, AuditLogEvent.SoundboardSoundDelete, sound.soundId);
+    return post(sound.guild, 'voice', 'Soundboard', by(field(entry(RED, '🔕 Soundboard sound removed'), 'Sound', sound.name || sound.soundId), hit, `removed the soundboard sound **${cut(sound.name || sound.soundId, 80)}**`));
   },
   async [Events.GuildSoundboardSoundUpdate](before, after) {
-    return post(after.guild, 'voice', 'Soundboard', field(entry(AMBER, '🔔 Soundboard sound changed'), 'Sound', before && before.name !== after.name ? `${before.name} ➜ ${after.name}` : after.name));
+    const hit = await doer(after.guild, AuditLogEvent.SoundboardSoundUpdate, after.soundId);
+    return post(after.guild, 'voice', 'Soundboard', by(field(entry(AMBER, '🔔 Soundboard sound changed'), 'Sound', before && before.name !== after.name ? `${before.name} ➜ ${after.name}` : after.name), hit, `changed the soundboard sound **${cut(after.name, 80)}**`));
   },
   async [Events.VoiceChannelEffectSend](effect) {
     if (!effect.soundId || !effect.guild) return null;
     const sound = effect.soundboardSound;
     const e = entry(BLUE, '🔔 Soundboard sound played');
     field(e, 'Member', `<@${effect.userId}>`); field(e, 'Channel', `<#${effect.channelId}>`); field(e, 'Sound', sound?.name || String(effect.soundId));
-    return post(effect.guild, 'voice', 'Soundboard', e);
+    return post(effect.guild, 'voice', 'Soundboard', say(e, `played the soundboard sound **${cut(sound?.name || String(effect.soundId), 80)}** in <#${effect.channelId}>`, { self: effect.userId }));
   },
 
   async [Events.InviteCreate](invite) {
@@ -539,40 +578,41 @@ const H = {
     const e = entry(GREEN, '🔗 Invite created');
     field(e, 'Code', `\`${invite.code}\``); field(e, 'By', invite.inviterId ? `<@${invite.inviterId}>` : 'Unknown'); field(e, 'Channel', invite.channelId ? `<#${invite.channelId}>` : null);
     field(e, 'Expires', invite.maxAge ? stamp(Date.now() + invite.maxAge * 1000, 'R') : 'Never'); field(e, 'Max uses', invite.maxUses ? String(invite.maxUses) : 'No limit');
-    return post(invite.guild, 'server', 'Invite', e);
+    return post(invite.guild, 'server', 'Invite', say(e, `created the invite \`${invite.code}\``, { self: invite.inviterId || null }));
   },
   async [Events.InviteDelete](invite) {
     if (!invite.guild || !invite.guild.channels) return null;
     invites.get(invite.guild.id)?.delete(invite.code);
     const hit = await doer(invite.guild, AuditLogEvent.InviteDelete, invite.code);
-    return post(invite.guild, 'server', 'Invite', by(field(entry(RED, '🔗 Invite deleted'), 'Code', `\`${invite.code}\``), hit));
+    return post(invite.guild, 'server', 'Invite', by(field(entry(RED, '🔗 Invite deleted'), 'Code', `\`${invite.code}\``), hit, `deleted the invite \`${invite.code}\``));
   },
   async [Events.AutoModerationRuleCreate](rule) {
-    return post(rule.guild, 'server', 'Auto-Mod Update', field(field(entry(GREEN, '🛡️ Auto-mod rule created'), 'Rule', rule.name), 'By', rule.creatorId ? `<@${rule.creatorId}>` : null));
+    return post(rule.guild, 'server', 'Auto-Mod Update', field(field(entry(GREEN, '🛡️ Auto-mod rule created'), 'Rule', rule.name), 'By', rule.creatorId ? `<@${rule.creatorId}>` : null), { say: { did: `created the auto-mod rule **${cut(rule.name, 80)}**`, self: rule.creatorId || null } });
   },
   async [Events.AutoModerationRuleDelete](rule) {
     const hit = await doer(rule.guild, AuditLogEvent.AutoModerationRuleDelete, rule.id);
-    return post(rule.guild, 'server', 'Auto-Mod Update', by(field(entry(RED, '🛡️ Auto-mod rule deleted'), 'Rule', rule.name), hit));
+    return post(rule.guild, 'server', 'Auto-Mod Update', by(field(entry(RED, '🛡️ Auto-mod rule deleted'), 'Rule', rule.name), hit, `deleted the auto-mod rule **${cut(rule.name, 80)}**`));
   },
   async [Events.AutoModerationRuleUpdate](before, after) {
     const changes = [];
     if (before) { diff(changes, 'Name', before.name, after.name); diff(changes, 'Switched on', before.enabled, after.enabled, v => (v ? 'yes' : 'no')); }
     const hit = await doer(after.guild, AuditLogEvent.AutoModerationRuleUpdate, after.id);
-    return post(after.guild, 'server', 'Auto-Mod Update', by(field(entry(AMBER, '🛡️ Auto-mod rule changed', changes.join('\n') || 'Its settings were changed.'), 'Rule', after.name), hit));
+    return post(after.guild, 'server', 'Auto-Mod Update', by(field(entry(AMBER, '🛡️ Auto-mod rule changed', changes.join('\n') || 'Its settings were changed.'), 'Rule', after.name), hit, `changed the auto-mod rule **${cut(after.name, 80)}**`));
   },
   async [Events.AutoModerationActionExecution](action) {
     if (action.action?.type !== 1) return null; // one entry per blocked message, not one per action taken
     const e = entry(AMBER, '🛡️ Auto-mod blocked a message', action.content ? cut(action.content, 1500) : null);
     field(e, 'Member', `<@${action.userId}>`); field(e, 'Channel', action.channelId ? `<#${action.channelId}>` : null); field(e, 'Matched', action.matchedKeyword || action.matchedContent || null);
-    return post(action.guild, 'server', 'Auto-Mod Update', e);
+    return post(action.guild, 'server', 'Auto-Mod Update', e, { say: { did: `blocked a message from <@${action.userId}>`, unknown: `Discord's AutoMod blocked a message from <@${action.userId}>${action.channelId ? ` in <#${action.channelId}>` : ''}.` } });
   },
   async [Events.GuildScheduledEventCreate](event) {
     const e = entry(GREEN, '📅 Event created', event.description ? cut(event.description, 1000) : null);
     field(e, 'Event', event.name); field(e, 'Starts', event.scheduledStartTimestamp ? stamp(event.scheduledStartTimestamp) : null); field(e, 'By', event.creatorId ? `<@${event.creatorId}>` : null);
-    return post(event.guild, 'server', 'Event', e);
+    return post(event.guild, 'server', 'Event', say(e, `created the event **${cut(event.name, 80)}**`, { self: event.creatorId || null }));
   },
   async [Events.GuildScheduledEventDelete](event) {
-    return post(event.guild, 'server', 'Event', field(entry(RED, '📅 Event cancelled or deleted'), 'Event', event.name));
+    const hit = await doer(event.guild, AuditLogEvent.GuildScheduledEventDelete, event.id);
+    return post(event.guild, 'server', 'Event', by(field(entry(RED, '📅 Event cancelled or deleted'), 'Event', event.name), hit, `cancelled or deleted the event **${cut(event.name, 80)}**`));
   },
   async [Events.GuildScheduledEventUpdate](before, after) {
     const changes = [];
@@ -583,14 +623,15 @@ const H = {
       diff(changes, 'Description', before.description || null, after.description || null);
     }
     if (!changes.length) return null;
-    return post(after.guild, 'server', 'Event', field(entry(AMBER, '📅 Event changed', changes.join('\n')), 'Event', after.name));
+    const hit = await doer(after.guild, AuditLogEvent.GuildScheduledEventUpdate, after.id);
+    return post(after.guild, 'server', 'Event', by(field(entry(AMBER, '📅 Event changed', changes.join('\n')), 'Event', after.name), hit, `changed the event **${cut(after.name, 80)}**`));
   },
-  async [Events.GuildEmojiCreate](emoji) { return post(emoji.guild, 'server', 'Emoji & Sticker', field(entry(GREEN, '😀 Emoji added').setThumbnail(emoji.imageURL ? emoji.imageURL() : emoji.url), 'Emoji', `\`:${emoji.name}:\`\n\`${emoji.id}\``)); },
-  async [Events.GuildEmojiDelete](emoji) { return post(emoji.guild, 'server', 'Emoji & Sticker', field(entry(RED, '😶 Emoji removed'), 'Emoji', `\`:${emoji.name}:\`\n\`${emoji.id}\``)); },
-  async [Events.GuildEmojiUpdate](before, after) { return before.name === after.name ? null : post(after.guild, 'server', 'Emoji & Sticker', field(entry(AMBER, '😀 Emoji renamed'), 'Emoji', `\`:${before.name}:\` ➜ \`:${after.name}:\``)); },
-  async [Events.GuildStickerCreate](sticker) { return sticker.guild ? post(sticker.guild, 'server', 'Emoji & Sticker', field(entry(GREEN, '🏷️ Sticker added'), 'Sticker', sticker.name)) : null; },
-  async [Events.GuildStickerDelete](sticker) { return sticker.guild ? post(sticker.guild, 'server', 'Emoji & Sticker', field(entry(RED, '🏷️ Sticker removed'), 'Sticker', sticker.name)) : null; },
-  async [Events.GuildStickerUpdate](before, after) { return !after.guild || before.name === after.name ? null : post(after.guild, 'server', 'Emoji & Sticker', field(entry(AMBER, '🏷️ Sticker renamed'), 'Sticker', `${before.name} ➜ ${after.name}`)); },
+  async [Events.GuildEmojiCreate](emoji) { const hit = await doer(emoji.guild, AuditLogEvent.EmojiCreate, emoji.id); return post(emoji.guild, 'server', 'Emoji & Sticker', by(field(entry(GREEN, '😀 Emoji added').setThumbnail(emoji.imageURL ? emoji.imageURL() : emoji.url), 'Emoji', `\`:${emoji.name}:\`\n\`${emoji.id}\``), hit, `added the emoji \`:${emoji.name}:\``)); },
+  async [Events.GuildEmojiDelete](emoji) { const hit = await doer(emoji.guild, AuditLogEvent.EmojiDelete, emoji.id); return post(emoji.guild, 'server', 'Emoji & Sticker', by(field(entry(RED, '😶 Emoji removed'), 'Emoji', `\`:${emoji.name}:\`\n\`${emoji.id}\``), hit, `removed the emoji \`:${emoji.name}:\``)); },
+  async [Events.GuildEmojiUpdate](before, after) { if (before.name === after.name) return null; const hit = await doer(after.guild, AuditLogEvent.EmojiUpdate, after.id); return post(after.guild, 'server', 'Emoji & Sticker', by(field(entry(AMBER, '😀 Emoji renamed'), 'Emoji', `\`:${before.name}:\` ➜ \`:${after.name}:\``), hit, `renamed the emoji \`:${before.name}:\` to \`:${after.name}:\``)); },
+  async [Events.GuildStickerCreate](sticker) { if (!sticker.guild) return null; const hit = await doer(sticker.guild, AuditLogEvent.StickerCreate, sticker.id); return post(sticker.guild, 'server', 'Emoji & Sticker', by(field(entry(GREEN, '🏷️ Sticker added'), 'Sticker', sticker.name), hit, `added the sticker **${cut(sticker.name, 80)}**`)); },
+  async [Events.GuildStickerDelete](sticker) { if (!sticker.guild) return null; const hit = await doer(sticker.guild, AuditLogEvent.StickerDelete, sticker.id); return post(sticker.guild, 'server', 'Emoji & Sticker', by(field(entry(RED, '🏷️ Sticker removed'), 'Sticker', sticker.name), hit, `removed the sticker **${cut(sticker.name, 80)}**`)); },
+  async [Events.GuildStickerUpdate](before, after) { if (!after.guild || before.name === after.name) return null; const hit = await doer(after.guild, AuditLogEvent.StickerUpdate, after.id); return post(after.guild, 'server', 'Emoji & Sticker', by(field(entry(AMBER, '🏷️ Sticker renamed'), 'Sticker', `${before.name} ➜ ${after.name}`), hit, `renamed the sticker **${cut(before.name, 80)}** to **${cut(after.name, 80)}**`)); },
   async [Events.GuildUpdate](before, after) {
     const changes = [];
     diff(changes, 'Name', before.name, after.name);
@@ -602,7 +643,7 @@ const H = {
     if (before.banner !== after.banner) changes.push('**Banner:** the server banner was changed');
     if (!changes.length) return null;
     const hit = await doer(after, AuditLogEvent.GuildUpdate, after.id);
-    return post(after, 'server', 'Server Settings', by(entry(AMBER, '⚙️ Server settings changed', changes.join('\n')), hit));
+    return post(after, 'server', 'Server Settings', by(entry(AMBER, '⚙️ Server settings changed', changes.join('\n')), hit, 'changed the server settings'));
   },
 
   // Webhooks and applications are only announced through the audit log, which also says who did it.
@@ -618,14 +659,16 @@ const H = {
       field(e, 'Webhook', `${name}`); field(e, 'By', `<@${item.executorId}>`);
       const channelId = item.target?.channelId || item.changes?.find(c => c.key === 'channel_id')?.new;
       if (channelId) field(e, 'Channel', `<#${channelId}>`);
-      return post(guild, 'server', 'Webhook', e);
+      const verb = item.action === A.WebhookCreate ? 'created' : item.action === A.WebhookDelete ? 'deleted' : 'changed';
+      return post(guild, 'server', 'Webhook', e, { actor: item.executorId || null, say: `${verb} the webhook **${cut(String(name), 80)}**${channelId ? ` in <#${channelId}>` : ''}` });
     }
     if ([A.IntegrationCreate, A.IntegrationUpdate, A.IntegrationDelete, A.ApplicationCommandPermissionUpdate].includes(item.action)) {
       const title = item.action === A.IntegrationCreate ? '🧩 Application added' : item.action === A.IntegrationDelete ? '🧩 Application removed'
         : item.action === A.IntegrationUpdate ? '🧩 Application changed' : '🧩 Application command permissions changed';
       const e = entry(item.action === A.IntegrationDelete ? RED : item.action === A.IntegrationCreate ? GREEN : AMBER, title);
       field(e, 'Application', `${name}`); field(e, 'By', item.executorId ? `<@${item.executorId}>` : null);
-      return post(guild, 'server', 'Application', e);
+      const verb = item.action === A.IntegrationCreate ? 'added the application' : item.action === A.IntegrationDelete ? 'removed the application' : item.action === A.IntegrationUpdate ? 'changed the application' : 'changed the command permissions of';
+      return post(guild, 'server', 'Application', e, { actor: item.executorId || null, say: `${verb} **${cut(String(name), 80)}**` });
     }
     return null;
   },
@@ -649,7 +692,7 @@ async function logCommand(interaction, failed = false) {
     const staff = interaction.memberPermissions?.has(P.ManageMessages);
     const e = entry(failed ? RED : staff ? BLUE : 0x99aab5, `${failed ? '⚠️' : '⌨️'} /${interaction.commandName}${failed ? ' (failed)' : ''}`, parts.length ? cut(`\`/${interaction.commandName}\` ${parts.join(' · ')}`, 2000) : null);
     field(e, 'By', who(interaction.user)); field(e, 'Channel', interaction.channelId ? `<#${interaction.channelId}>` : null); field(e, 'Access', staff ? 'Staff' : 'Member');
-    return await post(interaction.guild, 'commands', 'Admin Command', e,{actor:interaction.member||interaction.user,command:interaction.commandName});
+    return await post(interaction.guild, 'commands', 'Admin Command', e,{actor:interaction.member||interaction.user,command:interaction.commandName,say:`ran \`/${[interaction.commandName, ...parts.filter(p => !p.includes(':')).slice(0, 2)].join(' ')}\`${interaction.channelId ? ` in <#${interaction.channelId}>` : ''}${failed ? ', and it failed' : ''}`});
   } catch { return null; }
 }
 
@@ -667,4 +710,4 @@ function attach(client) {
   return n;
 }
 
-module.exports = { sign, sent, strip, box, GROUPS, SECURITY_HOLDS, enabled, categoryId, inLogs, channelFor, ensureChannels, status, post, entry, field, who, logCommand, attach, handlers: H };
+module.exports = { sign, sent, say, sentence, strip, box, GROUPS, SECURITY_HOLDS, enabled, categoryId, inLogs, channelFor, ensureChannels, status, post, entry, field, who, logCommand, attach, handlers: H };

@@ -64,7 +64,7 @@ module.exports = {
       if (action === 'imp') {
         if (!isAdmin(interaction)) return await interaction.reply({ content: '🚫 Only admins can import levels.', ...eph });
         if (rest[0] !== 'go') return await interaction.update({ content: 'Import cancelled. Nothing was changed.', embeds: [], components: [] });
-        await interaction.update({ content: '⏳ Importing: reading the level roles, the old level-up messages and the reactions already on messages. This can take a few minutes…', embeds: [], components: [] });
+        await interaction.update({ content: 'Importing: reading the level roles, the old level-up messages and the reactions already on messages. This can take a few minutes…', embeds: [], components: [] });
         const report = await Levels.importLevels(interaction.guild);
         report.reactions = await Levels.importReactions(interaction.guild, { hints: report.reactionHints }).catch(() => null);
         await Panels.ensureLeaderboard(interaction.guild, { onlyIfPosted: true }).catch(() => {});

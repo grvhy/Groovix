@@ -12,7 +12,7 @@ const P = PermissionsBitField.Flags;
 const SHIELD_FILE = 'groovix-shield.png';
 const SHIELD_PATH = path.join(__dirname, '..', 'assets', SHIELD_FILE);
 // The headline is the first line of the message text: Discord only draws "###" headings and custom emojis there.
-const TITLE = '### Spam Trap! <a:exclaim:100000000000129000>';
+const TITLE = '### Spam Trap! <a:exclaim:100000000000130000>';
 // The owner's wording. "-#" is Discord's small text; the link is the only one in the message.
 const SAFETY_URL = 'https://discord.com/safety';
 const TEXT = 'This channel is a **trap for spammers**. If you post `here`, you will be automatically **BANNED**!\n\n' +
@@ -20,7 +20,7 @@ const TEXT = 'This channel is a **trap for spammers**. If you post `here`, you w
   `-# Not sure about a message? Read [Discord's safety tips](${SAFETY_URL}).`;
 const FOOTER = 'Groovix | Trapper';
 
-const channelId = () => (process.env.HONEYPOT_CHANNEL_ID || '100000000000089000').trim();
+const channelId = () => (process.env.HONEYPOT_CHANNEL_ID || '100000000000090000').trim();
 const isTrap = message => !!message.guild && message.channelId === channelId();
 
 // The Groovix Shield emoji: set in Discord with /honeypot emoji (saved), or HONEYPOT_BUTTON_EMOJI in .env.
@@ -29,6 +29,17 @@ function shieldEmoji() {
   const raw = (setting('HONEYPOT_BUTTON_EMOJI') || '').trim();
   const m = raw.match(/^<(a?):(\w{2,32}):(\d{15,22})>$/) || raw.match(/^()()(\d{15,22})$/);
   return m ? { id: m[3], name: m[2] || 'Groovix_Shield', animated: m[1] === 'a' } : null;
+}
+
+// The emoji on the "Trapped" button. Its own setting, so the picture on the message can stay as it is:
+// /honeypot emoji place:Trapped button (saved), or HONEYPOT_TRAPPED_EMOJI in .env. Animated emojis work on buttons.
+// "same" uses the picture's emoji on the button too.
+const DEFAULT_TRAPPED = '<a:banned:100000000000059000>';
+function buttonEmoji() {
+  const saved = (setting('HONEYPOT_TRAPPED_EMOJI') || '').trim();
+  const raw = saved.toLowerCase() === 'same' ? '' : (saved || DEFAULT_TRAPPED);
+  const m = raw.match(/^<(a?):(\w{2,32}):(\d{15,22})>$/) || raw.match(/^()()(\d{15,22})$/);
+  return m ? { id: m[3], name: m[2] || 'banned', animated: m[1] === 'a' } : shieldEmoji();
 }
 
 function load() {
@@ -48,11 +59,12 @@ function addTrapped(guildId) {
 // The trap message. With no custom emoji yet, the shield picture that ships with the bot is used and the button shows 🛡️.
 function panelPayload(client, guildId, { plainEmoji = false } = {}) {
   const emoji = plainEmoji ? null : shieldEmoji();
+  const trapped = plainEmoji ? null : buttonEmoji();
   const embed = new EmbedBuilder().setColor(0xed4245).setDescription(`${TITLE}\n${TEXT}`)
     .setThumbnail(emoji ? `https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? 'gif' : 'png'}?size=128` : `attachment://${SHIELD_FILE}`)
     .setFooter({ text: FOOTER, iconURL: avatar(client) });
   const button = new ButtonBuilder().setCustomId('hp:count').setLabel(`Trapped: ${trappedCount(guildId)}`)
-    .setStyle(ButtonStyle.Secondary).setDisabled(true).setEmoji(emoji ? { id: emoji.id, name: emoji.name, animated: emoji.animated } : '🛡️');
+    .setStyle(ButtonStyle.Secondary).setDisabled(true).setEmoji(trapped ? { id: trapped.id, name: trapped.name, animated: trapped.animated } : '🛡️');
   return {
     embeds: [embed],
     components: [new ActionRowBuilder().addComponents(button)],
@@ -170,4 +182,4 @@ async function onMessage(message) {
   return true;
 }
 
-module.exports = { channelId, isTrap, shieldEmoji, trappedCount, panelPayload, ensurePanel, onMessage, TITLE, TEXT, FOOTER };
+module.exports = { channelId, isTrap, shieldEmoji, buttonEmoji, DEFAULT_TRAPPED, trappedCount, panelPayload, ensurePanel, onMessage, TITLE, TEXT, FOOTER };

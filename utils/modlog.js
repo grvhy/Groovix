@@ -41,6 +41,7 @@ async function logModeration(guild, options) {
   if (target?.displayAvatarURL) embed.setThumbnail(target.displayAvatarURL({ size: 128 }));
   return logIncident(guild, options.type || 'action', embed, {
     action, userId: targetId, userTag: target?.tag || null, by: moderator.id, byTag: moderator.tag || null, reason,
+    ...(options.say ? { say: options.say } : {}), ...(options.undo ? { undo: options.undo } : {}),
   });
 }
 

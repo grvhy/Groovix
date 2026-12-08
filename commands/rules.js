@@ -29,7 +29,7 @@ async function apply(interaction, content, what) {
   const problem = rules.saveContent(content, interaction.user);
   if (problem) return `❌ Nothing was changed. ${problem}`;
   const note = await rules.ensurePanel(interaction.guild).catch(error => `I could not update the rules message: ${error.message}`);
-  await logModeration(interaction.guild, { action: 'settings', type: 'settings', title: 'Server rules updated', emoji: '📜', color: 0x5865f2, moderator: interaction.user, reason: what }).catch(() => {});
+  await logModeration(interaction.guild, { action: 'settings', type: 'settings', title: 'Server rules updated', color: 0x5865f2, moderator: interaction.user, reason: what }).catch(() => {});
   return `✅ ${what}. ${note}\n-# ${rules.size(rules.current())} of ${rules.LIMIT} characters used.`;
 }
 
@@ -79,7 +79,7 @@ module.exports = {
       if (!interaction.options.getBoolean('confirm')) return interaction.editReply('Nothing was changed. Choose **True** for `confirm` to put the original rules back.');
       rules.resetContent(interaction.user);
       const note = await rules.ensurePanel(interaction.guild).catch(error => `I could not update the rules message: ${error.message}`);
-      await logModeration(interaction.guild, { action: 'settings', type: 'settings', title: 'Server rules updated', emoji: '📜', color: 0x5865f2, moderator: interaction.user, reason: 'Rules reset to the original wording' }).catch(() => {});
+      await logModeration(interaction.guild, { action: 'settings', type: 'settings', title: 'Server rules updated', color: 0x5865f2, moderator: interaction.user, reason: 'Rules reset to the original wording' }).catch(() => {});
       return interaction.editReply(`✅ The original rules are back. ${note}`);
     }
     return interaction.editReply(await rules.ensurePanel(interaction.guild, { fresh: true }));

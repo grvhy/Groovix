@@ -160,7 +160,7 @@ How it works:
   From then on they stay.
 
 **Groovix Shield spam trap**
-- Channel `100000000000089000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+- Channel `100000000000090000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
   with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
 - Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
   posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
@@ -231,7 +231,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000129000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000130000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -597,7 +597,7 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   Server Members Intent and Manage Channels. Names update within six minutes; unchanged names are not edited.
   Disable the old statistics bot's renaming so the two bots do not fight over channel names.
 - **Levels** uses all 100 distinct lines already included in v1.6.1, saving its place through restarts. New
-  announcements go to `100000000000149000`; Rankings `100000000000090000` is import history, not a destination.
+  announcements go to `100000000000150000`; Rankings `100000000000091000` is import history, not a destination.
   A legacy `.env` pointing announcements at that history channel is corrected without moving any role members.
   If introducing Groovix levels, run `/leveladmin import` and confirm its preview to carry Arcane progress across;
   the import only raises progress and does not change members' level roles. New messages are posted on an actual
@@ -631,9 +631,9 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   user without Manage Messages still needs a Discord command-permission override to see `/giveaway`; the bot cannot
   change that through its bot token. The health report no longer sends hosters to Integrations.
 
-**Hoster icons:** startup applies Cipher to role `100000000000078000`, xbG to `100000000000079000`,
-and the xbls emoji to XBLX role `100000000000080000`. A read-only Hoster Roles message is kept in
-`100000000000074000`; it does not grant hoster access. Existing role members, permissions, names and colours
+**Hoster icons:** startup applies Cipher to role `100000000000079000`, xbG to `100000000000080000`,
+and the xbls emoji to XBLX role `100000000000081000`. A read-only Hoster Roles message is kept in
+`100000000000075000`; it does not grant hoster access. Existing role members, permissions, names and colours
 stay unchanged. Groovix needs Manage Roles and must sit above these roles; custom role icons require Discord
 role-icon support. If unavailable, the emojis still appear in the message and `/healthcheck` explains why.
 Messages owned by another bot are left alone.
@@ -690,3 +690,61 @@ which is why the action can be undone. `MEME_GUARD=names` or `off` switches the 
 
 **Spam Trap and backup messages.** New Spam Trap wording, redrawn on start. The backup message no longer has an emoji;
 older backups are still read.
+
+## v1.6.4: clear logs, stronger protection, new staff tools
+
+Upload the new files, keep `.env` and `storage`, restart. Add the new lines from `.env.example` to your `.env` only
+if you want to change them: every one has a working value built in.
+
+**Logs.** Each entry starts with a sentence saying who did what: `@Mia deleted a message by @Sam in #general.` When
+Discord does not say who did it (a member deleting their own message leaves no record), the entry says exactly that
+instead of naming somebody. The footer number is now the log channel's own running count: `Ticket Events #012`,
+`Message Events #340`, `Member Events`, `Security Events`, `Command Events`, `Giveaway Events`, `Voice Events` (and
+`Role`, `Channel` and `Server Events`). The count carries on from the entries already posted. `/logs search` and
+`/logs counters` still show the count of each kind of entry.
+
+**Leaderboards.** A member who leaves is hidden from `/vouchlb` and every level board, so an active member takes the
+place. Their vouches, XP, messages and reactions stay saved; when they join again they are back where they left off.
+The bot also checks this against the member list on every start.
+
+**Backup message.** Reads `**Groovix Backup**` and lists the headline of everything in it. Older backups are still
+read.
+
+**Spam Trap.** The picture on the message is unchanged. The Trapped button has its own emoji
+(`HONEYPOT_TRAPPED_EMOJI`, animated emojis work). Change it in Discord with `/honeypot emoji` and
+`place: Trapped button`. The emoji must be in a server the bot is in.
+
+**Hoster Roles.** The Clear Roles button is gone: pressing a role button again takes that role off.
+
+**Level badges.** The numbers on all twenty badges (5 to 100) are redrawn in Montserrat ExtraBold. On the first start the bot replaces
+each badge emoji with the new picture, removes spare copies, sets the role icons and reposts the roadmap picture. It
+needs **Manage Expressions** for the emojis. No role is deleted and nobody is added to or removed from a role.
+`LEVEL_BADGE_REPLACE=off` leaves emojis a person uploaded alone. All twenty pictures are in `emoji-pack/levels`.
+
+**Ticket Support.** A message about help, a ticket, a reply or closing gets an answer that fits (where the ticket is,
+how to open one, how to close one). The third message in 15 seconds is removed with a warning; carrying on gets a
+timeout (`TICKET_SUPPORT_SPAM_TIMEOUT_MINUTES`, 10) that staff can lift with `/incidents undo`. Staff and hosters are
+never answered or timed out. The bot needs **Manage Messages** in that channel and **Timeout Members**.
+
+**Protection.**
+- Someone untrusted adds a bot: the bot is banned and that person is quarantined (`ANTINUKE_BOT_ADD_ACTION=log` only
+  removes the bot). Add people who may invite bots with `/antinuke trust`.
+- Renames and permission changes count against `ANTINUKE_EDIT_LIMIT` (6 in the window; a permission change on one
+  channel counts as half). Names are put back.
+- Two changes to the server's name, icon or banner inside the window (`ANTINUKE_IDENTITY_LIMIT`) are put back and
+  the person is stopped.
+- Mentions spread across several messages (`ANTISPAM_MENTION_BURST`) and repeated `@everyone` / `@here`
+  (`ANTISPAM_EVERYONE_LIMIT`) get the usual spam timeout.
+- A brand-new account with no profile picture counts twice towards the join limit (`ANTIRAID_SUSPECT_ACCOUNT_HOURS`).
+Every one of these can be reversed with `/incidents undo` and changed in `.env`; the two anti-nuke limits also with
+`/antinuke set`.
+
+**New staff commands.** Staff means four roles: Owner, Co-Owner, Admin and Moderator (`MOD_ROLE_IDS`). Anyone else is
+refused, whatever Discord permissions they hold.
+- `/lockdown` stops members writing in a channel (`scope: Whole server` for every channel). `/unlock` puts the
+  permissions back exactly as they were. The bot needs **Manage Roles** (Manage Permissions) in the channels it locks.
+- `/purge amount` removes the newest messages; `user` and `bots_only` narrow it. Messages older than 14 days cannot
+  be bulk-deleted by any bot.
+- `/slowmode seconds` sets the wait between messages, `0` switches it off.
+- `/warn user reason` saves a formal warning, logs it and tells the member privately. The third warning
+  (`WARN_TIMEOUT_AT`) times them out for `WARN_TIMEOUT_MINUTES`. `/warns list|remove|clear` manage them.

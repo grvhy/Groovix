@@ -15,7 +15,7 @@ const JOURNAL = 'logjournal';
 const ACTION_TYPES = {
   honeypot: 'Spam Trap', ban: 'Ban', kick: 'Kick', timeout: 'Timeout', untimeout: 'Untimeout', unban: 'Unban',
   blacklist: 'Blacklist', unblacklist: 'Unblacklist', wipe: 'Message Wipe', mass: 'Mass Action', raid: 'Anti-Raid',
-  spam: 'Spam', nuke: 'Anti-Nuke', settings: 'Settings', undo: 'Undo',
+  spam: 'Spam', nuke: 'Anti-Nuke', settings: 'Settings', undo: 'Undo', warn: 'Warning', lock: 'Lockdown', unlock: 'Unlock',
 };
 // The name of the log channel each group is shown as in /logs.
 const GROUP_LABELS = {
@@ -119,15 +119,42 @@ function next(group, type) {
 const current = (group, type) => Number(loadCounters().counts[keyOf(group, type)]) || 0;
 // Every counter, as [{ group, type, count }], biggest first inside each group.
 function totals() {
-  return Object.entries(loadCounters().counts)
+  return Object.entries(loadCounters().counts).filter(([key]) => !key.endsWith(`:${ALL}`))
     .map(([key, count]) => { const at = key.indexOf(':'); return { group: key.slice(0, at), type: key.slice(at + 1), count: Number(count) || 0 }; })
     .sort((a, b) => a.group.localeCompare(b.group) || b.count - a.count || a.type.localeCompare(b.type));
 }
 
 const label = (type, n) => `${type} Event #${String(n).padStart(3, '0')}`;
 
+// The number shown in the footer: one running count for each log channel ("Ticket Events #012").
+// The first time it is used it starts from the entries that log has already counted, so it never restarts at 1.
+const CHANNEL_NAMES = {
+  security: 'Security', members: 'Member', roles: 'Role', messages: 'Message', channels: 'Channel', voice: 'Voice',
+  server: 'Server', commands: 'Command', tickets: 'Ticket', giveaways: 'Giveaway', health: 'Health Check',
+};
+const ALL = '*';
+function nextIn(group) {
+  try {
+    const d = loadCounters();
+    const key = keyOf(group, ALL);
+    if (d.counts[key] === undefined) {
+      // Called after the entry's own counter has moved on, so that one is taken off again.
+      const already = Object.entries(d.counts).filter(([k]) => k.startsWith(`${group || 'log'}:`)).reduce((sum, [, v]) => sum + (Number(v) || 0), 0);
+      d.counts[key] = Math.max(0, already - 1);
+    }
+    const n = (Number(d.counts[key]) || 0) + 1;
+    d.counts[key] = n;
+    d.dirty = true;
+    later('c');
+    return n;
+  } catch { return 0; }
+}
+const currentIn = group => Number(loadCounters().counts[keyOf(group, ALL)]) || 0;
+const channelName = group => CHANNEL_NAMES[group] || 'Log';
+const channelLabel = (group, n) => `${channelName(group)} Events #${String(n).padStart(3, '0')}`;
+
 // Adds one line to the journal and returns it. `users` are the people the entry is about.
-function record({ guildId, group, type, n, command = null, by = null, users = [], title = '', incident = null, t = Date.now() }) {
+function record({ guildId, group, type, n, cn = null, command = null, by = null, users = [], title = '', incident = null, t = Date.now() }) {
   try {
     const d = loadJournal();
     const item = { i: d.nextId++, t, g: guildId, grp: group || 'log', type, n, title: String(title || '').slice(0, 120) };
@@ -136,6 +163,7 @@ function record({ guildId, group, type, n, command = null, by = null, users = []
     const about = [...new Set((users || []).map(String).filter(id => /^\d{5,20}$/.test(id) && id !== String(by)))].slice(0, 8);
     if (about.length) item.users = about;
     if (incident) item.inc = Number(incident);
+    if (cn) item.cn = Number(cn);
     d.items.push(item);
     if (d.items.length > KEEP) d.items.splice(0, d.items.length - KEEP);
     d.dirty = true;
@@ -223,4 +251,4 @@ function parseWhen(text, { end = false, now = Date.now() } = {}) {
 // For tests: forget what is in memory so the files are read again.
 function reset() { flush(); counters = null; journal = null; }
 
-module.exports = { ACTION_TYPES, GROUP_LABELS, KEEP, typeFor, next, current, totals, label, record, sent, search, known, parseWhen, flush, reset };
+module.exports = { ACTION_TYPES, GROUP_LABELS, CHANNEL_NAMES, KEEP, typeFor, next, current, nextIn, currentIn, channelName, channelLabel, totals, label, record, sent, search, known, parseWhen, flush, reset };

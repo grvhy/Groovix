@@ -34,8 +34,8 @@ module.exports = {
       if (stop) return interaction.reply({ content: stop, flags: 64 });
       if (!member.kickable) return interaction.reply({ content: `I can't kick ${target.tag}: their role is above mine.`, flags: 64 });
       await member.kick(auditReason(interaction.user, reason));
-      await interaction.reply({ content: `👢 ${target.tag} has been kicked.\n**Reason:** ${reason}`, flags: 64 });
-      await logModeration(interaction.guild, { action: 'kick', emoji: '👢', title: 'Member kicked', color: 0xfee75c, target, moderator: interaction.user, reason });
+      await interaction.reply({ content: `${target.tag} has been kicked.\n**Reason:** ${reason}`, flags: 64 });
+      await logModeration(interaction.guild, { action: 'kick', title: 'Member kicked', color: 0xfee75c, target, moderator: interaction.user, reason });
     } catch (error) {
       botLog('error', `Failed to kick ${target.tag}: ${error.message}`);
       const msg = { content: `Failed to kick ${target.tag}: ${error.message}`, flags: 64 };

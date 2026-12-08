@@ -65,7 +65,7 @@ module.exports = {
     if (chunk || !embeds.length) embeds.push(chunk || 'No vouches found.');
     const out = embeds.slice(0, 10).map((d, i) => {
       const e = new EmbedBuilder().setColor(0x7b61ff).setDescription(d);
-      if (i === 0) e.setTitle(`📊 Vouch scan — #${channel.name}`);
+      if (i === 0) e.setTitle(`Vouch scan — #${channel.name}`);
       return e;
     });
     out[out.length - 1].setFooter({ text: `${scanned} messages scanned • ${rows.length} hosters • ${total} vouches • ${apply ? 'Saved to the bot\'s counts' : 'Preview only — run with apply:true to save'}` });

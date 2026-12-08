@@ -76,7 +76,7 @@ async function publish(interaction, held) {
   }
 
   await logModeration(guild, {
-    action: 'settings', type: 'settings', title: `Webhook message ${mode === 'create' ? 'posted' : 'edited'}`, emoji: '🪝', color: 0x5865f2,
+    action: 'settings', type: 'settings', title: `Webhook message ${mode === 'create' ? 'posted' : 'edited'}`, color: 0x5865f2,
     moderator: interaction.user, reason: `/webhook ${mode}`,
     fields: [
       { name: 'Channel', value: `<#${saved.channelId}>` }, { name: 'Posted as', value: saved.name },
@@ -128,7 +128,7 @@ async function onButton(interaction) {
   const held = W.take(id);
   if (!held) return interaction.update({ content: TOO_OLD, embeds: [], components: [] });
   if (action === 'cancel') {
-    return interaction.update({ content: `✖️ Cancelled. Nothing was ${held.mode === 'edit' ? 'changed' : 'posted'}.`, embeds: [], components: [] });
+    return interaction.update({ content: `Cancelled. Nothing was ${held.mode === 'edit' ? 'changed' : 'posted'}.`, embeds: [], components: [] });
   }
   await interaction.deferUpdate();
   try {

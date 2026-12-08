@@ -51,9 +51,9 @@ Tests my permissions, role order, verification channels and saved data, and list
 ⚠️ __**Ban**__
 Bans a user. Add a reason: it is saved and posted in the server logs.
 ⚠️ __**Embedcreator**__
-An interactive JSON embed creator. Edit all fields of an embed with a live visual preview, then send it to any channel in the server.
+An interactive embed creator with a live preview.
 ⚠️ __**Embedextract**__
-Extracts JSON embeds via message URL with the option to specify text reply or file reply.
+Extracts an embed's JSON from a message URL.
 ⚠️ __**Setvouchcount**__
 Sets a hoster's current vouch count, so the next vouch counts up from there.
 ⚠️ __**Vouchscan**__
@@ -64,6 +64,8 @@ Posts the Create-A-Ticket menu in the current channel.
 \`/giveaway preview\` shows a giveaway privately first, with Publish and Discard. \`/giveaway start\` posts a giveaway with an Enter button. \`/giveaway edit\`, \`end\`, \`reroll\`, \`cancel\` and \`list\` manage it. For Owner, Co-Owner, Admins, Moderators and the Giveaways role.
 ⚠️ __**Kick**__
 Kicks a user from the server. Add a reason: it is logged.
+⚠️ __**Warn / Warns / Lockdown / Unlock / Purge / Slowmode**__
+Owner, Co-Owner, Admin and Moderator only.
 ⚠️ __**Say**__
 Speak as the bot. Input a text string and optionally specify a channel for the bot to send your message.
 ⚠️ __**Serverinfo**__

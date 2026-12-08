@@ -48,11 +48,11 @@ module.exports = {
       if (stop) return interaction.reply({ content: stop, flags: 64 });
       if (member && !member.bannable) return interaction.reply({ content: `I can't ban ${target.tag}: their role is above mine.`, flags: 64 });
       await interaction.guild.members.ban(target.id, { deleteMessageSeconds: days * 86400, reason: auditReason(interaction.user, reason) });
-      await interaction.reply({ content: `🔨 ${target.tag} has been banned.\n**Reason:** ${reason}`, flags: 64 });
+      await interaction.reply({ content: `${target.tag} has been banned.\n**Reason:** ${reason}`, flags: 64 });
 
       botLog('info', `${target.tag} was banned by ${interaction.user.tag} for ${days} days of message deletion. Reason: ${reason}`);
       await logModeration(interaction.guild, {
-        action: 'ban', emoji: '🔨', title: 'Member banned', target, moderator: interaction.user, reason,
+        action: 'ban', title: 'Member banned', target, moderator: interaction.user, reason,
         fields: [{ name: 'Messages deleted', value: days ? `Last ${days} day${days === 1 ? '' : 's'}` : 'None' }],
       });
     } catch (error) {

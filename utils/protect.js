@@ -32,7 +32,7 @@ const CFG = {
   verifyChannel: () => (process.env.VERIFY_CHANNEL_ID || '100000000000052000').trim(),
   memberRole: () => (process.env.MEMBER_ROLE_ID || '100000000000037000').trim(),
   unverifiedRole: () => (process.env.UNVERIFIED_ROLE_ID || '100000000000051000').trim(),
-  activityCategory: () => (process.env.MEMBER_ACTIVITY_CATEGORY_ID || '100000000000110000').trim(),
+  activityCategory: () => (process.env.MEMBER_ACTIVITY_CATEGORY_ID || '100000000000111000').trim(),
   welcomeChannel: () => (process.env.WELCOME_CHANNEL_ID || '100000000000036000').trim(),
   exitChannel: () => (process.env.EXIT_CHANNEL_ID || '100000000000043000').trim(),
 
@@ -42,17 +42,28 @@ const CFG = {
   raidMinutes: () => num('ANTIRAID_LOCK_MINUTES', 10),
   raidAction: () => ((setting('ANTIRAID_ACTION') || 'kick').trim().toLowerCase() === 'ban' ? 'ban' : 'kick'),
   minAccountHours: () => num('ANTIRAID_MIN_ACCOUNT_AGE_HOURS', 0),
+  // An account this new with no profile picture counts twice towards the join limit (0 = off).
+  suspectHours: () => num('ANTIRAID_SUSPECT_ACCOUNT_HOURS', 1),
 
   // Anti-spam
   spamMessages: () => num('ANTISPAM_MESSAGE_LIMIT', 6),
   spamSeconds: () => num('ANTISPAM_MESSAGE_SECONDS', 5),
   spamRepeats: () => num('ANTISPAM_REPEAT_LIMIT', 4),
   spamMentions: () => num('ANTISPAM_MENTION_LIMIT', 6),
+  // Mentions added up over 10 seconds, and @everyone / @here attempts inside 30 seconds (0 = off).
+  spamMentionBurst: () => num('ANTISPAM_MENTION_BURST', 10),
+  spamEveryone: () => num('ANTISPAM_EVERYONE_LIMIT', 2),
   spamTimeoutMinutes: () => num('ANTISPAM_TIMEOUT_MINUTES', 10),
 
   // Anti-nuke
   nukeActions: () => num('ANTINUKE_ACTION_LIMIT', 3),
   nukeSeconds: () => num('ANTINUKE_ACTION_SECONDS', 10),
+  // Renames and permission changes count too, against this higher limit (0 = off).
+  nukeEdits: () => num('ANTINUKE_EDIT_LIMIT', 6),
+  // Changes to the server's own name, icon or banner inside the window before they are put back (0 = off).
+  nukeIdentity: () => num('ANTINUKE_IDENTITY_LIMIT', 2),
+  // What happens to someone untrusted who adds a bot: 'quarantine' (default) or 'log' (only the bot is removed).
+  botAddAction: () => ((setting('ANTINUKE_BOT_ADD_ACTION') || 'quarantine').trim().toLowerCase() === 'log' ? 'log' : 'quarantine'),
   nukeAction: () => ((setting('ANTINUKE_ACTION') || 'quarantine').trim().toLowerCase() === 'ban' ? 'ban' : 'quarantine'),
   trusted: () => [...ids(process.env.ANTINUKE_TRUSTED_IDS), ...ids(process.env.OPERATOR), ...extraTrusted()],
 };
@@ -89,7 +100,7 @@ function scheduleEnd(guild) {
     const removed = s.removed;
     s.removed = 0; s.joins = [];
     showStatus();
-    await logIncident(guild, 'raid', new EmbedBuilder().setColor(0x57f287).setTitle('🛡️ Raid mode ended')
+    await logIncident(guild, 'raid', new EmbedBuilder().setColor(0x57f287).setTitle('Raid mode ended')
       .setDescription(`The server is open again. Accounts removed: **${removed}**.`).setTimestamp());
   }, Math.max(1000, s.until - Date.now() + 500));
   if (s.timer.unref) s.timer.unref();
@@ -102,7 +113,7 @@ async function startRaid(guild, why, minutes = CFG.raidMinutes(), by = null) {
   scheduleEnd(guild);
   showStatus(); // the status switches to the raid line straight away
   if (already) return;
-  await logIncident(guild, 'raid', new EmbedBuilder().setColor(0xed4245).setTitle('🚨 Raid mode ON')
+  await logIncident(guild, 'raid', new EmbedBuilder().setColor(0xed4245).setTitle('Raid mode ON')
     .setDescription(`${why}\n\nUntil <t:${Math.floor(s.until / 1000)}:t>: new joins are ${CFG.raidAction() === 'ban' ? 'banned' : 'kicked'} and verification is paused.\nTurn it off early with \`/antiraid off\`.`)
     .setTimestamp(), { by });
 }
@@ -127,7 +138,7 @@ async function removeMember(member, why, announce = false) {
     stateFor(member.guild.id).removed++;
     // Saved in the incident log only (not posted), so a big raid doesn't flood the log channel.
     await logIncident(member.guild, 'raid', new EmbedBuilder()
-      .setColor(0xfee75c).setTimestamp().setTitle(`🛡️ Account ${CFG.raidAction() === 'ban' ? 'banned' : 'kicked'}: ${member.user.tag}`)
+      .setColor(0xfee75c).setTimestamp().setTitle(`Account ${CFG.raidAction() === 'ban' ? 'banned' : 'kicked'}: ${member.user.tag}`)
       .setDescription(`Reason: ${why}\nAccount created <t:${Math.floor(member.user.createdTimestamp / 1000)}:R>.`), { userId: member.id, userTag: member.user.tag, reason: why, silent: !announce, undo: { kind: CFG.raidAction() === 'ban' ? 'ban' : 'kick' } });
   } else removedByGuard.delete(member.id);
   return ok;
@@ -152,9 +163,12 @@ async function checkJoin(member) {
 
   const windowMs = CFG.raidSeconds() * 1000;
   s.joins = s.joins.filter(j => now - j.t < windowMs);
-  s.joins.push({ id: member.id, t: now });
+  // A brand-new account with no profile picture is what a raid is made of: it counts twice.
+  const suspectHours = CFG.suspectHours();
+  const suspect = suspectHours > 0 && now - member.user.createdTimestamp < suspectHours * 3600000 && !member.user.avatar;
+  s.joins.push({ id: member.id, t: now, w: suspect ? 2 : 1 });
   const limit = CFG.raidJoins();
-  if (limit > 0 && s.joins.length >= limit) {
+  if (limit > 0 && s.joins.reduce((sum, j) => sum + (j.w || 1), 0) >= limit) {
     const wave = s.joins.map(j => j.id);
     s.joins = [];
     await startRaid(guild, `**${wave.length} accounts joined within ${CFG.raidSeconds()} seconds.**`);

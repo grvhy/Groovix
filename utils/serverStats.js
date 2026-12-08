@@ -5,11 +5,11 @@ const {PermissionsBitField}=require('discord.js');
 const intervalMs=6*60000;
 const categoryId=()=>process.env.STATS_CATEGORY_ID||'100000000000048000';
 const definitions=()=>[
-  {key:'members',label:'Members',channel:process.env.STATS_MEMBERS_CHANNEL_ID||'100000000000085000'},
-  {key:'oldgen',label:'Old Gen Hoster',channel:process.env.STATS_OLD_GEN_CHANNEL_ID||'100000000000083000',role:process.env.OLD_GEN_HOSTER_ROLE_ID||'100000000000038000'},
-  {key:'nextgen',label:'Next Gen Hoster',channel:process.env.STATS_NEXT_GEN_CHANNEL_ID||'100000000000086000',role:process.env.NEXT_GEN_HOSTER_ROLE_ID||'100000000000045000'},
-  {key:'bots',label:'Bots',channel:process.env.STATS_BOTS_CHANNEL_ID||'100000000000084000'},
-  {key:'unverified',label:'Unverified',channel:process.env.STATS_UNVERIFIED_CHANNEL_ID||'100000000000082000',role:process.env.UNVERIFIED_ROLE_ID||'100000000000051000'},
+  {key:'members',label:'Members',channel:process.env.STATS_MEMBERS_CHANNEL_ID||'100000000000086000'},
+  {key:'oldgen',label:'Old Gen Hoster',channel:process.env.STATS_OLD_GEN_CHANNEL_ID||'100000000000084000',role:process.env.OLD_GEN_HOSTER_ROLE_ID||'100000000000038000'},
+  {key:'nextgen',label:'Next Gen Hoster',channel:process.env.STATS_NEXT_GEN_CHANNEL_ID||'100000000000087000',role:process.env.NEXT_GEN_HOSTER_ROLE_ID||'100000000000045000'},
+  {key:'bots',label:'Bots',channel:process.env.STATS_BOTS_CHANNEL_ID||'100000000000085000'},
+  {key:'unverified',label:'Unverified',channel:process.env.STATS_UNVERIFIED_CHANNEL_ID||'100000000000083000',role:process.env.UNVERIFIED_ROLE_ID||'100000000000051000'},
 ];
 function counts(members, defs=definitions()) {
   const all=[...members.values()];

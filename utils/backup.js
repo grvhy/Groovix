@@ -11,9 +11,24 @@ const { botLog } = require('./logger');
 
 const P = PermissionsBitField.Flags;
 const CHANNEL_NAME = 'groovix-backup';
-const MARK = '**Groovix backup**';
-// Backups posted before v1.6.3 began with a disk emoji; they are still read and tidied.
-const OLD_MARKS = ['💾 Groovix backup'];
+const MARK = '**Groovix Backup**';
+// Older backups began differently (a disk emoji before v1.6.3, a small "b" before v1.6.4); they are still read and tidied.
+const OLD_MARKS = ['**Groovix backup**', '💾 Groovix backup'];
+// The headline of each saved file, listed in the backup message so it is clear what the backup holds.
+const HEADLINES = {
+  vouches: 'Vouch Counts', tickets: 'Ticket Numbers and Open Tickets', honeypot: 'Spam Trap Trapped Count', incidents: 'Security Incidents',
+  settings: 'Protection and Bot Settings', greetings: 'Welcome and Exit Rotation', branding: 'Branding and Kept Messages', webhooks: 'Webhook Messages',
+  updates: 'Updates Feed', counts: 'Count Corrections', polls: 'Polls and Votes', serverlogs: 'Server Log Channels', rules: 'Rules Message',
+  giveaways: 'Giveaways and Entries', emojis: 'Emoji Copies', levels: 'Levels, XP, Messages and Reactions', selfroles: 'Self Roles', notices: 'Notices',
+  verifywatch: 'Verification Watch', snapshot: 'Server Layout Snapshot', recoverymap: 'Server Recovery Map', logcounters: 'Log Event Counters',
+  roster: 'Leaderboard Members Who Left', warnings: 'Member Warnings', lockdown: 'Locked Channels',
+};
+const headline = name => HEADLINES[name] || String(name).replace(/^./, c => c.toUpperCase());
+// The text of the backup message: the mark, the time, then one line per saved file in it.
+function describe(names, at = Date.now()) {
+  const list = names.map(n => `- **${headline(n)}**`).join('\n');
+  return `${MARK} | <t:${Math.floor(at / 1000)}:F>\n**Included in this backup (${names.length}):**\n${list}\n-# I use this to put everything back if my files are ever lost. Please don't delete it.`.slice(0, 2000);
+}
 const marked = text => [MARK, ...OLD_MARKS].some(m => String(text || '').startsWith(m));
 const HOOK_NAME = 'Groovix Backup'; // backups are posted through a webhook with this name
 // A backup counts as the bot's own when the bot wrote it, or when it came through a webhook the bot owns.
@@ -129,7 +144,7 @@ async function upload(client, force = false) {
     const files = pack(saved).map(f => new AttachmentBuilder(Buffer.from(f.text, 'utf8'), { name: f.name }));
     if (!files.length) return false;
     const payload = {
-      content: `${MARK} | <t:${Math.floor(Date.now() / 1000)}:F>\nVouch counts, ticket numbers, the Trapped count and the logs. I use this to put everything back if my files are ever lost. Please don't delete it.`,
+      content: describe(saved.map(f => f.name)),
       files,
     };
     // Posted through the "Groovix Backup" webhook. Without Manage Webhooks the bot posts it itself, so a backup is never missed.
@@ -160,4 +175,4 @@ function start(client) {
   if (timer.unref) timer.unref();
 }
 
-module.exports = { restoreIfNeeded, upload, start, backupChannel, mine, pack, unpack, CHANNEL_NAME, MARK, OLD_MARKS, marked, HOOK_NAME, BUNDLE };
+module.exports = { restoreIfNeeded, upload, start, backupChannel, mine, pack, unpack, describe, headline, HEADLINES, CHANNEL_NAME, MARK, OLD_MARKS, marked, HOOK_NAME, BUNDLE };

@@ -11,12 +11,12 @@ const Colors=require('./colors');
 const ACTIVE_COLOR = 0x5865f2; // blurple while it is running
 const ENDED_COLOR = 0x2b2d31; // clear dark slate once it is over
 const E = {
-  gift: '<a:DWC:100000000000107000>',
-  host: '<:pb_user:100000000000143000>',
-  entries: '<:pb_users:100000000000144000>',
-  trophy: '<a:Trophy:100000000000108000>',
-  ended: '<a:midnight_time:100000000000145000>',
-  tick: '<a:greentick:100000000000147000>',
+  gift: '<a:DWC:100000000000108000>',
+  host: '<:pb_user:100000000000144000>',
+  entries: '<:pb_users:100000000000145000>',
+  trophy: '<a:Trophy:100000000000109000>',
+  ended: '<a:midnight_time:100000000000146000>',
+  tick: '<a:greentick:100000000000148000>',
 };
 const MIN_MS = 10 * 1000;
 const MAX_MS = 60 * 86400000;
@@ -24,9 +24,9 @@ const MAX_WINNERS = 20;
 
 const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 // Who may use /giveaway: Owner, Co-Owner, Admin, Moderator and the Giveaways role.
-const roleIds = () => ids(process.env.GIVEAWAY_ROLE_IDS || '100000000000055000,100000000000068000,100000000000046000,100000000000081000,100000000000065000');
-const giveawaysRoleId = () => (process.env.GIVEAWAYS_ROLE_ID || '100000000000065000').trim();
-const logChannelId = () => (process.env.GIVEAWAY_LOG_CHANNEL_ID || '100000000000146000').trim();
+const roleIds = () => ids(process.env.GIVEAWAY_ROLE_IDS || '100000000000055000,100000000000069000,100000000000046000,100000000000082000,100000000000066000');
+const giveawaysRoleId = () => (process.env.GIVEAWAYS_ROLE_ID || '100000000000066000').trim();
+const logChannelId = () => (process.env.GIVEAWAY_LOG_CHANNEL_ID || '100000000000147000').trim();
 function canManage(member) {
   if (!member) return false;
   if (member.id === member.guild?.ownerId) return true;
@@ -82,7 +82,7 @@ function embedFor(g) {
     return embed.setColor(Colors.drawable(g.color ?? ACTIVE_COLOR)).setTitle(`${E.gift} **${g.prize}**`.slice(0, 256)).setDescription([
       `⏳ Ends: ${stamp(g.endsAt, 'R')} (${stamp(g.endsAt, 'f')})`,
       `${E.host} Hosted by: <@${g.hostId}>`,
-      `${E.entries} Entries: ${g.entries.length}`,
+      `${E.entries} Entries: **${g.entries.length}**`,
       g.roleId ? `${E.tick} Role Required: ${Mentions.role(g.roleId,g.guildId)}` : null,
       `${E.trophy} Winners: ${g.winners}`,
     ].filter(Boolean).join('\n'));
@@ -92,7 +92,7 @@ function embedFor(g) {
     `Prize: **${g.prize}**`,
     `${E.trophy} ${g.winners === 1 ? "Winner" : "Winners"}: ${winners}`,
     `${E.host} Hosted by: <@${g.hostId}>`,
-    `${E.entries} Total Entries: ${g.entries.length}`,
+    `${E.entries} Total Entries: **${g.entries.length}**`,
     `${E.ended} ${g.cancelled ? 'Cancelled' : 'Ended'}: ${stamp(g.endedAt || Date.now(), 'R')}`,
   ].join('\n'));
 }
@@ -143,7 +143,11 @@ async function log(guild, title, g, fields = [], color = ACTIVE_COLOR) {
     const actor=actorField ? /<@!?(\d+)>/.exec(String(actorField.value))?.[1] || null : /started/i.test(title) ? g.startedBy||g.hostId : null;
     const logs = require('./serverlogs');
     const plain = logs.strip(title).replace(/\b[a-z]/g, c => c.toUpperCase());
-    await logs.sign(guild,embed,actor,{group:'giveaways',kind:'Giveaway',type:plain});
+    const prize = `**${String(g.prize).slice(0, 80)}**`;
+    const verb = /started/i.test(title) ? 'started' : /ended/i.test(title) ? 'ended' : /rerolled/i.test(title) ? 'rerolled' : /cancelled/i.test(title) ? 'cancelled' : /edited/i.test(title) ? 'edited' : null;
+    const timedOut = /ended/i.test(title) && !actor; // the timer ran out, so Groovix ended it
+    const say = verb ? { did: `${verb} the giveaway ${prize}`, unknown: /cancelled/i.test(title) ? `The giveaway ${prize} was cancelled because its message was deleted. Discord did not say who deleted it.` : null } : null;
+    await logs.sign(guild,embed,timedOut ? guild.client.user.id : actor,{group:'giveaways',kind:'Giveaway',type:plain,say});
     logs.sent(embed, await ch.send({ embeds: [embed], allowedMentions: { parse: [] } }));
   } catch { /* a failed log never stops a giveaway */ }
 }

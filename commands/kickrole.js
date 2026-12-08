@@ -69,7 +69,7 @@ module.exports = {
 
     if (kickedCount > 0) {
       await logModeration(interaction.guild, {
-        type: 'mod', action: 'mass', emoji: '👢', title: `/kickrole: ${kickedCount} kicked`, moderator: interaction.user, reason,
+        type: 'mod', action: 'mass', title: `/kickrole: ${kickedCount} kicked`, moderator: interaction.user, reason,
         fields: [{ name: 'Role', value: `${role.name} (${role.id})` }, { name: 'Could not kick', value: String(failedCount) }],
       });
     }

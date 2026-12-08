@@ -7,9 +7,11 @@ const { logIncident } = require('../utils/incidents');
 const SETTINGS = {
   action_limit: { key: 'ANTINUKE_ACTION_LIMIT', label: 'Action limit', show: v => `${v} destructive actions` },
   action_seconds: { key: 'ANTINUKE_ACTION_SECONDS', label: 'Detection window', show: v => `${v} seconds` },
+  edit_limit: { key: 'ANTINUKE_EDIT_LIMIT', label: 'Rename and permission change limit', show: v => (Number(v) === 0 ? 'off' : `${v} changes`) },
+  identity_limit: { key: 'ANTINUKE_IDENTITY_LIMIT', label: 'Server name, icon and banner change limit', show: v => (Number(v) === 0 ? 'off' : `${v} changes`) },
   action: { key: 'ANTINUKE_ACTION', label: 'What happens to them', show: v => (v === 'ban' ? 'ban' : 'quarantine (all roles removed + timeout)') },
 };
-const current = () => ({ action_limit: CFG.nukeActions(), action_seconds: CFG.nukeSeconds(), action: CFG.nukeAction() });
+const current = () => ({ action_limit: CFG.nukeActions(), action_seconds: CFG.nukeSeconds(), edit_limit: CFG.nukeEdits(), identity_limit: CFG.nukeIdentity(), action: CFG.nukeAction() });
 const eph = { flags: 64 };
 
 module.exports = {
@@ -22,6 +24,8 @@ module.exports = {
     .addSubcommand(s => s.setName('set').setDescription('Change the anti-nuke limits (server owner and trusted people only).')
       .addIntegerOption(o => o.setName('action_limit').setDescription('How many destructive actions stop the person doing them').setMinValue(2).setMaxValue(50))
       .addIntegerOption(o => o.setName('action_seconds').setDescription('Those actions must happen within this many seconds').setMinValue(5).setMaxValue(600))
+      .addIntegerOption(o => o.setName('edit_limit').setDescription('How many renames and permission changes stop the person (0 = off)').setMinValue(0).setMaxValue(100))
+      .addIntegerOption(o => o.setName('identity_limit').setDescription('How many server name, icon or banner changes are allowed (0 = off)').setMinValue(0).setMaxValue(20))
       .addStringOption(o => o.setName('action').setDescription('What happens to the person')
         .addChoices({ name: 'Quarantine: all roles removed + timeout (can be undone)', value: 'quarantine' }, { name: 'Ban', value: 'ban' })))
     .addSubcommand(s => s.setName('reset').setDescription('Put the anti-nuke limits back to the values in the .env file (server owner and trusted people only).'))
@@ -51,7 +55,7 @@ module.exports = {
       const changes = Object.keys(SETTINGS).filter(name => String(before[name]) !== String(after[name]))
         .map(name => `**${SETTINGS[name].label}:** ${SETTINGS[name].show(before[name])} → ${SETTINGS[name].show(after[name])}`);
       if (!changes.length) return interaction.reply({ content: 'Nothing changed: those are already the current settings.', ...eph });
-      await note(sub === 'set' ? '⚙️ Anti-nuke settings changed' : '⚙️ Anti-nuke settings reset', changes);
+      await note(sub === 'set' ? 'Anti-nuke settings changed' : 'Anti-nuke settings reset', changes);
       return interaction.reply({ content: `✅ ${sub === 'set' ? 'Saved' : 'Reset'}. This takes effect straight away and stays after a restart.\n${changes.join('\n')}`, ...eph });
     }
 
@@ -64,7 +68,7 @@ module.exports = {
         if (user.bot) return interaction.reply({ content: 'Bots can\'t be trusted here. A trusted person can add a bot, and that bot is then watched like everyone else.', ...eph });
         if (isTrusted(guild, user.id)) return interaction.reply({ content: `<@${user.id}> is already trusted.`, ...eph });
         setExtraTrusted([...list, user.id]);
-        await note('⚙️ Anti-nuke: trusted person added', [`<@${user.id}> (${user.id}) is now trusted: anti-nuke will not act on them and they may add bots.`]);
+        await note('Anti-nuke: trusted person added', [`<@${user.id}> (${user.id}) is now trusted: anti-nuke will not act on them and they may add bots.`]);
         return interaction.reply({ content: `✅ <@${user.id}> is now trusted.`, ...eph });
       }
       if (!list.includes(user.id)) {
@@ -73,13 +77,13 @@ module.exports = {
           : `<@${user.id}> is not on the trusted list.`, ...eph });
       }
       setExtraTrusted(list.filter(id => id !== user.id));
-      await note('⚙️ Anti-nuke: trusted person removed', [`<@${user.id}> (${user.id}) is no longer trusted.`]);
+      await note('Anti-nuke: trusted person removed', [`<@${user.id}> (${user.id}) is no longer trusted.`]);
       return interaction.reply({ content: `✅ <@${user.id}> is no longer trusted.`, ...eph });
     }
 
     const changed = Object.values(SETTINGS).filter(s => loadOverrides()[s.key] !== undefined).map(s => s.label.toLowerCase());
     const trusted = [...new Set([guild.ownerId, ...CFG.trusted()])].filter(Boolean);
-    const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('☢️ Anti-nuke')
+    const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Anti-nuke')
       .setDescription([
         `**Limit:** ${CFG.nukeActions()} destructive actions within ${CFG.nukeSeconds()} seconds`,
         `**Then:** ${CFG.nukeAction() === 'ban' ? 'the person is banned' : 'the person loses every role and is timed out (quarantine)'}; bots are always banned`,

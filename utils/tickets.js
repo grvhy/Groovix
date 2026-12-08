@@ -11,31 +11,31 @@ const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const CFG = {
   category: () => process.env.TICKET_CATEGORY_ID || '100000000000035000',
   panel: () => process.env.TICKET_PANEL_CHANNEL_ID || '100000000000039000',
-  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000063000',
+  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000064000',
   // Ticket logs moved to Ticket-Logs in v1.5.6. An .env written for an older version still names the old
   // channel, so that one value is read as the new channel; any other channel set by hand is respected.
-  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000054000' ? '100000000000142000' : set; },
-  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000059000',
+  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000054000' ? '100000000000143000' : set; },
+  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000060000',
   vouch: () => process.env.VOUCH_CHANNEL_ID || '100000000000040000',
-  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000055000,100000000000068000,100000000000046000,100000000000081000,100000000000047000'),
+  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000055000,100000000000069000,100000000000046000,100000000000082000,100000000000047000'),
   // Owner, Co-Owner, Admin, Moderator and Ticket Support: the only roles that may unclaim a ticket somebody else
   // claimed. Ticket Support is added here as well, so an .env written before v1.6.3 does not leave it out.
-  senior: () => [...new Set([...ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000055000,100000000000068000,100000000000046000,100000000000081000,100000000000047000'), ...ids(process.env.TICKET_SUPPORT_ROLE_ID || '100000000000047000')])],
+  senior: () => [...new Set([...ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000055000,100000000000069000,100000000000046000,100000000000082000,100000000000047000'), ...ids(process.env.TICKET_SUPPORT_ROLE_ID || '100000000000047000')])],
   oldGen: () => ids(process.env.OLD_GEN_HOSTER_ROLE_ID || '100000000000038000'),
   nextGen: () => ids(process.env.NEXT_GEN_HOSTER_ROLE_ID || '100000000000045000'),
 };
 
 const TYPES = {
   oldgen: {
-    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000061000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
+    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000062000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
     info: "When requesting a service, provide the following:\n• What game you're requesting for\n• What you want done\n• Your gamertag (cap and space sensitive)",
   },
   nextgen: {
-    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000062000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
+    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000063000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
     info: 'When requesting a service from Next Gen Services:\n• Please be specific in what you want\n• If you have any questions feel free to ask!',
   },
   general: {
-    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000087000>', style: ButtonStyle.Secondary, hosters: () => [],
+    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000088000>', style: ButtonStyle.Secondary, hosters: () => [],
     info: 'General Support is here to assist you with a wide range of enquiries.',
   },
 };
@@ -279,7 +279,20 @@ async function logAction(guild, title, fields = [], color = 0x5865f2) {
   const embed = new EmbedBuilder().setTitle(title).setColor(color).setTimestamp()
     .addFields(fields.filter(f => f && f.value).map(f => ({ name: f.name, value: String(f.value).slice(0, 1024), inline: f.inline ?? true })));
   const logs = require('./serverlogs');
-  await logs.sign(guild,embed,null,{group:'tickets',kind:'Ticket',type:title});
+  // Who did it and what they did, for the sentence at the top of the entry.
+  const val = name => { const f = fields.find(x => x && x.name === name); return f && f.value ? String(f.value) : ''; };
+  const idIn = text => /<@!?(\d+)>/.exec(text)?.[1] || null;
+  const ticket = val('Ticket') ? `the ticket ${val('Ticket')}` : 'a ticket';
+  const DID = {
+    'Ticket Opened': `opened ${ticket}`, 'Ticket Claimed': `claimed ${ticket}`, 'Ticket Unclaimed': `unclaimed ${ticket}`,
+    'Ticket Closed': `closed ${ticket}`, 'Ticket Reopened': `reopened ${ticket}`, 'Ticket Deleted': `deleted ${ticket}`,
+    'Ticket Transferred': `transferred ${ticket} to ${val('To')}`, 'Ticket Renamed': `renamed ${ticket} to **${val('To')}**`,
+    'Member Added': `added ${val('Member')} to ${ticket}`, 'Member Removed': `removed ${val('Member')} from ${ticket}`,
+    'Blacklist Added': `blocked ${val('Member')} from opening tickets`, 'Blacklist Removed': `allowed ${val('Member')} to open tickets again`,
+  };
+  const actorId = idIn(val('By')) || idIn(val('Closed by')) || (title === 'Ticket Opened' ? idIn(val('Customer')) : null) || (title === 'Ticket Claimed' ? idIn(val('Hoster')) : null)
+    || (val('Closed by') === 'Automatic' ? guild.client.user.id : null);
+  await logs.sign(guild,embed,actorId,{group:'tickets',kind:'Ticket',type:title,say:DID[title]||null});
   logs.sent(embed, await ch.send({ embeds: [embed],allowedMentions:{parse:[]} }).catch(() => null));
 }
 

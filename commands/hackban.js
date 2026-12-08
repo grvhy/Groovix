@@ -51,12 +51,12 @@ module.exports = {
 
       const banDuration = days === 0 ? 'permanent ban' : `permanent ban, ${days} day(s) of messages deleted`;
 
-      await interaction.reply({ content: `🔨 User with ID ${userId} has been banned (${banDuration}).\n**Reason:** ${reason}`, flags: 64 });
+      await interaction.reply({ content: `User with ID ${userId} has been banned (${banDuration}).\n**Reason:** ${reason}`, flags: 64 });
 
       botLog('info', `User with ID ${userId} was hackbanned by ${interaction.user.tag}. Reason: ${reason}`);
       const user = await interaction.client.users.fetch(userId).catch(() => null);
       await logModeration(interaction.guild, {
-        action: 'ban', emoji: '🔨', title: 'User banned by ID', target: user, targetId: userId, moderator: interaction.user, reason,
+        action: 'ban', title: 'User banned by ID', target: user, targetId: userId, moderator: interaction.user, reason,
         fields: [{ name: 'Messages deleted', value: days ? `Last ${days} day${days === 1 ? '' : 's'}` : 'None' }],
       });
     } catch (error) {

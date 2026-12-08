@@ -27,7 +27,7 @@ module.exports = {
         if (poll.closed) return await interaction.reply({ content: 'This poll is already closed.', ...eph });
         await interaction.deferUpdate();
         await Polls.close(interaction.client, poll.id, interaction.user);
-        return await interaction.followUp({ content: `🔒 Poll closed. ${Polls.resultLine(poll)}`, ...eph });
+        return await interaction.followUp({ content: `Poll closed. ${Polls.resultLine(poll)}`, ...eph });
       }
 
       // Voting and taking a vote back.
@@ -38,14 +38,14 @@ module.exports = {
       if (action === 'clr') {
         if (!Polls.clearVote(poll.id, interaction.user.id)) return await interaction.reply({ content: 'You have no vote to remove.', ...eph });
         await interaction.update(Polls.render(interaction.client, poll));
-        return await interaction.followUp({ content: '↩️ Your vote was removed.', ...eph });
+        return await interaction.followUp({ content: 'Your vote was removed.', ...eph });
       }
       if (action === 'v') {
         if (poll.roleId && !interaction.member.roles.cache.has(poll.roleId)) return await interaction.reply({ content: `Only members with ${require('../utils/mentions').role(poll.roleId,poll.guildId)} can vote in this poll.`, allowedMentions: { parse: [] }, ...eph });
         const result = Polls.vote(poll.id, interaction.user.id, Number(index));
         if (result === 'closed') return await interaction.reply({ content: 'This poll is closed.', ...eph });
         await interaction.update(Polls.render(interaction.client, poll));
-        const text = result === 'removed' ? `↩️ Vote removed.${mine() ? ` Your vote is now: ${mine()}` : ''}` : `✅ ${result === 'changed' ? 'Vote changed' : 'Vote counted'}. Your vote: ${mine()}`;
+        const text = result === 'removed' ? `Vote removed.${mine() ? ` Your vote is now: ${mine()}` : ''}` : `✅ ${result === 'changed' ? 'Vote changed' : 'Vote counted'}. Your vote: ${mine()}`;
         return await interaction.followUp({ content: text, ...eph });
       }
       return null;

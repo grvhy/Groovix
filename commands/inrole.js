@@ -7,9 +7,9 @@ const { cleanReason, auditReason, logModeration } = require('../utils/modlog');
 // Timeout / Kick / Ban buttons under the list.
 const P = PermissionsBitField.Flags;
 const ACTIONS = {
-  timeout: { label: 'Timeout', emoji: '⏳', done: 'timed out', permission: P.ModerateMembers, needs: 'Timeout Members', style: ButtonStyle.Secondary, can: m => m.moderatable },
-  kick: { label: 'Kick', emoji: '👢', done: 'kicked', permission: P.KickMembers, needs: 'Kick Members', style: ButtonStyle.Secondary, can: m => m.kickable },
-  ban: { label: 'Ban', emoji: '🔨', done: 'banned', permission: P.BanMembers, needs: 'Ban Members', style: ButtonStyle.Danger, can: m => m.bannable },
+  timeout: { label: 'Timeout', done: 'timed out', permission: P.ModerateMembers, needs: 'Timeout Members', style: ButtonStyle.Secondary, can: m => m.moderatable },
+  kick: { label: 'Kick', done: 'kicked', permission: P.KickMembers, needs: 'Kick Members', style: ButtonStyle.Secondary, can: m => m.kickable },
+  ban: { label: 'Ban', done: 'banned', permission: P.BanMembers, needs: 'Ban Members', style: ButtonStyle.Danger, can: m => m.bannable },
 };
 const DURATIONS = [['10 minutes', 10], ['1 hour', 60], ['6 hours', 360], ['1 day', 1440], ['1 week', 10080], ['28 days', 40319]];
 // Acting on more people than this in one go is only for the server owner and ANTINUKE_TRUSTED_IDS,
@@ -161,7 +161,7 @@ module.exports = {
 
       const listName = selectedRole ? `role: ${selectedRole.name}` : 'users with no roles';
       const moderationRow = () => new ActionRowBuilder().addComponents(Object.entries(ACTIONS).map(([key, a]) =>
-        new ButtonBuilder().setCustomId(`act_${key}`).setLabel(a.label).setEmoji(a.emoji).setStyle(a.style)));
+        new ButtonBuilder().setCustomId(`act_${key}`).setLabel(a.label).setStyle(a.style)));
       const rows = (page) => (totalPages > 1 ? [getActionRow(page), moderationRow()] : [moderationRow()]);
 
       const replyMessage = await interaction.editReply({
@@ -198,7 +198,7 @@ module.exports = {
           return out;
         };
         await btnInteraction.reply({
-          content: `${a.emoji} **${a.label}** — ${listName}\nWho should be ${a.done}? You, me, the server owner and anyone whose role isn't below yours are skipped.`,
+          content: `**${a.label}** — ${listName}\nWho should be ${a.done}? You, me, the server owner and anyone whose role isn't below yours are skipped.`,
           components: controls(), flags: 64,
         });
         const prompt = await btnInteraction.fetchReply();
@@ -224,11 +224,11 @@ module.exports = {
           const result = await actOnMembers(interaction.guild, mod, action, ids, minutes, listName, why);
           const length = action === 'timeout' ? ` for ${DURATIONS.find(d => d[1] === minutes)[0]}` : '';
           const skippedText = result.skipped.length ? `\n**Skipped ${result.skipped.length}:**\n${result.skipped.slice(0, 15).join('\n')}${result.skipped.length > 15 ? `\n…and ${result.skipped.length - 15} more` : ''}` : '';
-          await i.editReply({ content: `${a.emoji} ${result.done} user${result.done === 1 ? '' : 's'} ${a.done}${length}.\n**Reason:** ${why}${skippedText}`.slice(0, 1900) }).catch(() => {});
+          await i.editReply({ content: `${result.done} user${result.done === 1 ? '' : 's'} ${a.done}${length}.\n**Reason:** ${why}${skippedText}`.slice(0, 1900) }).catch(() => {});
           botLog('warn', `${mod.user.tag} used /inrole to ${action} ${result.done} users (${listName}).`);
           if (result.done > 0) {
             await logModeration(interaction.guild, {
-              type: 'mod', action: 'mass', emoji: a.emoji, color: 0xeb459e, title: `/inrole: ${result.done} ${a.done}${length}`,
+              type: 'mod', action: 'mass', color: 0xeb459e, title: `/inrole: ${result.done} ${a.done}${length}`,
               moderator: mod.user, reason: why,
               fields: [{ name: 'List', value: listName }, { name: 'Skipped', value: String(result.skipped.length) }],
             });

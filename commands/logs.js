@@ -29,7 +29,8 @@ function line(guildId, i) {
   const about = (i.users || []).length ? ` about ${i.users.slice(0, 3).map(id => `<@${id}>`).join(' ')}` : '';
   const title = i.title && i.title.toLowerCase() !== String(i.type).toLowerCase() ? ` ${cut(i.title, 60)}` : '';
   const incident = i.inc ? ` (incident \`${i.inc}\`)` : '';
-  return `**${logbook.label(i.type, i.n)}**${title}${incident}\n<t:${Math.floor(i.t / 1000)}:f>${who}${about}${where}`;
+  const head = i.cn ? `**${logbook.channelLabel(i.grp, i.cn)}** | ${logbook.label(i.type, i.n)}` : `**${logbook.label(i.type, i.n)}**`;
+  return `${head}${title}${incident}\n<t:${Math.floor(i.t / 1000)}:f>${who}${about}${where}`;
 }
 function page(interaction, filters, pageNo) {
   const found = logbook.search(interaction.guild.id, filters);
@@ -76,7 +77,7 @@ module.exports = {
       const byGroup = new Map();
       for (const t of totals) { if (!byGroup.has(t.group)) byGroup.set(t.group, []); byGroup.get(t.group).push(t); }
       for (const [group, rows] of [...byGroup].slice(0, 25)) {
-        embed.addFields({ name: logbook.GROUP_LABELS[group] || group, value: cut(rows.map(r => `**${r.type}:** ${r.count.toLocaleString('en-GB')}`).join('\n'), 1024) });
+        embed.addFields({ name: `${logbook.GROUP_LABELS[group] || group}${logbook.currentIn(group) ? ` | ${logbook.channelLabel(group, logbook.currentIn(group))}` : ''}`, value: cut(rows.map(r => `**${r.type}:** ${r.count.toLocaleString('en-GB')}`).join('\n'), 1024) });
       }
       return interaction.reply({ embeds: [embed], ...eph });
     }

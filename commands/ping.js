@@ -30,10 +30,10 @@ module.exports = {
         .setColor('Blue')
         .setTitle('Network & Uptime information')
         .addFields(
-          { name: '🏓 WS Ping Speed', value: `${websocketPing}ms`, inline: true },
-          { name: '📶 Message Send Speed', value: `${messagePing}ms`, inline: true },
-          { name: '⏰ Current Uptime', value: `${uptime}`, inline: false },
-          { name: '🕒 Startup Time', value: `<t:${startTime}:f>`, inline: false }
+          { name: 'WS Ping Speed', value: `${websocketPing}ms`, inline: true },
+          { name: 'Message Send Speed', value: `${messagePing}ms`, inline: true },
+          { name: 'Current Uptime', value: `${uptime}`, inline: false },
+          { name: 'Startup Time', value: `<t:${startTime}:f>`, inline: false }
         )
         .setFooter(footer(client, 'Ping Status'))
         .setTimestamp();

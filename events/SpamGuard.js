@@ -23,6 +23,12 @@ function findProblem(message, list) {
   if (CFG.spamMentions() > 0 && mentions >= CFG.spamMentions()) return `Mass ping (${mentions} mentions in one message)`;
   const burst = list.filter(m => now - m.t < CFG.spamSeconds() * 1000).length;
   if (CFG.spamMessages() > 0 && burst >= CFG.spamMessages()) return `Message flood (${burst} messages in ${CFG.spamSeconds()}s)`;
+  // Pings spread over several short messages, and repeated @everyone / @here (which a member can type even when
+  // Discord does not let it notify anybody).
+  const pinged = list.filter(m => now - m.t < 10000).reduce((sum, m) => sum + (m.mentions || 0), 0);
+  if (CFG.spamMentionBurst() > 0 && pinged >= CFG.spamMentionBurst()) return `Mention flood (${pinged} mentions in 10s)`;
+  const everyone = list.filter(m => m.everyone && now - m.t < 30000).length;
+  if (CFG.spamEveryone() > 0 && everyone >= CFG.spamEveryone()) return `Repeated @everyone / @here pings (${everyone} in 30s)`;
   const text = list[list.length - 1].text;
   if (CFG.spamRepeats() > 0 && text) {
     const same = list.filter(m => m.text === text && now - m.t < 30000).length;
@@ -41,7 +47,8 @@ async function check(message) {
   const strict = raidActive(message.guild.id);
 
   const list = (recent.get(member.id) || []).filter(m => now - m.t < 30000);
-  list.push({ id: message.id, channelId: message.channelId, t: now, text: (message.content || '').trim().toLowerCase().slice(0, 300) });
+  list.push({ id: message.id, channelId: message.channelId, t: now, text: (message.content || '').trim().toLowerCase().slice(0, 300),
+    mentions: (message.mentions?.users?.size || 0) + (message.mentions?.roles?.size || 0), everyone: /@(everyone|here)\b/.test(message.content || '') });
   recent.set(member.id, list);
 
   if ((cooling.get(member.id) || 0) > now) { await message.delete().catch(() => {}); return; }
@@ -66,7 +73,7 @@ async function check(message) {
   flagUser(member.id, 'Caught spamming');
   await message.channel.send({ content: `<@${member.id}> slow down.${timedOut ? ` You have been timed out for ${minutes} minutes.` : ''}`, allowedMentions: { users: [member.id] } })
     .then(m => setTimeout(() => m.delete().catch(() => {}), 10000)).catch(() => {});
-  await logIncident(message.guild, 'spam', new EmbedBuilder().setColor(0xed4245).setTitle('🧹 Spam stopped')
+  await logIncident(message.guild, 'spam', new EmbedBuilder().setColor(0xed4245).setTitle('Spam stopped')
     .addFields(
       { name: 'User', value: `<@${member.id}> (${member.id})`, inline: true },
       { name: 'Channel', value: `<#${message.channelId}>`, inline: true },

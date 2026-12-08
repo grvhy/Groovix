@@ -77,7 +77,7 @@ function panel(guildId, state) {
   const pages = Math.max(1, Math.ceil(items.length / PER_PAGE));
   state.page = Math.min(Math.max(0, state.page || 0), pages - 1);
   const slice = items.slice(state.page * PER_PAGE, (state.page + 1) * PER_PAGE);
-  const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('🛡️ Incident review')
+  const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Incident review')
     .setDescription(`${filterText(state)}\n\n${slice.length
       ? slice.map(i => `\`#${i.id}\` ${TYPES[i.type]?.emoji || '•'} <t:${Math.floor(i.t / 1000)}:R> — **${ACTIONS[actionOf(i)].label}**${i.userId ? ` — <@${i.userId}>` : ''}${i.by ? ` by <@${i.by}>` : ''}${i.undone ? ' ↩️ undone' : ''}${i.reason ? `\n-# ${cut(i.reason, 90)}` : ''}`).join('\n')
       : 'No incidents match these filters.'}`)
@@ -131,7 +131,7 @@ async function sendPdf(interaction) {
   try {
     const out = await exportPdf(interaction.guild);
     if (out.size > 9.5 * 1024 * 1024) return interaction.editReply('The report is too big for Discord to send (over 10 MB).');
-    return interaction.editReply({ content: `📄 **${out.name}** — all ${out.count} incident${out.count === 1 ? '' : 's'}, no filters.`, files: [out.file] });
+    return interaction.editReply({ content: `**${out.name}** — all ${out.count} incident${out.count === 1 ? '' : 's'}, no filters.`, files: [out.file] });
   } catch (error) {
     botLog('ERROR', `PDF export failed: ${error.message}`);
     return interaction.editReply('I could not build the PDF. The error is in the bot console.');
@@ -194,7 +194,7 @@ module.exports = {
       const now = Date.now();
       const count = (type, ms) => all.filter(i => i.type === type && (!ms || now - i.t < ms)).length;
       const ch = await securityChannel(guild);
-      const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('🛡️ Security incident totals')
+      const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Security incident totals')
         .setDescription(Object.entries(TYPES).map(([type, t]) =>
           `${t.emoji} **${t.label}:** ${count(type, DAY)} today • ${count(type, 7 * DAY)} this week • ${count(type)} in total`).join('\n') +
           `\n\nLog channel: ${ch ? `<#${ch.id}>` : '⚠️ not found. I need Manage Channels to create it.'}`);

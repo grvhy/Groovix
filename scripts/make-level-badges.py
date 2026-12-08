@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Draws the level 80-100 badges from the level 75 badge, so the shield, outline, shading and number style are the
-same as levels 5-75. Run from the bot folder: python3 scripts/make-level-badges.py  (needs Pillow and Noto Sans)."""
+"""Redraws the number on every level badge (5 to 100), so all twenty have the same number style. Levels 80 to 100
+are made from the level 75 shield, recoloured. Run from the bot folder:
+python3 scripts/make-level-badges.py  (needs Pillow). The numbers are set in Montserrat ExtraBold (800),
+which ships in assets/fonts."""
 import colorsys, glob, os, sys
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 SRC = os.path.join(HERE, 'assets', 'levels', 'lvl75.png')
@@ -20,10 +22,7 @@ EXTRA_SPARKLES = [(108, 14), (112, 96), (6, 62)]  # top-left corners for the 4th
 NUMBER_BOX = (33, 42, 93, 84)
 
 def font(size):
-    for pattern in ['/usr/share/fonts/**/NotoSans-Medium.ttf', '/usr/share/fonts/**/NotoSans-SemiBold.ttf', '/usr/share/fonts/**/NotoSans-Regular.ttf', '/nix/store/*/share/fonts/**/NotoSans-Regular.ttf']:
-        found = glob.glob(pattern, recursive=True)
-        if found: return ImageFont.truetype(found[0], size)
-    return ImageFont.truetype(os.path.join(HERE, 'assets', 'fonts', 'DejaVuSans.ttf'), size)
+    return ImageFont.truetype(os.path.join(HERE, 'assets', 'fonts', 'Montserrat-ExtraBold.ttf'), size)
 
 def rgb(hexa): return tuple(int(hexa[i:i + 2], 16) for i in (1, 3, 5))
 def mix(stops, t):
@@ -64,7 +63,13 @@ def number(im, text):
     scale = 8
     big = Image.new('RGBA', (128 * scale, 128 * scale), (0, 0, 0, 0))
     d = ImageDraw.Draw(big)
-    f = font((46 if len(text) < 3 else 37) * scale)
+    # The biggest size at which the number, with its outline, still fits inside the shield.
+    size = 46
+    while size > 20:
+        f = font(size * scale)
+        box = d.textbbox((0, 0), text, font=f, stroke_width=round(2.2 * scale))
+        if box[2] - box[0] <= 66 * scale and box[3] - box[1] <= 44 * scale: break
+        size -= 1
     box = d.textbbox((0, 0), text, font=f, stroke_width=round(2.2 * scale))
     x = (128 * scale - (box[2] - box[0])) / 2 - box[0]
     y = 63 * scale - (box[3] - box[1]) / 2 - box[1]
@@ -72,17 +77,58 @@ def number(im, text):
     im.alpha_composite(big.resize((128, 128), Image.LANCZOS))
     return im
 
+def clean(base):
+    """A badge with its number painted out."""
+    im = base.copy(); px = im.load()
+    mask = Image.new('L', (128, 128), 0); mp = mask.load()
+    for y in range(30, 94):
+        for x in range(28, 100):
+            r, g, b, a = px[x, y]
+            if a and (max(r, g, b) < 70 or min(r, g, b) > 242): mp[x, y] = 255  # number fill or its outline
+    # Only the blobs that reach the middle of the shield are the number; the shield's own outline is left alone.
+    cur = Image.new('L', (128, 128), 0); cp = cur.load()
+    for y in range(44, 82):
+        for x in range(36, 92):
+            if mp[x, y]: cp[x, y] = 255
+    empty = Image.new('L', (128, 128), 0)
+    for _ in range(60):
+        grown = Image.composite(mask, empty, cur.filter(ImageFilter.MaxFilter(3)))
+        if grown.tobytes() == cur.tobytes(): break
+        cur = grown
+    cp = cur.filter(ImageFilter.MaxFilter(5)).load()
+    for y in range(128):  # the shading runs top to bottom, so each gap is filled from the clean pixels beside it
+        x = 0
+        while x < 128:
+            if not cp[x, y]: x += 1; continue
+            s = x
+            while x < 128 and cp[x, y]: x += 1
+            e = x - 1
+            left, right = px[s - 1, y], px[e + 1, y]
+            for k in range(s, e + 1):
+                f = (k - s + 1) / (e - s + 2)
+                px[k, y] = tuple(round(left[c] + (right[c] - left[c]) * f) for c in range(3)) + (255,)
+    return im
+
+def renumber(base, text):
+    """A badge with its old number painted out and the new-style number drawn in."""
+    return number(clean(base), text)
+
 def main():
+    def save(im, level):
+        for folder in OUT:
+            os.makedirs(folder, exist_ok=True)
+            im.save(os.path.join(folder, f'lvl{level:02d}.png'), optimize=True)
+        print('level', level, 'ok')
+    # 5 to 75: each badge keeps its own shield and gets the number redrawn.
+    for level in range(5, 80, 5):
+        save(renumber(Image.open(os.path.join(HERE, 'assets', 'levels', f'lvl{level:02d}.png')).convert('RGBA'), str(level)), level)
+    # 80 to 100: the level 75 shield without its number, recoloured, with extra sparkles.
     base = Image.open(SRC).convert('RGBA')
     sparkle = base.crop(SPARKLE_BOX)
-    plain = blank(base)
+    plain = clean(base)
     for level, (colours, sparkles) in TIERS.items():
         im = recolour(plain, [rgb(c) for c in colours])
         for spot in EXTRA_SPARKLES[:max(0, sparkles - 3)]: im.alpha_composite(sparkle, spot)
-        number(im, str(level))
-        for folder in OUT:
-            os.makedirs(folder, exist_ok=True)
-            im.save(os.path.join(folder, f'lvl{level}.png'), optimize=True)
-        print('level', level, 'ok')
+        save(number(im, str(level)), level)
 
 if __name__ == '__main__': sys.exit(main())

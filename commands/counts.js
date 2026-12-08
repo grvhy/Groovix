@@ -63,11 +63,11 @@ module.exports = {
       if (!result) return interaction.reply({ content: 'There is no correction to put back.', ...eph });
       await interaction.deferReply(eph);
       await logModeration(guild, {
-        action: 'settings', type: 'settings', title: 'Count correction put back', emoji: '🧮', color: 0x95a5a6, moderator: interaction.user, reason: reasonOf(interaction),
+        action: 'settings', type: 'settings', title: 'Count correction put back', color: 0x95a5a6, moderator: interaction.user, reason: reasonOf(interaction),
         fields: [{ name: 'Put back', value: result.restored.map(c => C.changeLine({ ...c, from: c.to, to: c.from })).join('\n') || 'Nothing', inline: false }],
       });
       const skipped = result.skipped.length ? `\n${result.skipped.length} number(s) had already moved on since the correction, so I left them alone.` : '';
-      return interaction.editReply(`↩️ Put back ${result.restored.length} number(s) from the correction by <@${result.entry.by}>.${skipped}`);
+      return interaction.editReply(`Put back ${result.restored.length} number(s) from the correction by <@${result.entry.by}>.${skipped}`);
     }
 
     await interaction.deferReply(eph);

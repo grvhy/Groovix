@@ -35,6 +35,9 @@ const ACTIONS = {
   nuke: { label: 'Anti-nuke', level: 3 },
   settings: { label: 'Settings change', level: 1 },
   undo: { label: 'Protective action undone', level: 1 },
+  warn: { label: 'Warning', level: 2 },
+  lock: { label: 'Channel locked', level: 2 },
+  unlock: { label: 'Channel unlocked', level: 1 },
 };
 const DEFAULT_ACTION = { raid: 'raid', spam: 'spam', nuke: 'nuke', honeypot: 'honeypot', mod: 'mass', settings: 'settings', action: 'ban' };
 // Incidents saved before v1.4.0 have no action, so it is worked out from their kind.
@@ -137,7 +140,17 @@ async function logIncident(guild, type, embed, options = {}) {
     const logs = require('./serverlogs');
     // The incident ID is what /incidents view and /incidents undo ask for, so it stays on the entry.
     try { embed.addFields({ name: 'Incident ID', value: `\`${item.id}\``, inline: true }); } catch { /* too many fields: the footer still numbers it */ }
-    const n = await logs.sign(guild,embed,options.by||guild.client.user,{group:'security',kind:TYPES[item.type]?.label,action:item.action,incident:item.id,users:[options.userId].filter(Boolean)});
+    const u = options.userId ? `<@${options.userId}>` : null;
+    const SAY = {
+      honeypot: u ? `banned ${u} through the Spam Trap` : 'banned an account through the Spam Trap', ban: u ? `banned ${u}` : 'banned an account', kick: u ? `kicked ${u}` : 'kicked an account',
+      timeout: u ? `timed out ${u}` : 'timed out a member', untimeout: u ? `removed the timeout from ${u}` : 'removed a timeout', unban: u ? `unbanned ${u}` : 'unbanned an account',
+      blacklist: u ? `blocked ${u} from opening tickets` : 'blocked a member from opening tickets', unblacklist: u ? `allowed ${u} to open tickets again` : 'removed a ticket block',
+      wipe: u ? `removed messages sent by ${u}` : 'removed messages', mass: 'ran a mass action', raid: u ? `acted against ${u} to stop a raid` : 'acted to stop a raid',
+      spam: u ? `acted on spam from ${u}` : 'acted on spam', nuke: u ? `stopped ${u} to protect the server` : 'acted to protect the server',
+      warn: u ? `warned ${u}` : 'gave a warning', lock: 'locked a channel', unlock: 'unlocked a channel',
+      settings: 'changed a setting', undo: u ? `undid a protective action against ${u}` : 'undid a protective action',
+    };
+    const n = await logs.sign(guild,embed,options.by||guild.client.user,{group:'security',kind:TYPES[item.type]?.label,action:item.action,incident:item.id,users:[options.userId].filter(Boolean),say:options.say||SAY[item.action]||null});
     if (n) { item.event = { type: require('./logbook').typeFor({ group: 'security', kind: TYPES[item.type]?.label, title: logs.strip(item.title), action: item.action }), n }; save(); }
     const ch = await securityChannel(guild) || fallbackChannel(guild);
     if (ch) logs.sent(embed, await ch.send({ content: options.content || undefined, embeds: [embed], allowedMentions: options.allowedMentions || { parse: [] } }));

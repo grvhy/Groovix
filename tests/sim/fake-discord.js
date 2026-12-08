@@ -14,7 +14,7 @@ let counter = 0n;
 const snow = () => String(((BigInt(Date.now()) - 1420070400000n) << 22n) + (counter++));
 const oldSnow = daysAgo => String(((BigInt(Date.now() - daysAgo * 86400000) - 1420070400000n) << 22n) + (counter++));
 
-const BOT_ID = env('CLIENT_ID', '100000000000106000');
+const BOT_ID = env('CLIENT_ID', '100000000000107000');
 const GUILD_ID = '100000000000034000';
 const OWNER = env('OPERATOR', '100000000000009000');
 const IDS = { OWNER, MOD: '100000000000011000', HOSTER: '100000000000012000', MEMBER: '100000000000013000', TARGET: '100000000000014000', NEWBIE: '100000000000015000', SPAMMER: '100000000000016000', OUTSIDER: '100000000000023000' };
@@ -22,7 +22,7 @@ const BOT_ROLE = '100000000000032000';
 const BOOSTER_ROLE = '100000000000033000';
 const GENERAL = '100000000000029000';
 const VOICE = '100000000000030000';
-const SHIELD_EMOJI = '100000000000069000';
+const SHIELD_EMOJI = '100000000000070000';
 const GIVEAWAYS = '100000000000031000';
 const ARCANE = '100000000000020000';
 const PNG = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'groovix-shield.png'));
@@ -30,7 +30,7 @@ const PNG = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'groovix-
 const S = {
   IDS, GUILD_ID, BOT_ID, GENERAL, VOICE, SHIELD_EMOJI, GIVEAWAYS,
   users: new Map(), members: new Map(), roles: new Map(), channels: new Map(), messages: new Map(), hidden: new Map(),
-  bans: new Map(), webhooks: new Map(), interactions: new Map(), files: new Map(), appEmojis: new Map(), serverEmojis: new Map(),
+  bans: new Map(), webhooks: new Map(), interactions: new Map(), files: new Map(), appEmojis: new Map(), serverEmojis: new Map(), deletedEmojis: new Map(),
   problems: [], calls: [], inFlight: 0, lastCall: 0, client: null, log: [], touched: [],
 };
 const problem = (text) => { S.problems.push({ where: S.context || 'startup', text }); };
@@ -64,7 +64,7 @@ function build() {
   let pos = 1;
   role(unverified, 'Unverified', pos++);
   role(memberRole, 'Member', pos++);
-  role(env('TICKET_BLACKLIST_ROLE_ID', '100000000000059000'), 'Ticket Blacklist', pos++);
+  role(env('TICKET_BLACKLIST_ROLE_ID', '100000000000060000'), 'Ticket Blacklist', pos++);
   for (const id of list('VOUCH_ROLE_IDS')) if (!S.roles.has(id)) role(id, `Vouch role ${pos}`, pos++);
   for (const id of [env('OLD_GEN_HOSTER_ROLE_ID'), env('NEXT_GEN_HOSTER_ROLE_ID'), ...list('HOSTER_ROLE_ID')].filter(Boolean)) if (!S.roles.has(id) && !staff.includes(id)) role(id, `Hoster ${pos}`, pos++);
   const modPerms = String((1n << 1n) | (1n << 2n) | (1n << 13n) | (1n << 40n) | (1n << 28n) | (1n << 4n));
@@ -82,7 +82,7 @@ function build() {
   member(BOT_ID, [BOT_ROLE]);
   member(IDS.OWNER, [staff[0], memberRole].filter(Boolean));
   member(IDS.MOD, [staff[3] || staff[0], memberRole].filter(Boolean));
-  member(IDS.HOSTER, [env('OLD_GEN_HOSTER_ROLE_ID', '100000000000038000'), memberRole, '100000000000092000']); // already wears Ash | Level 10
+  member(IDS.HOSTER, [env('OLD_GEN_HOSTER_ROLE_ID', '100000000000038000'), memberRole, '100000000000093000']); // already wears Ash | Level 10
   member(IDS.MEMBER, [memberRole]);
   member(IDS.TARGET, [memberRole]);
   member(IDS.SPAMMER, [memberRole]);
@@ -114,7 +114,7 @@ function build() {
   if (env('LEVELS_IMPORT_CHANNEL_ID')) {
     const arcane = user(ARCANE, 'Arcane', { bot: true });
     for (const [id, level] of [[IDS.MOD, 3], [IDS.MEMBER, 7], [IDS.HOSTER, 11], [IDS.MOD, 4], [IDS.HOSTER, 12]]) {
-      S.messages.get(env('LEVELS_IMPORT_CHANNEL_ID')).push(mkMessage(env('LEVELS_IMPORT_CHANNEL_ID'), { content: `<:xbox:100000000000070000> | <@${id}> is climbing the leaderboard — **Level ${level}** unlocked! <a:siren:100000000000058000>` }, [], arcane));
+      S.messages.get(env('LEVELS_IMPORT_CHANNEL_ID')).push(mkMessage(env('LEVELS_IMPORT_CHANNEL_ID'), { content: `<:xbox:100000000000071000> | <@${id}> is climbing the leaderboard — **Level ${level}** unlocked! <a:siren:100000000000058000>` }, [], arcane));
     }
   }
   txt('SECURITY_LOG_CHANNEL_ID', 'security-log', logs); txt('BACKUP_CHANNEL_ID', 'groovix-backup', logs);
@@ -138,7 +138,7 @@ const KNOWN_EMOJIS = new Map([[SHIELD_EMOJI, { name: 'Groovix_Shield', animated:
     for (const m of fs.readFileSync(full, 'utf8').matchAll(/<(a?):(\w{2,32}):(\d{17,20})>/g)) KNOWN_EMOJIS.set(m[3], { name: m[2], animated: m[1] === 'a' });
   }
 }(path.join(__dirname, '..', '..')));
-KNOWN_EMOJIS.set('100000000000155000', { name: 'CrowLove', animated: false }); // a plain server emoji no bot file mentions
+KNOWN_EMOJIS.set('100000000000156000', { name: 'CrowLove', animated: false }); // a plain server emoji no bot file mentions
 const EMOJIS = () => [...KNOWN_EMOJIS].map(([id, e]) => ({ id, name: e.name, animated: e.animated, available: true, roles: [], require_colons: true, managed: false }));
 const rawGuild = () => ({
   id: GUILD_ID, name: 'Old Gen / Next Gen Services', icon: null, owner_id: OWNER, features: ['VANITY_URL', 'ENHANCED_ROLE_COLORS', 'ROLE_ICONS'], vanity_url_code: 'xb360',
@@ -688,6 +688,13 @@ on('PATCH', `/guilds/${ID}/roles/${ID}`, (req, [, rid]) => {
   later(() => act('GuildRoleUpdate', { guild_id: GUILD_ID, role: { ...ro } }));
   return { ...ro };
 });
+// Deleting a server emoji: it is gone for good (also after the simulator restarts) and Discord tells the bot.
+on('DELETE', `/guilds/${ID}/emojis/${ID}`, (req, [, id]) => {
+  if (!KNOWN_EMOJIS.has(id)) throw apiError(404, 10014, 'Unknown Emoji', req);
+  KNOWN_EMOJIS.delete(id); S.serverEmojis.delete(id); S.deletedEmojis.set(id, true); S.serverEmojiDeletes = (S.serverEmojiDeletes || 0) + 1;
+  later(() => act('GuildEmojisUpdate', { guild_id: GUILD_ID, emojis: EMOJIS() }));
+  return undefined;
+});
 on('GET', `/guilds/${ID}/emojis/${ID}`, (req, [, id]) => { const e = EMOJIS().find(x => x.id === id); if (!e) throw apiError(404, 10014, 'Unknown Emoji', req); return e; });
 // The bot's own emoji collection (application emojis): where it keeps copies of emojis from servers it is not in.
 const appEmoji = e => ({ id: e.id, name: e.name, animated: e.animated, available: true, roles: [], require_colons: true, managed: false, user: S.users.get(BOT_ID) });
@@ -816,13 +823,14 @@ const stateFile = process.env.SIM_STATE;
 function saveState() {
   if (!stateFile) return;
   const maps = {};
-  for (const key of ['users', 'members', 'roles', 'channels', 'messages', 'bans', 'webhooks', 'appEmojis', 'serverEmojis']) maps[key] = [...S[key]];
+  for (const key of ['users', 'members', 'roles', 'channels', 'messages', 'bans', 'webhooks', 'appEmojis', 'serverEmojis', 'deletedEmojis']) maps[key] = [...S[key]];
   maps.files = [...S.files].map(([url, data]) => [url, Buffer.from(data).toString('base64')]);
   fs.writeFileSync(stateFile, JSON.stringify(maps));
 }
 if (stateFile && fs.existsSync(stateFile)) {
   const maps = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
-  for (const key of ['users', 'members', 'roles', 'channels', 'messages', 'bans', 'webhooks', 'appEmojis', 'serverEmojis']) S[key] = new Map(maps[key] || []);
+  for (const key of ['users', 'members', 'roles', 'channels', 'messages', 'bans', 'webhooks', 'appEmojis', 'serverEmojis', 'deletedEmojis']) S[key] = new Map(maps[key] || []);
+  for (const id of S.deletedEmojis.keys()) KNOWN_EMOJIS.delete(id); // emojis the bot replaced earlier stay gone
   S.files = new Map(maps.files.map(([url, data]) => [url, Buffer.from(data, 'base64')]));
   for (const [id, e] of S.serverEmojis) KNOWN_EMOJIS.set(id, e); // emojis the bot uploaded to the server earlier
 } else build();

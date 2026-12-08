@@ -141,14 +141,14 @@ module.exports = {
       await interaction.deferReply(eph);
       const result = await G.edit(interaction.client, g.id, interaction.user, patch);
       if (result.error) return interaction.editReply({ content: result.error });
-      return interaction.editReply({ content: `✏️ Giveaway updated.\n${result.changes.map(c => `• ${c}`).join('\n')}\n[Jump to giveaway](${G.linkOf(g)})`, ...quiet });
+      return interaction.editReply({ content: `Giveaway updated.\n${result.changes.map(c => `• ${c}`).join('\n')}\n[Jump to giveaway](${G.linkOf(g)})`, ...quiet });
     }
     if (sub === 'end') {
       if (g.ended) return interaction.reply({ content: 'That giveaway is already over. `/giveaway reroll` draws new winners.', ...eph });
       await interaction.deferReply(eph);
       const done = await G.end(interaction.client, g.id, interaction.user);
       if (!done) return interaction.editReply({ content: 'That giveaway is being ended right now.' });
-      return interaction.editReply({ content: done.winnerIds.length ? `🏁 Giveaway ended. Winner(s): ${done.winnerIds.map(x => `<@${x}>`).join(', ')}` : '🏁 Giveaway ended. There were no valid entrants, so nobody won.', ...quiet });
+      return interaction.editReply({ content: done.winnerIds.length ? `Giveaway ended. Winner(s): ${done.winnerIds.map(x => `<@${x}>`).join(', ')}` : 'Giveaway ended. There were no valid entrants, so nobody won.', ...quiet });
     }
     if (sub === 'reroll') {
       if (!g.ended) return interaction.reply({ content: 'That giveaway is still running. End it first with `/giveaway end`.', ...eph });
@@ -156,13 +156,13 @@ module.exports = {
       await interaction.deferReply(eph);
       const result = await G.reroll(interaction.client, g.id, interaction.user, interaction.options.getInteger('winners'));
       if (!result || !result.winnerIds.length) return interaction.editReply({ content: 'There is nobody left to draw: everyone who entered has already won, left the server or lost the required role.' });
-      return interaction.editReply({ content: `🔁 New winner(s): ${result.winnerIds.map(x => `<@${x}>`).join(', ')}`, ...quiet });
+      return interaction.editReply({ content: `New winner(s): ${result.winnerIds.map(x => `<@${x}>`).join(', ')}`, ...quiet });
     }
     if (sub === 'cancel') {
       if (g.ended) return interaction.reply({ content: 'That giveaway is already over.', ...eph });
       await interaction.deferReply(eph);
       await G.cancel(interaction.client, g.id, interaction.user, interaction.options.getString('reason'));
-      return interaction.editReply({ content: `🛑 The giveaway for **${g.prize}** was cancelled. No winner was drawn.`, ...quiet });
+      return interaction.editReply({ content: `The giveaway for **${g.prize}** was cancelled. No winner was drawn.`, ...quiet });
     }
     return null;
   },

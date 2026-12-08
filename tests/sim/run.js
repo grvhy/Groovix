@@ -119,7 +119,7 @@ if (details) {
 if (fs.existsSync(env.SIM_STATE)) {
   const state = JSON.parse(fs.readFileSync(env.SIM_STATE, 'utf8'));
   const backup = state.channels.find(([, c]) => c.name === 'groovix-backup');
-  const posts = backup ? (state.messages.find(([id]) => id === backup[0]) || [null, []])[1].filter(m => String(m.content).startsWith('**Groovix backup**')) : [];
+  const posts = backup ? (state.messages.find(([id]) => id === backup[0]) || [null, []])[1].filter(m => String(m.content).startsWith('**Groovix Backup**')) : [];
   if (!posts.length) problems.push('[backup] No backup was posted in the backup channel.');
   else if (!posts.every(m => m.webhook_id && m.author.username === 'Groovix Backup')) problems.push(`[backup] Backups must be posted by the "Groovix Backup" webhook. Found: ${[...new Set(posts.map(m => m.author.username))].join(', ')}.`);
   else console.log(`✓ backups: ${posts.length} kept in the backup channel, all posted by the "Groovix Backup" webhook`);

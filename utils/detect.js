@@ -72,7 +72,7 @@ async function runAction(guild, action, userId, moderator, why) {
   if (action === 'ban' || action === 'banwipe') await guild.members.ban(userId, { reason, deleteMessageSeconds: action === 'banwipe' ? 604800 : 0 });
   flagged.delete(userId);
   await logModeration(guild, {
-    action: LOGGED_AS[action], emoji: '🛡️', title: `Detect: ${ACTIONS[action]}`, color: action === 'wipe' ? 0xfee75c : 0xed4245,
+    action: LOGGED_AS[action], title: `Detect: ${ACTIONS[action]}`, color: action === 'wipe' ? 0xfee75c : 0xed4245,
     target: member?.user, targetId: userId, moderator, reason: given,
     fields: wiped ? [{ name: 'Messages deleted', value: String(wiped) }] : [],
   });

@@ -32,9 +32,9 @@ function timeoutCommand(name, description) {
         if (stop) return interaction.reply({ content: stop, ...eph });
         if (!member.moderatable) return interaction.reply({ content: `I can't time out ${target.tag}: their role is above mine, or they are an administrator.`, ...eph });
         await member.timeout(seconds * 1000, auditReason(interaction.user, reason));
-        await interaction.reply({ content: `⏳ ${target.tag} has been ${word} for ${label}.\n**Reason:** ${reason}`, ...eph });
+        await interaction.reply({ content: `${target.tag} has been ${word} for ${label}.\n**Reason:** ${reason}`, ...eph });
         await logModeration(interaction.guild, {
-          action: 'timeout', emoji: '⏳', title: name === 'mute' ? 'Member muted' : 'Member timed out', color: 0xfee75c,
+          action: 'timeout', title: name === 'mute' ? 'Member muted' : 'Member timed out', color: 0xfee75c,
           target, moderator: interaction.user, reason, fields: [{ name: 'Length', value: label }],
         });
       } catch (error) {

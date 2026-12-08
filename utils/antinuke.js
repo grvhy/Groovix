@@ -16,8 +16,30 @@ const WATCHED = {
   [AuditLogEvent.MemberBanAdd]: 'banned a member',
   [AuditLogEvent.MemberKick]: 'kicked a member',
   [AuditLogEvent.WebhookCreate]: 'created a webhook',
+  [AuditLogEvent.WebhookDelete]: 'deleted a webhook',
   [AuditLogEvent.EmojiDelete]: 'deleted an emoji',
   [AuditLogEvent.StickerDelete]: 'deleted a sticker',
+};
+// Defacing: renames and permission changes. Each counts as an edit, against the higher ANTINUKE_EDIT_LIMIT.
+// A permission change on one channel counts as half, because syncing a category changes many channels at once.
+const EDITS = {
+  [AuditLogEvent.ChannelUpdate]: 'changed a channel',
+  [AuditLogEvent.ChannelOverwriteCreate]: 'changed channel permissions',
+  [AuditLogEvent.ChannelOverwriteUpdate]: 'changed channel permissions',
+  [AuditLogEvent.ChannelOverwriteDelete]: 'changed channel permissions',
+  [AuditLogEvent.RoleUpdate]: 'changed a role',
+  [AuditLogEvent.InviteDelete]: 'deleted an invite',
+  [AuditLogEvent.EmojiUpdate]: 'renamed an emoji',
+  [AuditLogEvent.GuildUpdate]: 'changed the server settings',
+};
+const HALF = new Set([AuditLogEvent.ChannelOverwriteCreate, AuditLogEvent.ChannelOverwriteUpdate, AuditLogEvent.ChannelOverwriteDelete]);
+// The parts of the server's identity that are put back: audit log key -> how to restore the old value.
+const IDENTITY = {
+  name: (guild, old, reason) => (old ? guild.setName(old, reason) : null),
+  icon_hash: (guild, old, reason) => guild.setIcon(old ? `https://cdn.discordapp.com/icons/${guild.id}/${old}.png?size=1024` : null, reason),
+  banner_hash: (guild, old, reason) => guild.setBanner(old ? `https://cdn.discordapp.com/banners/${guild.id}/${old}.png?size=1024` : null, reason),
+  splash_hash: (guild, old, reason) => guild.setSplash(old ? `https://cdn.discordapp.com/splashes/${guild.id}/${old}.png?size=1024` : null, reason),
+  verification_level: (guild, old, reason) => guild.setVerificationLevel(old ?? 0, reason),
 };
 const DANGEROUS = [P.Administrator, P.ManageGuild, P.ManageRoles, P.ManageChannels, P.ManageWebhooks, P.BanMembers, P.KickMembers, P.MentionEveryone, P.ManageMessages, P.ModerateMembers];
 
@@ -92,17 +114,22 @@ async function trigger(guild, userId, record, headline) {
       .map(([what, n]) => `${n}× ${what}`).join(', ');
     const stopped = await stopUser(guild, userId, headline);
     const outcome = stopped.text;
+    // Renames and server name, icon or banner changes are put back to what they were before the first change.
+    let reverted = 0;
+    for (const undo of [...(record.reverts || new Map()).values()]) {
+      try { if (await undo()) reverted++; } catch { /* carry on with the rest */ }
+    }
     botLog('WARN', `Anti-nuke triggered on ${userId}: ${headline}. ${outcome}`);
     try { require('./status').alarm(guild.id); } catch { /* a status never stops the protection */ }
     await new Promise(resolve => setTimeout(resolve, 2500)); // let the last delete events arrive
     const back = await restore(guild, [...record.targets]);
     const owner = guild.ownerId ? `<@${guild.ownerId}>` : '';
-    const embed = new EmbedBuilder().setColor(0xed4245).setTitle('☢️ Anti-nuke triggered')
+    const embed = new EmbedBuilder().setColor(0xed4245).setTitle('Anti-nuke triggered')
       .addFields(
         { name: 'Who', value: `<@${userId}> (${userId})` },
         { name: 'What happened', value: `${headline}${summary ? `\n${summary}` : ''}`.slice(0, 1000) },
         { name: 'Action taken', value: `${outcome}${stopped.undo && stopped.undo.kind !== 'kick' ? '\nA false alarm? The server owner can reverse this with `/incidents undo`.' : ''}` },
-        { name: 'Put back', value: `${back.channels} channels, ${back.roles} roles${back.channels ? '\nRestored channels are new copies: old messages are gone and channel IDs in `.env` may need updating.' : ''}` })
+        { name: 'Put back', value: `${back.channels} channels, ${back.roles} roles${reverted ? `, ${reverted} name or setting change${reverted === 1 ? '' : 's'}` : ''}${back.channels ? '\nRestored channels are new copies: old messages are gone and channel IDs in `.env` may need updating.' : ''}` })
       .setTimestamp();
     await logIncident(guild, 'nuke', embed, { userId, content: owner, allowedMentions: { users: guild.ownerId ? [guild.ownerId] : [] }, undo: stopped.undo, reason: headline });
   } finally {
@@ -114,16 +141,23 @@ async function onAuditEntry(entry, guild) {
   const userId = entry.executorId;
   if (!userId || isTrusted(guild, userId)) return;
   const key = `${guild.id}:${userId}`;
-  const record = records.get(key) || { hits: [], targets: new Set(), busy: false };
+  const record = records.get(key) || { hits: [], targets: new Set(), reverts: new Map(), identity: [], busy: false };
   records.set(key, record);
 
   // An unknown bot was added by someone who is not trusted: remove it at once.
   if (entry.action === AuditLogEvent.BotAdd) {
     const bot = await guild.members.fetch(entry.targetId).catch(() => null);
-    const kicked = bot && bot.kickable ? await bot.kick('Anti-nuke: bot added by someone who is not trusted').then(() => true).catch(() => false) : false;
-    await logIncident(guild, 'nuke', new EmbedBuilder().setColor(0xed4245).setTitle('🤖 Bot add blocked')
-      .setDescription(`<@${userId}> added the bot <@${entry.targetId}> (${entry.targetId}).\n${kicked ? 'I removed the bot.' : '⚠️ I could not remove it. Check it now.'}\n\nOnly the server owner and people in \`ANTINUKE_TRUSTED_IDS\` can add bots.`)
-      .setTimestamp(), { userId });
+    const why = 'Anti-nuke: bot added by someone who is not trusted';
+    // Banned, so it cannot simply be invited again; kicked when a ban is not possible.
+    const banned = bot && bot.bannable ? await bot.ban({ reason: why }).then(() => true).catch(() => false) : false;
+    const kicked = !banned && bot && bot.kickable ? await bot.kick(why).then(() => true).catch(() => false) : false;
+    // Whoever let it in is stopped as well: a stolen staff account is the usual way a rogue bot gets added.
+    const stopped = CFG.botAddAction() === 'quarantine' ? await stopUser(guild, userId, 'added an unknown bot') : null;
+    try { require('./status').alarm(guild.id); } catch { /* a status never stops the protection */ }
+    await logIncident(guild, 'nuke', new EmbedBuilder().setColor(0xed4245).setTitle('Bot add blocked')
+      .setDescription(`<@${userId}> added the bot <@${entry.targetId}> (${entry.targetId}).\n${banned ? 'I banned the bot.' : kicked ? 'I removed the bot.' : '⚠️ I could not remove it. Check it now.'}${stopped ? `\n**Action on the person who added it:** ${stopped.text}${stopped.undo && stopped.undo.kind !== 'kick' ? '\nA false alarm? The server owner can reverse this with `/incidents undo`.' : ''}` : ''}\n\nOnly the server owner and people in \`ANTINUKE_TRUSTED_IDS\` can add bots.`)
+      .setTimestamp(), { userId, undo: stopped ? stopped.undo : undefined, reason: 'Added an unknown bot', content: guild.ownerId ? `<@${guild.ownerId}>` : undefined, allowedMentions: { users: guild.ownerId ? [guild.ownerId] : [] } });
+    records.delete(key);
     return;
   }
 
@@ -160,16 +194,48 @@ async function onAuditEntry(entry, guild) {
     return trigger(guild, userId, record, `Pruned ${entry.extra?.removed ?? 'many'} members at once`);
   }
 
-  const what = extra || WATCHED[entry.action];
-  if (!what) return;
   const now = Date.now();
-  record.hits = record.hits.filter(h => now - h.t < CFG.nukeSeconds() * 1000);
-  record.hits.push({ t: now, what });
-  if (entry.targetId) record.targets.add(entry.targetId);
+  const windowMs = CFG.nukeSeconds() * 1000;
+  const reason = 'Anti-nuke: putting back what was changed';
+  const changes = entry.changes || [];
+
+  // The server's own name, icon, banner or verification level: remembered so it can be put back, and stopped on
+  // the second change inside the window.
+  if (entry.action === AuditLogEvent.GuildUpdate) {
+    const touched = changes.filter(c => IDENTITY[c.key]);
+    if (touched.length) {
+      for (const c of touched) if (!record.reverts.has(`guild:${c.key}`)) record.reverts.set(`guild:${c.key}`, async () => { await IDENTITY[c.key](guild, c.old ?? null, reason); return true; });
+      record.identity = record.identity.filter(t => now - t < windowMs);
+      record.identity.push(now);
+      const identityLimit = CFG.nukeIdentity();
+      if (identityLimit > 0 && record.identity.length >= identityLimit) {
+        record.hits.push({ t: now, what: 'changed the server name, icon or banner', edit: true, w: 1 });
+        return trigger(guild, userId, record, `Changed the server's name, icon or banner ${record.identity.length} times in ${CFG.nukeSeconds()} seconds (put back)`);
+      }
+    }
+  }
+  // A rename is remembered so the old name can be put back if this turns out to be an attack.
+  const renamed = changes.find(c => c.key === 'name' && c.old && c.old !== c.new);
+  if (renamed && entry.targetId && !record.reverts.has(`name:${entry.targetId}`)) {
+    if (entry.action === AuditLogEvent.ChannelUpdate) record.reverts.set(`name:${entry.targetId}`, async () => { const ch = guild.channels.cache.get(entry.targetId); if (!ch) return false; await ch.setName(renamed.old, reason); return true; });
+    if (entry.action === AuditLogEvent.RoleUpdate) record.reverts.set(`name:${entry.targetId}`, async () => { const role = guild.roles.cache.get(entry.targetId); if (!role) return false; await role.setName(renamed.old, reason); return true; });
+  }
+
+  const destructive = extra || WATCHED[entry.action];
+  const what = destructive || EDITS[entry.action];
+  if (!what) return;
+  record.hits = record.hits.filter(h => now - h.t < windowMs);
+  record.hits.push({ t: now, what, edit: !destructive, w: !destructive && HALF.has(entry.action) ? 0.5 : 1 });
+  if (destructive && entry.targetId) record.targets.add(entry.targetId);
   const limit = CFG.nukeActions();
-  if (limit > 0 && record.hits.length >= limit) {
-    await trigger(guild, userId, record, `${record.hits.length} destructive actions in ${CFG.nukeSeconds()} seconds`);
+  const editLimit = CFG.nukeEdits();
+  const serious = record.hits.filter(h => !h.edit).length;
+  const weight = record.hits.reduce((sum, h) => sum + (h.w || 1), 0);
+  if (limit > 0 && serious >= limit) {
+    await trigger(guild, userId, record, `${serious} destructive actions in ${CFG.nukeSeconds()} seconds`);
+  } else if (editLimit > 0 && weight >= editLimit) {
+    await trigger(guild, userId, record, `${record.hits.length} channel, role and server changes in ${CFG.nukeSeconds()} seconds`);
   }
 }
 
-module.exports = { onAuditEntry, rememberChannel, rememberRole };
+module.exports = { onAuditEntry, rememberChannel, rememberRole, WATCHED, EDITS, IDENTITY };

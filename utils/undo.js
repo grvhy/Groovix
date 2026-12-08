@@ -63,11 +63,11 @@ async function undoIncident(guild, item, moderator, reasonText) {
 
   markUndone(guild.id, item.id, { by: moderator.id, byTag: moderator.tag || null, reason });
   await logModeration(guild, {
-    action: 'undo', title: `Protective action undone: incident #${item.id}`, emoji: '↩️', color: 0x57f287,
+    action: 'undo', title: `Protective action undone: incident #${item.id}`, color: 0x57f287,
     targetId: item.userId, target: item.userTag ? { id: item.userId, tag: item.userTag } : undefined, moderator, reason,
     fields: [{ name: 'Undone', value: done.join('\n'), inline: false }, ...(notes.length ? [{ name: 'Still to do', value: notes.join('\n'), inline: false }] : [])],
   });
-  return { ok: true, message: `↩️ Incident #${item.id} undone for <@${item.userId}>.\n${[...done, ...notes].join('\n')}` };
+  return { ok: true, message: `Incident #${item.id} undone for <@${item.userId}>.\n${[...done, ...notes].join('\n')}` };
 }
 
 module.exports = { undoKind, canUndo, undoIncident };

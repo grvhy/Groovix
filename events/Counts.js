@@ -23,12 +23,12 @@ module.exports = {
     if (!entry) return interaction.editReply({ content: 'Those numbers already match the server. Nothing was changed.', embeds: [], components: [] });
     const lines = entry.changes.map(C.changeLine);
     await logModeration(guild, {
-      action: 'settings', type: 'settings', title: 'Counts corrected', emoji: '🧮', color: 0xfee75c, moderator: interaction.user, reason: report.reason,
+      action: 'settings', type: 'settings', title: 'Counts corrected', color: 0xfee75c, moderator: interaction.user, reason: report.reason,
       fields: [{ name: `Corrected (${lines.length})`, value: lines.join('\n').slice(0, 1000), inline: false }],
     });
     await require('../utils/backup').upload(interaction.client, true).catch(() => false);
     return interaction.editReply({
-      content: `🧮 Corrected ${lines.length} number(s):\n${lines.slice(0, 20).join('\n')}${lines.length > 20 ? `\n…and ${lines.length - 20} more` : ''}\nPut them back with \`/counts undo\`.`.slice(0, 2000),
+      content: `Corrected ${lines.length} number(s):\n${lines.slice(0, 20).join('\n')}${lines.length > 20 ? `\n…and ${lines.length - 20} more` : ''}\nPut them back with \`/counts undo\`.`.slice(0, 2000),
       embeds: [], components: [],
     });
   },

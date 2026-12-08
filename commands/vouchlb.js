@@ -13,7 +13,7 @@ async function nameFor(guild, id) {
 }
 
 async function payload(guild,{page=0,per=10}={}) {
-    const ranked=sortedCounts();
+    const ranked=sortedCounts(guild.id);
     const limit = Math.min(25,Math.max(1,Number(per)||10));
     const pages=Math.max(1,Math.ceil(ranked.length/limit)), at=Math.min(Math.max(0,page),pages-1);
     const top = ranked.slice(at*limit,(at+1)*limit);
@@ -48,7 +48,7 @@ module.exports={payload,
     .addIntegerOption(o=>o.setName('show').setDescription('Hosters per page (default 10)').setMinValue(1).setMaxValue(25)),
   async execute(interaction) {
     if (!interaction.guild) return interaction.reply({content:'Use this in a server.',flags:64});
-    if (!sortedCounts().length) return interaction.reply({content:'No vouches yet.',flags:64});
+    if (!sortedCounts(interaction.guild.id).length) return interaction.reply({content:'No vouches yet.',flags:64});
     return interaction.reply(await payload(interaction.guild,{per:interaction.options.getInteger('show')||10}));
   },
 };

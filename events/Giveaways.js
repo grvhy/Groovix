@@ -15,7 +15,7 @@ async function finishPreview(interaction, action, key) {
   const waiting=G.peekPreview(key);
   if (waiting && waiting.userId!==interaction.user.id) return interaction.reply({content:'Only the person who made this preview can publish it.',...eph});
   const p = G.takePreview(key);
-  if (action === 'discard') return interaction.update(closed('🗑️ Preview discarded. Nothing was posted.'));
+  if (action === 'discard') return interaction.update(closed('Preview discarded. Nothing was posted.'));
   if (!p || p.guildId !== interaction.guildId) return interaction.update(closed('This preview is no longer waiting (previews last 15 minutes, and a restart clears them). Run `/giveaway preview` again.'));
   const channel = interaction.guild.channels.cache.get(p.channelId);
   const problem = channel ? G.cannotPost(interaction.guild, channel) : 'The channel this giveaway was going to has been deleted. Run `/giveaway preview` again.';

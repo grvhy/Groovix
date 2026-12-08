@@ -50,7 +50,7 @@ function checkRoles(guild) {
   const need = [
     ['Member', env('MEMBER_ROLE_ID', '100000000000037000'), 'MEMBER_ROLE_ID'],
     ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000051000'), 'UNVERIFIED_ROLE_ID'],
-    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000059000'), 'TICKET_BLACKLIST_ROLE_ID'],
+    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000060000'), 'TICKET_BLACKLIST_ROLE_ID'],
   ];
   for (const [label, id, key] of need) {
     const role = guild.roles.cache.get(id);
@@ -117,7 +117,7 @@ function channelList() {
   return [
     ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000036000'), 'WELCOME_CHANNEL_ID', send, true],
     ['Exit', env('EXIT_CHANNEL_ID', '100000000000043000'), 'EXIT_CHANNEL_ID', send, true],
-    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000089000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
+    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000090000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
     ['Vouches', T.vouch(), 'VOUCH_CHANNEL_ID', [...send, P.ReadMessageHistory, P.ManageMessages], true],
     ['Ticket category', T.category(), 'TICKET_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Ticket transcripts', T.transcript(), 'TICKET_TRANSCRIPT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory], true],
@@ -352,7 +352,13 @@ function checkFeatures(guild) {
   }
   const support = guild.channels.cache.get(require('../events/TicketSupport').channelId());
   if (!support) out.push(item('warn', 'The Ticket Support channel was not found. Check TICKET_SUPPORT_CHANNEL_ID.'));
-  else if (need('Ticket Support', support, [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory])) out.push(item('ok', 'Ticket Support replies are ready.'));
+  else if (need('Ticket Support', support, [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ReadMessageHistory, P.ManageMessages])) out.push(item('ok', 'Ticket Support replies and the spam guard are ready.'));
+  // Anti-nuke trusts people, not roles: a role ID in the trusted list protects nobody.
+  const trustedRoles = String(process.env.ANTINUKE_TRUSTED_IDS || '').split(',').map(s => s.trim()).filter(id => id && guild.roles.cache.has(id));
+  if (trustedRoles.length) out.push(item('warn', `ANTINUKE_TRUSTED_IDS holds ${trustedRoles.length} role ID(s). Only people can be trusted, so those entries do nothing: members with those roles are still stopped by anti-nuke. Trust a person with \`/antinuke trust\`.`));
+  // The staff commands answer four roles only: say so when one of them is missing from the server.
+  const lostStaff = require('./access').modRoles().filter(id => !guild.roles.cache.has(id));
+  if (lostStaff.length) out.push(item('warn', `Staff role(s) not found: ${lostStaff.map(id => `\`${id}\``).join(', ')}. /lockdown, /unlock, /purge, /slowmode, /warn and /warns answer Owner, Co-Owner, Admin and Moderator only. Check MOD_ROLE_IDS.`));
   const G = require('./memeGuard');
   const memes = G.channelIds().map(id => guild.channels.cache.get(id)).filter(Boolean);
   if (!memes.length) out.push(item('warn', 'The Memes channel was not found. Check MEMES_CHANNEL_ID.'));
