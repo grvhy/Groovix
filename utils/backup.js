@@ -21,7 +21,7 @@ const HEADLINES = {
   updates: 'Updates Feed', counts: 'Count Corrections', polls: 'Polls and Votes', serverlogs: 'Server Log Channels', rules: 'Rules Message',
   giveaways: 'Giveaways and Entries', emojis: 'Emoji Copies', levels: 'Levels, XP, Messages and Reactions', selfroles: 'Self Roles', notices: 'Notices',
   verifywatch: 'Verification Watch', snapshot: 'Server Layout Snapshot', recoverymap: 'Server Recovery Map', logcounters: 'Log Event Counters',
-  roster: 'Leaderboard Members Who Left', warnings: 'Member Warnings', lockdown: 'Locked Channels',
+  roster: 'Leaderboard Members Who Left', warnings: 'Member Warnings', lockdown: 'Locked Channels', autorole: 'Temp Roles',
 };
 const headline = name => HEADLINES[name] || String(name).replace(/^./, c => c.toUpperCase());
 // The text of the backup message: the mark, the time, then one line per saved file in it.
@@ -60,7 +60,7 @@ function unpack(filename, text) {
 
 const enabled = () => (process.env.DISCORD_BACKUP || 'on').trim().toLowerCase() !== 'off';
 const fixedId = () => (process.env.BACKUP_CHANNEL_ID || '').trim();
-const logsCategory = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000053000').trim();
+const logsCategory = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000054000').trim();
 
 // Runs before login. Returns the names of the files that were put back.
 // `rest` and `download` can be swapped in tests.

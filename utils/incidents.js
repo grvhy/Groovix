@@ -38,6 +38,7 @@ const ACTIONS = {
   warn: { label: 'Warning', level: 2 },
   lock: { label: 'Channel locked', level: 2 },
   unlock: { label: 'Channel unlocked', level: 1 },
+  role: { label: 'Role given / taken (/autorole)', level: 1 },
 };
 const DEFAULT_ACTION = { raid: 'raid', spam: 'spam', nuke: 'nuke', honeypot: 'honeypot', mod: 'mass', settings: 'settings', action: 'ban' };
 // Incidents saved before v1.4.0 have no action, so it is worked out from their kind.
@@ -78,7 +79,7 @@ async function securityChannel(guild) {
   if (creating.has(guild.id)) return creating.get(guild.id);
 
   const job = (async () => {
-    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000053000').trim();
+    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000054000').trim();
     const category = guild.channels.cache.get(categoryId);
     const parent = category && category.type === ChannelType.GuildCategory ? category.id : null;
     let ch = guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === CHANNEL_NAME && (!parent || c.parentId === parent));

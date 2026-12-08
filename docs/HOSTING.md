@@ -160,7 +160,7 @@ How it works:
   From then on they stay.
 
 **Groovix Shield spam trap**
-- Channel `100000000000090000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+- Channel `100000000000093000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
   with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
 - Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
   posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
@@ -231,7 +231,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000130000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000134000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -273,7 +273,7 @@ Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
 ## v1.5.3: server rules message
 
-- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000042000` from `.env.example` to your
+- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000043000` from `.env.example` to your
   existing `.env`; if you leave it out, the bot still uses that channel by default.
 - On start, Groovix keeps one clean rules message in the rules channel. It contains two matching embeds so all
   twelve rules and the reminder fit Discord's limits. Ticket and vouch channel names are clickable.
@@ -597,7 +597,7 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   Server Members Intent and Manage Channels. Names update within six minutes; unchanged names are not edited.
   Disable the old statistics bot's renaming so the two bots do not fight over channel names.
 - **Levels** uses all 100 distinct lines already included in v1.6.1, saving its place through restarts. New
-  announcements go to `100000000000150000`; Rankings `100000000000091000` is import history, not a destination.
+  announcements go to `100000000000154000`; Rankings `100000000000094000` is import history, not a destination.
   A legacy `.env` pointing announcements at that history channel is corrected without moving any role members.
   If introducing Groovix levels, run `/leveladmin import` and confirm its preview to carry Arcane progress across;
   the import only raises progress and does not change members' level roles. New messages are posted on an actual
@@ -631,9 +631,9 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   user without Manage Messages still needs a Discord command-permission override to see `/giveaway`; the bot cannot
   change that through its bot token. The health report no longer sends hosters to Integrations.
 
-**Hoster icons:** startup applies Cipher to role `100000000000079000`, xbG to `100000000000080000`,
-and the xbls emoji to XBLX role `100000000000081000`. A read-only Hoster Roles message is kept in
-`100000000000075000`; it does not grant hoster access. Existing role members, permissions, names and colours
+**Hoster icons:** startup applies Cipher to role `100000000000082000`, xbG to `100000000000083000`,
+and the xbls emoji to XBLX role `100000000000084000`. A read-only Hoster Roles message is kept in
+`100000000000078000`; it does not grant hoster access. Existing role members, permissions, names and colours
 stay unchanged. Groovix needs Manage Roles and must sit above these roles; custom role icons require Discord
 role-icon support. If unavailable, the emojis still appear in the message and `/healthcheck` explains why.
 Messages owned by another bot are left alone.
@@ -748,3 +748,14 @@ refused, whatever Discord permissions they hold.
 - `/slowmode seconds` sets the wait between messages, `0` switches it off.
 - `/warn user reason` saves a formal warning, logs it and tells the member privately. The third warning
   (`WARN_TIMEOUT_AT`) times them out for `WARN_TIMEOUT_MINUTES`. `/warns list|remove|clear` manage them.
+- `/autorole bulk add|remove target role` gives a role to, or takes it from, a whole group (everyone, members,
+  bots, everyone with or without a role). It shows how many members will change and waits for Confirm.
+  `/autorole temp add|remove user role duration` changes one member's role for a set time (`30m`, `2h`, `1d`,
+  `1w`) and puts it back by itself, also after a restart. `/autorole revoke user` ends a temp role early,
+  `/autorole list` shows what is running and `/autorole stop` ends a bulk change. Roles that carry staff
+  permissions are never handed out, and Member, Unverified and the level roles are never changed in bulk.
+- `/security status` (Administrators) checks the anti-raid, anti-spam and anti-nuke settings, the log and backup
+  channels and who holds which staff permission. It changes nothing.
+- Perk roles: `PIC_PERMS_ROLE_ID` holders may send GIFs from Discord's picker and `CMD_ROLE_ID` holders may use the
+  All Users commands. On start the bot gives the two roles the Discord permission they need (Embed Links, Use
+  Application Commands); `PERK_ROLES_AUTO=off` stops that. Nobody is added to or removed from either role.

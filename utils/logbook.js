@@ -15,7 +15,7 @@ const JOURNAL = 'logjournal';
 const ACTION_TYPES = {
   honeypot: 'Spam Trap', ban: 'Ban', kick: 'Kick', timeout: 'Timeout', untimeout: 'Untimeout', unban: 'Unban',
   blacklist: 'Blacklist', unblacklist: 'Unblacklist', wipe: 'Message Wipe', mass: 'Mass Action', raid: 'Anti-Raid',
-  spam: 'Spam', nuke: 'Anti-Nuke', settings: 'Settings', undo: 'Undo', warn: 'Warning', lock: 'Lockdown', unlock: 'Unlock',
+  spam: 'Spam', nuke: 'Anti-Nuke', settings: 'Settings', undo: 'Undo', warn: 'Warning', lock: 'Lockdown', unlock: 'Unlock', role: 'Role',
 };
 // The name of the log channel each group is shown as in /logs.
 const GROUP_LABELS = {

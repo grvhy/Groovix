@@ -1,6 +1,6 @@
 # Groovix Privacy Policy
 
-This policy explains what the Groovix Discord bot ("Groovix", "the bot"), version 1.6.4 and later, stores
+This policy explains what the Groovix Discord bot ("Groovix", "the bot"), version 1.6.5 and later, stores
 about you and why. Groovix is run by [@grvhy](https://github.com/grvhy).
 
 ## 1. What Groovix stores
@@ -13,6 +13,7 @@ about you and why. Groovix is run by [@grvhy](https://github.com/grvhy).
 | Vouch, invite, giveaway entry and poll vote records | To run those features and keep their counts |
 | Tickets: who opened and handled them, and a transcript when one is closed | Support and dispute handling |
 | Moderation records: warnings, timeouts, kicks, bans, their reasons and who gave them | Moderation history and audit reports |
+| Temporary roles: which member, which role, when it ends and who set it | Ending a temp role on time |
 | Server log entries: joins, leaves, role and nickname changes, edits, deletions, voice activity, commands used | Server security and review by staff |
 | A copy of recent messages (author, channel, time, text and file names) | So the deleted-message log can show what was removed |
 | If you approve Groovix on your account: an access pass from Discord for `identify` and `guilds.join` | To add you back if the server is rebuilt |
@@ -45,7 +46,7 @@ message the bot sends.
 
 ## 5. Your choices
 
-- **Stop earning XP:** `/xp optout` (and `/xp optin` to start again).
+- **Stop earning XP:** `/levels opt out` (and `/levels opt in` to start again).
 - **Take back account approval:** Discord **User Settings > Authorised Apps > Groovix > Deauthorise**.
 - **See or delete your data:** ask the staff of the server, or open an issue at
   <https://github.com/grvhy/Groovix/issues>. Records needed for server security, such as bans, may be kept.

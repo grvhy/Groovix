@@ -28,15 +28,15 @@ Finds suspicious accounts, then kick, ban or wipe their messages. \`/detect user
 ⛔ __**Leveladmin / Selfroles / Notice / Recovery**__
 \`/leveladmin\` manages levels. \`/selfroles\` posts the self role messages. \`/notice\` keeps the Xbox notice and vouch reminder. \`/recovery\` rebuilds the server and adds members back.
 ⛔ __**Antiraid**__
-\`/antiraid status\` shows raid mode and the limits. \`/antiraid on\` and \`/antiraid off\` switch raid mode by hand. \`/antiraid set\` changes the join limit, detection window, raid mode length, kick or ban, and minimum account age. \`/antiraid reset\` undoes those changes.
+\`/antiraid status\` shows raid mode and the limits. \`/antiraid on\` and \`/antiraid off\` switch raid mode by hand. \`/antiraid set\` changes the limits and the action. \`/antiraid reset\` undoes those changes.
 ⛔ __**Antinuke**__
 \`/antinuke status\` shows the limits, what is watched and who is trusted. \`/antinuke set\` changes the action limit, detection window and quarantine or ban. \`/antinuke trust\` and \`/antinuke untrust\` change who is never touched.
 ⛔ __**Incidents**__
 \`/incidents review\` opens the review panel: filter the server log by user, moderation action and date. \`/incidents export\` sends the full PDF audit report. \`/incidents view\` and \`/incidents stats\` show one incident or the totals. \`/incidents undo\` reverses a protective action: unbans, removes the timeout or gives roles back.
 ⛔ __**Honeypot**__
 \`/honeypot panel\` posts the spam trap message, \`/honeypot emoji\` sets the Groovix Shield emoji, \`/honeypot status\` shows how many accounts were trapped.
-⛔ __**Healthcheck**__
-Tests my permissions, role order, verification channels and saved data, and lists what needs fixing.
+⛔ __**Healthcheck / Security**__
+\`/healthcheck\` tests my setup and lists what needs fixing. \`/security status\` checks anti-raid, anti-nuke, log channels and staff permissions.
 ⛔ __**Logs**__
 \`/logs search\` finds logged events by type, command, user and time. \`/logs counters\` shows every count.
 ⛔ __**Rules**__
@@ -64,7 +64,7 @@ Posts the Create-A-Ticket menu in the current channel.
 \`/giveaway preview\` shows a giveaway privately first, with Publish and Discard. \`/giveaway start\` posts a giveaway with an Enter button. \`/giveaway edit\`, \`end\`, \`reroll\`, \`cancel\` and \`list\` manage it. For Owner, Co-Owner, Admins, Moderators and the Giveaways role.
 ⚠️ __**Kick**__
 Kicks a user from the server. Add a reason: it is logged.
-⚠️ __**Warn / Warns / Lockdown / Unlock / Purge / Slowmode**__
+⚠️ __**Warn / Warns / Lockdown / Unlock / Purge / Slowmode / Autorole**__
 Owner, Co-Owner, Admin and Moderator only.
 ⚠️ __**Say**__
 Speak as the bot. Input a text string and optionally specify a channel for the bot to send your message.

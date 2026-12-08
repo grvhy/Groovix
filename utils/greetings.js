@@ -1,4 +1,5 @@
-// Welcome and exit messages. The wording lives in data/welcome-messages.json and data/exit-messages.json.
+// Welcome and exit messages (display name in the line, mention and username under it, the person's own avatar in
+// the footer). The wording lives in data/welcome-messages.json and data/exit-messages.json.
 // Messages are used in order, one per person, and start again from the top when the list runs out.
 const fs = require('fs');
 const path = require('path');
@@ -41,41 +42,46 @@ function next(kind) {
   return items[index];
 }
 
-// The only thing a message may contain is the person's username. {user} is the older spelling.
+// A line holds one blank, {username} ({user} is the older spelling), and it is filled with the person's display
+// name in bold. Under the line comes who that is: their mention, a "|" and their username in a code box.
+//   **groov** just landed!
+//   @groovhy | `groovhy`
+// The mention sits inside an embed, so nobody is pinged by it.
 const fill = (text, name) => text.replaceAll('{username}', name).replaceAll('{user}', name);
+const plain = value => String(value || '').replace(/([\\*_~`|>])/g, '\\$1');
+const boxed = value => String(value || '').replace(/`/g, '');
+// The name people see in this server: nickname, then profile display name, then username.
+const displayName = (member, user) => String(member.displayName || user.globalName || user.displayName || user.username || 'Someone');
+const who = user => `${user.id ? `<@${user.id}> | ` : ''}\`${boxed(user.username)}\``;
+// Footer: the person's own avatar and display name, then the area. The time is added after it as on every footer.
+const personFooter = (user, name, label) => ({ text: `${name} | ${label}`, iconURL: user.displayAvatarURL() });
 
 function channelFor(guild, id) {
   const ch = guild.channels.cache.get(id);
   return ch && ch.isTextBased() ? ch : null;
 }
 
+function card(kind, member, user) {
+  const name = displayName(member, user);
+  const text = fill(next(kind), `**${plain(name)}**`);
+  return new EmbedBuilder().setColor(kind === 'welcome' ? 0x57f287 : 0xed4245)
+    .setDescription(`${text}\n${who(user)}`)
+    .setThumbnail(user.displayAvatarURL({ size: 256 }))
+    .setFooter(personFooter(user, name, kind === 'welcome' ? 'Welcome' : 'Exit'))
+    .setTimestamp();
+}
+
 async function sendWelcome(member) {
   const ch = channelFor(member.guild, CFG.welcomeChannel());
-  if (!ch) return;
-  const name = member.user.username;
-  const text = fill(next('welcome'), name);
-  const embed = new EmbedBuilder().setColor(0x57f287)
-    .setAuthor({ name, iconURL: member.user.displayAvatarURL() })
-    .setDescription(`**${text}**`)
-    .setThumbnail(member.user.displayAvatarURL({ size: 256 }))
-    .setFooter({ text: 'Groovix | Welcome', iconURL: avatar(member.client) })
-    .setTimestamp();
-  await ch.send({ embeds: [embed] }).catch(() => {});
+  if (!ch || !member.user) return;
+  await ch.send({ embeds: [card('welcome', member, member.user)], allowedMentions: { parse: [] } }).catch(() => {});
 }
 
 async function sendExit(member) {
   const ch = channelFor(member.guild, CFG.exitChannel());
   const user = member.user;
   if (!ch || !user) return;
-  const name = user.username;
-  const text = fill(next('exit'), `**${name}**`);
-  const embed = new EmbedBuilder().setColor(0xed4245)
-    .setAuthor({ name, iconURL: user.displayAvatarURL() })
-    .setDescription(text)
-    .setThumbnail(user.displayAvatarURL({ size: 256 }))
-    .setFooter({ text: 'Groovix | Exit', iconURL: avatar(member.client) })
-    .setTimestamp();
-  await ch.send({ embeds: [embed] }).catch(() => {});
+  await ch.send({ embeds: [card('exit', member, user)], allowedMentions: { parse: [] } }).catch(() => {});
 }
 
 // Posted in the exit channel when the bot bans someone (the spam trap), in place of the usual exit message.
@@ -95,4 +101,4 @@ async function sendBanned(guild, user, reason) {
   } catch { return false; }
 }
 
-module.exports = { sendWelcome, sendExit, sendBanned, next, list, fill };
+module.exports = { sendWelcome, sendExit, sendBanned, next, list, fill, card, displayName };

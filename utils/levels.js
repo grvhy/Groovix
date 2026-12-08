@@ -28,18 +28,18 @@ const ids = text => String(text || '').split(',').map(s => s.trim()).filter(Bool
 const enabled = () => env('LEVELS', 'on').toLowerCase() !== 'off';
 // Older host configurations sometimes pointed level-up messages at the Arcane import/history channel.
 // Keep that channel for history only; send new announcements to Groovix-Levels.
-const channelId = () => { const id=env('LEVELS_CHANNEL_ID','100000000000150000'); return id==='100000000000091000' ? '100000000000150000' : id; };
-const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000152000');
-const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000151000');
-const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000091000');
+const channelId = () => { const id=env('LEVELS_CHANNEL_ID','100000000000154000'); return id==='100000000000094000' ? '100000000000154000' : id; };
+const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000156000');
+const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000155000');
+const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000094000');
 const xpMin = () => Math.max(1, Math.round(number('LEVEL_XP_MIN', 15)));
 const xpMax = () => Math.max(xpMin(), Math.round(number('LEVEL_XP_MAX', 25)));
 const cooldownMs = () => number('LEVEL_XP_COOLDOWN_SECONDS', 60) * 1000;
 const boostWeekday = () => Math.max(1, number('LEVEL_BOOST_WEEKDAY', 1.5));
 const boostWeekend = () => Math.max(1, number('LEVEL_BOOST_WEEKEND', 2.5));
-const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000062000>');
+const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000063000>');
 // Channels where writing earns nothing: the spam trap, the verify channel and anything listed in .env.
-const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000090000'), env('VERIFY_CHANNEL_ID', '100000000000052000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
+const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000093000'), env('VERIFY_CHANNEL_ID', '100000000000053000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
 
 // ---- the maths: level L needs 50 x L x L XP in total (level 5 = 1,250, level 100 = 500,000) ----
 const xpFor = level => 50 * level * level;
@@ -181,7 +181,9 @@ const multiplier = (member, now = Date.now()) => (isBooster(member) ? (isWeekend
 // ---- opting out ----
 function exemptRole(guild) {
   const id = env('LEVEL_EXEMPT_ROLE_ID');
-  if (id) return guild.roles.cache.get(id) || null;
+  // The ID first; a server where that role does not exist (a rebuilt or backup server) falls back to the name.
+  const byId = id && guild.roles.cache.get(id);
+  if (byId) return byId;
   return guild.roles.cache.find(r => /^xp\s*(&|and)\s*level\s*exempt$/i.test(r.name)) || null;
 }
 function isOut(member) {
@@ -228,16 +230,20 @@ function usableEmoji(guild, markup, fallback) {
 }
 
 let emojisListed = false;
+// Discord limits how fast emojis may be made. A wait longer than this is treated as "not now", so start-up
+// and the roadmap never hang on it.
+const WAIT = 'Discord is making me wait before more emojis can be added';
+const within = (job, ms = 20000) => Promise.race([job, new Promise((_, reject) => { const t = setTimeout(() => reject(new Error(WAIT)), ms); if (t.unref) t.unref(); })]);
 const badgeFile = tier => path.join(__dirname, '..', 'assets', 'levels', `lvl${String(tier.level).padStart(2, '0')}.png`);
 // Static emoji slots by boost level (animated emojis have their own).
 const emojiSlots = guild => [50, 100, 150, 250][guild.premiumTier] || 50;
 // Makes the badge emoji of every tier that has none: uploaded to the server when the bot may and a slot is
 // free, otherwise copied into the bot's own emoji collection (which takes no server slot). Once each.
-async function ensureEmojis(guild) {
+async function makeEmojis(guild) {
   const added = []; const failed = []; const own = [];
   const missing = TIERS.filter((tier) => {
     const want = tier.emoji && /:(\d+)>$/.exec(tier.emoji);
-    return !((want && guild.emojis.cache.get(want[1])) || guild.emojis.cache.find(e => e.name === tier.emojiName));
+    return !((want && guild.emojis.cache.get(want[1])) || guild.emojis.cache.find(e => e.name === tier.emojiName && e.available !== false));
   });
   if (!missing.length) return { added, own, failed };
   const manager = guild.client?.application?.emojis;
@@ -246,12 +252,24 @@ async function ensureEmojis(guild) {
   for (const tier of missing) {
     if (manager?.cache?.some(e => e.name === appEmojiName(tier))) continue;
     if (mayUpload && guild.emojis.cache.filter(e => !e.animated).size < emojiSlots(guild)) {
-      try { await guild.emojis.create({ attachment: badgeFile(tier), name: tier.emojiName, reason: 'Groovix level badge' }); added.push(tier.level); continue; } catch { /* fall back to the bot's own collection */ }
+      try { await within(guild.emojis.create({ attachment: badgeFile(tier), name: tier.emojiName, reason: 'Groovix level badge' })); added.push(tier.level); continue; } catch { /* fall back to the bot's own collection */ }
     }
     if (!manager || typeof manager.create !== 'function') { failed.push(`${tier.level}: no emoji slot and no emoji collection`); continue; }
-    try { await manager.create({ attachment: badgeFile(tier), name: appEmojiName(tier) }); own.push(tier.level); } catch (error) { failed.push(`${tier.level}: ${error.message}`); }
+    try { await within(manager.create({ attachment: badgeFile(tier), name: appEmojiName(tier) })); own.push(tier.level); } catch (error) { failed.push(`${tier.level}: ${error.message}`); }
   }
   return { added, own, failed };
+}
+// Which tiers have no badge emoji the bot can show right now.
+const withoutBadge = guild => TIERS.filter(tier => !emojiFor(tier, guild));
+// Reads the server's emojis and the bot's own collection again, then makes whatever badge is still missing.
+// Used after the pictures were swapped and when an emoji is added to or removed from the server.
+async function repairNow(guild) {
+  try { if (typeof guild.emojis?.fetch === 'function') await within(guild.emojis.fetch(), 15000); } catch { /* use what is in memory */ }
+  const manager = guild.client?.application?.emojis;
+  if (manager && typeof manager.fetch === 'function') { try { await within(manager.fetch(), 15000); emojisListed = true; } catch { /* use what is in memory */ } }
+  const before = withoutBadge(guild).map(t => t.level);
+  const made = before.length ? await makeEmojis(guild) : { added: [], own: [], failed: [] };
+  return { before, ...made, missing: withoutBadge(guild).map(t => t.level) };
 }
 // The badge pictures change now and then (80 to 100 in v1.6.3; in v1.6.4 the numbers on all twenty are set in
 // Montserrat ExtraBold). This swaps the old pictures for the new ones, once: the badge emoji (in the server or in the bot's own
@@ -260,7 +278,7 @@ async function ensureEmojis(guild) {
 // LEVEL_BADGE_REPLACE=off leaves emojis a person uploaded alone (only the bot's own are swapped).
 const BADGE_SET = '1.6.4';
 const replaceAll = () => env('LEVEL_BADGE_REPLACE', 'on').toLowerCase() !== 'off';
-async function refreshBadges(guild) {
+async function swapBadges(guild) {
   const d = load();
   if (!d.badgeSets || typeof d.badgeSets !== 'object') d.badgeSets = {};
   // No levels saved yet means no older version ever ran here: every picture was just made from the new files.
@@ -293,8 +311,16 @@ async function refreshBadges(guild) {
         }
         if (mine.length) {
           // The old picture and any spare copies go, then one new emoji takes the name.
+          // The new emoji is made first, so a tier is never left without a badge when Discord refuses or stalls;
+          // with no free slot the old one has to go before the new one fits.
+          const swap = mine.length === copies.length;
+          let made = false;
+          if (swap && pool.filter(e => !e.animated).size < emojiSlots(guild)) {
+            await within(guild.emojis.create({ attachment: badgeFile(tier), name: tier.emojiName, reason: 'Groovix level badge: new picture' }));
+            made = true;
+          }
           for (const e of mine) await e.delete('Groovix level badge: new picture');
-          if (mine.length === copies.length) await guild.emojis.create({ attachment: badgeFile(tier), name: tier.emojiName, reason: 'Groovix level badge: new picture' });
+          if (swap && !made) await guild.emojis.create({ attachment: badgeFile(tier), name: tier.emojiName, reason: 'Groovix level badge: new picture' });
         }
       }
       const role = roleFor(tier, guild);
@@ -306,6 +332,13 @@ async function refreshBadges(guild) {
   save();
   return { done, failed, skipped: false };
 }
+// One emoji job at a time: start-up, a picture swap and the check that follows an emoji change must not
+// overlap, or two of them would each make the same missing badge.
+let emojiQueue = Promise.resolve();
+const oneAtATime = job => (...args) => { const run = emojiQueue.then(() => job(...args)); emojiQueue = run.catch(() => {}); return run; };
+const ensureEmojis = oneAtATime(makeEmojis);
+const repairBadges = oneAtATime(repairNow);
+const refreshBadges = oneAtATime(swapBadges);
 // Puts the badge picture on each level role as its role icon (servers with role icons: boost Level 2 and up).
 // Only the icon is touched: nobody is added to or removed from a role. With all = false, roles that already
 // have an icon are left as they are.
@@ -660,7 +693,7 @@ const clearCooldowns = () => lastGain.clear();
 module.exports = {
   TIERS, MAX_LEVEL, BOARDS, enabled, channelId, roadmapChannelId, leaderboardChannelId, importChannelId, xpMin, xpMax, cooldownMs, boostWeekday, boostWeekend,
   xpFor, levelOf, tierFor, nextTier, roleName, profile, addXp, setLevel, reset, flush, takeBoardDirty, markBoardDirty, boardDrawn, boardStatus, periodKeys,
-  isWeekend, isBooster, multiplier, exemptRole, isOut, setOut, roleFor, emojiFor, usableEmoji, ensureEmojis, refreshBadges, ensureIcons, ensureRoles, colorsFor, canGive, syncRoles, syncAll,
+  isWeekend, isBooster, multiplier, exemptRole, isOut, setOut, roleFor, emojiFor, usableEmoji, ensureEmojis, repairBadges, withoutBadge, refreshBadges, ensureIcons, ensureRoles, colorsFor, canGive, syncRoles, syncAll,
   memberIds, delivery, announce, onMessage, countMessage, countHistory, historyStatus, levelUp, board, rankOf, parseLevelUps, importLevels, size, clearCooldowns,
   lines, nextLine, addReaction, setReactions, onReaction, parseReactionCounts, importReactions,
 };

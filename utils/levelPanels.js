@@ -9,10 +9,12 @@ const L = require('./levels');
 const P = PermissionsBitField.Flags;
 const COLOR = 0x5865f2;
 const ROADMAP_FOOTER = 'Groovix | XP & Level Roadmap';
-const BOARD_FOOTER = 'Groovix | Leaderboard';
+const BOARD_FOOTER = 'Groovix | Leaderboards';
+// The message posted by older versions ended "Groovix | Leaderboard": found by that so it is edited, not posted twice.
+const BOARD_FOOTER_FIND = 'Groovix | Leaderboard';
 const BANNER = 'groovix-level-roadmap.png';
 const BANNER_FILE = path.join(__dirname, '..', 'assets', 'level-roadmap.png');
-const NO_XP = () => (process.env.LEVEL_OPTOUT_EMOJI || '<:No_XP:100000000000127000>').trim();
+const NO_XP = () => (process.env.LEVEL_OPTOUT_EMOJI || '<:No_XP:100000000000131000>').trim();
 const PAGE = 10;
 const MAX_PAGES = 10;
 const n = value => Number(value).toLocaleString('en-US');
@@ -128,7 +130,7 @@ function leaderboardPayload(guild, { type = 'xp', page = 0, kept = false, hidden
     embeds.push(new EmbedBuilder().setColor(COLOR)
       .setDescription(`-# ${L.BOARDS.msgs}\n${chat.length ? boardLines(chat, 'msgs', 0).join('\n') : 'Nobody has sent a message yet. Say hello to get on this board!'}`));
   }
-  embeds.at(-1).setFooter(footer(guild.client, 'Leaderboard')).setTimestamp();
+  embeds.at(-1).setFooter(footer(guild.client, 'Leaderboards')).setTimestamp();
   const components = [boardMenu(kept ? 'lvp:board' : 'lv:board', kind)];
   if (kept) components.push(new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('lv:rank').setLabel('My Level').setStyle(ButtonStyle.Primary).setEmoji('📈')));
   else if (pages > 1) {
@@ -143,7 +145,7 @@ async function ensureLeaderboard(guild, { fresh = false, onlyIfPosted = false } 
   const ch = guild.channels.cache.get(L.leaderboardChannelId());
   if (!ch || !ch.isTextBased?.()) return 'I could not find the leaderboard channel. Check LEVELS_LEADERBOARD_CHANNEL_ID.';
   if (cannotPost(guild, ch)) return `I can't post in <#${ch.id}>. Give me View Channel, Send Messages, Embed Links and Read Message History there.`;
-  const old = (await findKept(ch, BOARD_FOOTER)).filter(m => m.components.some(row => row.components.some(c => c.customId === 'lvp:board')));
+  const old = (await findKept(ch, BOARD_FOOTER_FIND)).filter(m => m.components.some(row => row.components.some(c => c.customId === 'lvp:board')));
   if (onlyIfPosted && !old.length) return 'No leaderboard message has been posted yet.';
   const payload = leaderboardPayload(guild, { kept: true });
   if (!fresh && old.length) {

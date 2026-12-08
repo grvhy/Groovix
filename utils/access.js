@@ -3,19 +3,21 @@
 // only "opt in" and "opt out". Everything else answers privately that it is for staff. Owner, operator, staff,
 // hosters and the giveaway roles are not plain members: each command's own checks decide for them.
 // Every other command is also hidden from members in Discord's command list (applyVisibility).
+// The /cmd role (CMD_ROLE_ID) is a member perk, not a staff role: its holders stay plain members and use the
+// member commands; utils/perks.js makes sure the role carries Use Application Commands.
 const { PermissionsBitField } = require('discord.js');
 
 const P = PermissionsBitField.Flags;
 const MEMBER_COMMANDS = ['vouch', 'vouchlb', 'levelslb', 'levels', 'commands'];
 const DEVELOPER_COMMANDS = ['cmdreload'];
-const ADMIN_COMMANDS = ['hackban', 'kickrole', 'detect', 'verify', 'leveladmin', 'selfroles', 'notice', 'antiraid', 'antinuke', 'incidents', 'honeypot', 'healthcheck', 'rules', 'webhook', 'counts', 'recovery', 'logs'];
+const ADMIN_COMMANDS = ['hackban', 'kickrole', 'detect', 'verify', 'leveladmin', 'selfroles', 'notice', 'antiraid', 'antinuke', 'incidents', 'honeypot', 'healthcheck', 'rules', 'webhook', 'counts', 'recovery', 'logs', 'security'];
 const STAFF_PERMISSIONS = [P.Administrator, P.ManageGuild, P.ManageMessages, P.ModerateMembers, P.KickMembers, P.BanMembers, P.ManageRoles, P.ManageChannels];
 const ROLE_KEYS = ['STAFF_ROLE_IDS', 'TICKET_SENIOR_ROLE_IDS', 'HOSTER_ROLE_ID', 'OLD_GEN_HOSTER_ROLE_ID', 'NEXT_GEN_HOSTER_ROLE_ID', 'GIVEAWAY_ROLE_IDS', 'GIVEAWAYS_ROLE_ID'];
 
 const ids = key => String(process.env[key] || '').split(',').map(s => s.trim()).filter(Boolean);
 // "Staff" on this server is four roles and nothing else: Owner, Co-Owner, Admin and Moderator (MOD_ROLE_IDS).
 // Hosters, Ticket Support and the Giveaways role are not staff.
-const MOD_DEFAULT = '100000000000055000,100000000000069000,100000000000046000,100000000000082000';
+const MOD_DEFAULT = '100000000000056000,100000000000072000,100000000000047000,100000000000085000';
 const modRoles = () => { const set = ids('MOD_ROLE_IDS'); return set.length ? set : MOD_DEFAULT.split(','); };
 function isMod(member, guild = member?.guild) {
   if (!member) return false;
@@ -45,7 +47,12 @@ function refusal(interaction) {
   // Developer commands answer the operator only, whoever else can see them.
   if (interaction.guild && DEVELOPER_COMMANDS.includes(name) && interaction.user.id !== (process.env.OPERATOR || '').trim()) return `🚫 \`/${name}\` is a developer command.`;
   if (!isPlainMember(interaction)) return null;
-  if (MEMBER_COMMANDS.includes(name)) return null;
+  if (MEMBER_COMMANDS.includes(name)) {
+    // The /cmd role: its holders always may. With CMD_ROLE_ONLY=on it is also the only way in for a plain member.
+    const perks = require('./perks');
+    if (!perks.cmdOnly() || hasRole(interaction.member, perks.cmdRoleId())) return null;
+    return `🚫 You need the <@&${perks.cmdRoleId()}> role to use \`/${name}\`.`;
+  }
   return `🚫 \`/${name}\` is for staff. Use \`/commands\` to see the commands you can use.`;
 }
 

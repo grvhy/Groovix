@@ -1,6 +1,6 @@
 {
   "name": "groovix-bot",
-  "version": "1.6.4",
+  "version": "1.6.5",
   "description": "Groovix: tickets, vouches, verification, giveaways, logs and server protection for Discord.",
   "main": "index.js",
   "scripts": {

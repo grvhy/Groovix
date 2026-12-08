@@ -23,11 +23,13 @@ const NITRO_RE = /(free|gift|claim|airdrop|giveaway).{0,40}nitro|nitro.{0,40}(fr
 const WARNING_MS = 15000;
 const FALLBACK_LINE = '{user} **Links are not allowed here.** Your message was removed. **You have been warned.**';
 // Hosts members may always link to: the GIF picker, Discord's own files and message links.
-const ALLOWED = ['tenor.com', 'giphy.com', 'discord.com', 'discordapp.com', 'discordapp.net', 'discord.gg', 'discord.media'];
+const ALLOWED = [...require('../utils/perks').GIF_HOSTS, 'discord.com', 'discordapp.com', 'discordapp.net', 'discord.gg', 'discord.media'];
 const WWW_RE = /(?:^|[\s<(])www\.([^\s/<>"']+\.[a-z]{2,})/gi;
 
 const list = name => String(process.env[name] || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 const mode = () => { const v = (process.env.LINK_GUARD || 'on').trim().toLowerCase(); return v === 'off' ? 'off' : v === 'dodgy' ? 'dodgy' : 'on'; };
+// Invites to other servers that members may post: codes or whole links, comma separated.
+const allowedInvites = () => list('LINK_ALLOWED_INVITES').map(x => x.replace(/^(?:https?:\/\/)?(?:www\.)?(?:discord(?:app)?\.com\/invite|discord\.gg)\//, '').replace(/[/?#].*$/, '')).filter(Boolean);
 const allowedHosts = () => [...ALLOWED, ...list('LINK_ALLOWED_DOMAINS')];
 // Roles that may post links: staff and hosters, plus LINK_EXEMPT_ROLE_IDS.
 const exemptRoles = () => new Set([...list('STAFF_ROLE_IDS'), ...list('HOSTER_ROLE_ID'), ...list('OLD_GEN_HOSTER_ROLE_ID'), ...list('NEXT_GEN_HOSTER_ROLE_ID'), ...list('LINK_EXEMPT_ROLE_IDS')]);
@@ -47,6 +49,7 @@ async function findProblem(message) {
   const all = `${text} ${embedsText}`;
 
   for (const m of all.matchAll(INVITE_RE)) {
+    if (allowedInvites().includes(m[1].toLowerCase())) continue; // a partner server the owner allowed (LINK_ALLOWED_INVITES)
     const invite = await message.client.fetchInvite(m[1]).catch(() => null);
     if (!invite) return 'Fake or expired invite';
     if (invite.guild?.id !== message.guild.id) return `Invite to another server (${invite.guild?.name || 'unknown'})`;

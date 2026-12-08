@@ -29,7 +29,7 @@ async function openTicket(interaction, typeKey) {
     const name = T.channelName(typeKey, user.username, number);
     const channel = await guild.channels.create({
       name, type: ChannelType.GuildText,
-      parent: T.CFG.category() || '100000000000035000',
+      parent: T.CFG.category() || '100000000000036000',
       topic: `${type.label} ticket #${number} for ${user.tag}`,
       permissionOverwrites: T.ticketOverwrites(guild, user, typeKey),
     });

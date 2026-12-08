@@ -50,12 +50,18 @@ module.exports = {
       await step('Invite message', () => (guild.channels.cache.has(require('../utils/invite').channelId()) ? require('../utils/invite').ensurePanel(guild) : null));
       await step('Rules message', () => (guild.channels.cache.has(require('../utils/rules').channelId()) ? require('../utils/rules').ensurePanel(guild) : null));
       await step('Updates feed', async () => (guild.channels.cache.has(require('../utils/updates').channelId()) ? (await require('../utils/updates').sync(guild)).note : null));
+      await step('Temp roles', async () => { const ended = await require('../utils/autorole').sweep(client); return ended.length ? `Temp roles: ended ${ended.length} that ran out while I was offline.` : null; });
+      await step('Perk roles', () => require('../utils/perks').ensure(guild));
       await step('Level roles and badges', async () => {
         const Levels = require('../utils/levels');
         if (!Levels.enabled()) return 'Levels are switched off (LEVELS=off).';
         const roles = (process.env.LEVEL_ROLES_AUTO || 'on').trim().toLowerCase() === 'off' ? { created: [], failed: [] } : await Levels.ensureRoles(guild);
         const emojis = await Levels.ensureEmojis(guild);
         const fresh = await Levels.refreshBadges(guild); // first, so each role icon is set once
+        // Second look: a badge the swap could not put back is made again, so the roadmap never shows a gap.
+        const repaired = await Levels.repairBadges(guild);
+        emojis.added.push(...repaired.added); emojis.own.push(...repaired.own);
+        emojis.failed = repaired.failed.length ? repaired.failed : repaired.missing.map(level => `${level}: no badge emoji yet`);
         const icons = await Levels.ensureIcons(guild, { skip: fresh.done || [] });
         const notes = [];
         if (roles.created.length) notes.push(`created the level role(s) for ${roles.created.join(', ')}`);

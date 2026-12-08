@@ -11,7 +11,7 @@ const { fork } = require('child_process');
 
 const env = (name, fallback) => { const v = (process.env[name] || '').trim(); return v || fallback; };
 const num = (name, fallback, min, max) => { const raw = (process.env[name] || '').trim(); const n = Number(raw); return raw !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; };
-const channelIds = () => env('MEMES_CHANNEL_ID', '100000000000044000').split(',').map(x => x.trim()).filter(Boolean);
+const channelIds = () => env('MEMES_CHANNEL_ID', '100000000000045000').split(',').map(x => x.trim()).filter(Boolean);
 const mode = () => { const v = env('MEME_GUARD', 'on').toLowerCase(); return v === 'off' ? 'off' : v === 'names' ? 'names' : 'on'; };
 const threshold = () => num('MEME_GUARD_THRESHOLD', 0.8, 0.5, 0.99);
 const timeoutMinutes = () => num('MEME_GUARD_TIMEOUT_MINUTES', 60, 0, 40320);

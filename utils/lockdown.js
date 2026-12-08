@@ -25,7 +25,7 @@ const lockedIn = guild => Object.keys(load().channels).filter(id => guild.channe
 // The roles members write through: @everyone, and the Member role when the server gates chat behind it.
 function targets(guild) {
   const ids = [guild.roles.everyone.id];
-  const member = env('MEMBER_ROLE_ID', '100000000000037000');
+  const member = env('MEMBER_ROLE_ID', '100000000000038000');
   if (member && guild.roles.cache.has(member)) ids.push(member);
   return ids;
 }
@@ -73,8 +73,8 @@ async function unlock(channel, { reason = 'Lockdown lifted' } = {}) {
 
 // Every channel a server-wide lock covers: text channels members can write in, minus the ones the bot runs.
 function serverChannels(guild) {
-  const skipCategories = new Set([env('SERVER_LOGS_CATEGORY_ID', '100000000000053000'), env('VERIFY_CATEGORY_ID', '100000000000050000'), env('TICKET_CATEGORY_ID')].filter(Boolean));
-  const skipChannels = new Set([env('HONEYPOT_CHANNEL_ID', '100000000000090000'), env('VERIFY_CHANNEL_ID', '100000000000052000'), env('BACKUP_CHANNEL_ID')].filter(Boolean));
+  const skipCategories = new Set([env('SERVER_LOGS_CATEGORY_ID', '100000000000054000'), env('VERIFY_CATEGORY_ID', '100000000000051000'), env('TICKET_CATEGORY_ID')].filter(Boolean));
+  const skipChannels = new Set([env('HONEYPOT_CHANNEL_ID', '100000000000093000'), env('VERIFY_CHANNEL_ID', '100000000000053000'), env('BACKUP_CHANNEL_ID')].filter(Boolean));
   let tickets = null;
   try { tickets = require('./tickets'); } catch { /* no ticket data */ }
   return [...guild.channels.cache.values()].filter((ch) => {
