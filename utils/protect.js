@@ -28,13 +28,13 @@ const extraTrusted = () => { const list = loadOverrides().ANTINUKE_TRUSTED_EXTRA
 function setExtraTrusted(list) { loadOverrides().ANTINUKE_TRUSTED_EXTRA = [...new Set(list.map(String))]; writeOverrides(); }
 
 const CFG = {
-  verifyCategory: () => (process.env.VERIFY_CATEGORY_ID || '100000000000057000').trim(),
-  verifyChannel: () => (process.env.VERIFY_CHANNEL_ID || '100000000000059000').trim(),
-  memberRole: () => (process.env.MEMBER_ROLE_ID || '100000000000041000').trim(),
-  unverifiedRole: () => (process.env.UNVERIFIED_ROLE_ID || '100000000000058000').trim(),
-  activityCategory: () => (process.env.MEMBER_ACTIVITY_CATEGORY_ID || '100000000000123000').trim(),
-  welcomeChannel: () => (process.env.WELCOME_CHANNEL_ID || '100000000000040000').trim(),
-  exitChannel: () => (process.env.EXIT_CHANNEL_ID || '100000000000048000').trim(),
+  verifyCategory: () => (process.env.VERIFY_CATEGORY_ID || '100000000000058000').trim(),
+  verifyChannel: () => (process.env.VERIFY_CHANNEL_ID || '100000000000060000').trim(),
+  memberRole: () => (process.env.MEMBER_ROLE_ID || '100000000000042000').trim(),
+  unverifiedRole: () => (process.env.UNVERIFIED_ROLE_ID || '100000000000059000').trim(),
+  activityCategory: () => (process.env.MEMBER_ACTIVITY_CATEGORY_ID || '100000000000124000').trim(),
+  welcomeChannel: () => (process.env.WELCOME_CHANNEL_ID || '100000000000041000').trim(),
+  exitChannel: () => (process.env.EXIT_CHANNEL_ID || '100000000000049000').trim(),
 
   // Anti-raid: this many joins inside this many seconds switches raid mode on.
   raidJoins: () => num('ANTIRAID_JOIN_LIMIT', 8),

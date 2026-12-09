@@ -28,15 +28,15 @@ Finds suspicious accounts, then kick, ban or wipe their messages. \`/detect user
 ⛔ __**Leveladmin / Selfroles / Notice / Recovery**__
 \`/leveladmin\` manages levels. \`/selfroles\` posts the self role messages. \`/notice\` keeps the Xbox notice and vouch reminder. \`/recovery\` rebuilds the server and adds members back.
 ⛔ __**Antiraid**__
-\`/antiraid status\` shows raid mode and the limits. \`/antiraid on\` and \`/antiraid off\` switch raid mode by hand. \`/antiraid set\` changes the limits and the action. \`/antiraid reset\` undoes those changes.
+\`/antiraid status|on|off|set|reset\`: view raid mode, switch it on/off or change saved limits.
 ⛔ __**Antinuke**__
-\`/antinuke status\` shows the limits, what is watched and who is trusted. \`/antinuke set\` changes the action limit, detection window and quarantine or ban. \`/antinuke trust\` and \`/antinuke untrust\` change who is never touched.
+\`/antinuke status|set|trust|untrust\`: view protection, change limits and manage trusted people.
 ⛔ __**Incidents**__
 \`/incidents review\` opens the review panel: filter the server log by user, moderation action and date. \`/incidents export\` sends the full PDF audit report. \`/incidents view\` and \`/incidents stats\` show one incident or the totals. \`/incidents undo\` reverses a protective action: unbans, removes the timeout or gives roles back.
 ⛔ __**Honeypot**__
 \`/honeypot panel\` posts the spam trap message, \`/honeypot emoji\` sets the Groovix Shield emoji, \`/honeypot status\` shows how many accounts were trapped.
 ⛔ __**Healthcheck / Security**__
-\`/healthcheck\` tests my setup and lists what needs fixing. \`/security status\` checks anti-raid, anti-nuke, log channels and staff permissions.
+\`/healthcheck\` tests my setup and lists what needs fixing. \`/security status\` checks anti-raid, anti-nuke, log channels and staff permissions. \`/security limits|set|reset\` changes saved warning limits, timeouts and scam escalation.
 ⛔ __**Logs**__
 \`/logs search\` finds logged events by type, command, user and time. \`/logs counters\` shows every count.
 ⛔ __**Rules**__
@@ -66,6 +66,8 @@ Posts the Create-A-Ticket menu in the current channel.
 Kicks a user from the server. Add a reason: it is logged.
 ⚠️ __**Warn / Warns / Lockdown / Unlock / Purge / Slowmode / Autorole**__
 Owner, Co-Owner, Admin and Moderator only.
+⚠️ __**Modhistory**__
+\`/modhistory user\`: private member warnings, removals, timeouts and bans with dates, reasons and pages. Staff only.
 ⚠️ __**Say**__
 Speak as the bot. Input a text string and optionally specify a channel for the bot to send your message.
 ⚠️ __**Serverinfo**__

@@ -3,7 +3,7 @@ const { EmbedBuilder, MessageType } = require('discord.js');
 const { footer } = require('./branding');
 
 const COLOR = 0xf47fff; // Discord's boost pink
-const channelId = () => (process.env.BOOSTER_CHANNEL_ID || '100000000000146000').trim();
+const channelId = () => (process.env.BOOSTER_CHANNEL_ID || '100000000000147000').trim();
 const BOOST_TYPES = new Set([MessageType.GuildBoost, MessageType.GuildBoostTier1, MessageType.GuildBoostTier2, MessageType.GuildBoostTier3]);
 const isBoostMessage = message => BOOST_TYPES.has(message.type);
 

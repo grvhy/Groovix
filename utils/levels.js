@@ -28,18 +28,18 @@ const ids = text => String(text || '').split(',').map(s => s.trim()).filter(Bool
 const enabled = () => env('LEVELS', 'on').toLowerCase() !== 'off';
 // Older host configurations sometimes pointed level-up messages at the Arcane import/history channel.
 // Keep that channel for history only; send new announcements to Groovix-Levels.
-const channelId = () => { const id=env('LEVELS_CHANNEL_ID','100000000000163000'); return id==='100000000000102000' ? '100000000000163000' : id; };
-const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000165000');
-const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000164000');
-const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000102000');
+const channelId = () => { const id=env('LEVELS_CHANNEL_ID','100000000000164000'); return id==='100000000000103000' ? '100000000000164000' : id; };
+const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000166000');
+const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000165000');
+const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000103000');
 const xpMin = () => Math.max(1, Math.round(number('LEVEL_XP_MIN', 15)));
 const xpMax = () => Math.max(xpMin(), Math.round(number('LEVEL_XP_MAX', 25)));
 const cooldownMs = () => number('LEVEL_XP_COOLDOWN_SECONDS', 60) * 1000;
 const boostWeekday = () => Math.max(1, number('LEVEL_BOOST_WEEKDAY', 1.5));
 const boostWeekend = () => Math.max(1, number('LEVEL_BOOST_WEEKEND', 2.5));
-const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000070000>');
+const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000071000>');
 // Channels where writing earns nothing: the spam trap, the verify channel and anything listed in .env.
-const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000101000'), env('VERIFY_CHANNEL_ID', '100000000000059000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
+const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000102000'), env('VERIFY_CHANNEL_ID', '100000000000060000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
 
 // ---- the maths: level L needs 50 x L x L XP in total (level 5 = 1,250, level 100 = 500,000) ----
 const xpFor = level => 50 * level * level;

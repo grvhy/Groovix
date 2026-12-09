@@ -21,7 +21,7 @@ async function check(message, deps = {}) {
   const found = await Guard.inspect(message, deps);
   if (!found) return null;
 
-  await message.delete().catch(() => {});
+  const removed = await message.delete().then(() => true).catch(() => false);
   const count = Threats.strike(member.id, 'nsfw');
   const step = count + (found.severe ? 1 : 0); // 1 warning, 2 timeout, 3 long timeout, then ban
   const banAt = Threats.nsfwBanAfter();
@@ -46,7 +46,7 @@ async function check(message, deps = {}) {
       { name: 'Reason', value: `${found.reason}${found.severe ? ' (severe)' : ''}` },
       { name: 'Action', value: `${action}${banned ? '' : ` ${Threats.told(how)}`}` },
       { name: 'Strikes', value: `**${count}** in ${Threats.strikeDays()} days`, inline: true })
-    .setTimestamp(), { userId: member.id, userTag: member.user?.tag, reason: found.reason, ...(banned ? { action: 'ban', undo: { kind: 'ban' } } : timedOut ? { action: 'timeout', undo: { kind: 'timeout' } } : {}) });
+    .setTimestamp(), { outcomes: [ ...(removed ? [{ type: 'removed', detail: `Picture message ${message.id} in channel ${message.channelId}` }] : []), ...(how !== 'none' ? [{ type: 'warning' }] : []), ...(banned ? [{ type: 'ban' }] : timedOut ? [{ type: 'timeout', detail: length }] : []) ], userId: member.id, userTag: member.user?.tag, reason: found.reason, ...(banned ? { action: 'ban', undo: { kind: 'ban' } } : timedOut ? { action: 'timeout', undo: { kind: 'timeout' } } : {}) });
   return { ...found, count, step, banned, timedOut, minutes };
 }
 

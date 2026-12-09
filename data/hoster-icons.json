@@ -1,5 +1,5 @@
 [
-  {"name":"Cipher","roleId":"100000000000089000","emoji":"<:Cipher:100000000000086000>","file":"cipher.png"},
-  {"name":"xbG","roleId":"100000000000090000","emoji":"<:xbG:100000000000088000>","file":"xbg.png"},
-  {"name":"XBLX","roleId":"100000000000091000","emoji":"<:xbls:100000000000087000>","file":"xbls.png"}
+  {"name":"Cipher","roleId":"100000000000090000","emoji":"<:Cipher:100000000000087000>","file":"cipher.png"},
+  {"name":"xbG","roleId":"100000000000091000","emoji":"<:xbG:100000000000089000>","file":"xbg.png"},
+  {"name":"XBLX","roleId":"100000000000092000","emoji":"<:xbls:100000000000088000>","file":"xbls.png"}
 ]

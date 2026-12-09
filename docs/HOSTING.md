@@ -160,7 +160,7 @@ How it works:
   From then on they stay.
 
 **Groovix Shield spam trap**
-- Channel `100000000000101000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+- Channel `100000000000102000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
   with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
 - Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
   posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
@@ -231,7 +231,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000143000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000144000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -273,7 +273,7 @@ Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
 ## v1.5.3: server rules message
 
-- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000047000` from `.env.example` to your
+- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000048000` from `.env.example` to your
   existing `.env`; if you leave it out, the bot still uses that channel by default.
 - On start, Groovix keeps one clean rules message in the rules channel. It contains two matching embeds so all
   twelve rules and the reminder fit Discord's limits. Ticket and vouch channel names are clickable.
@@ -597,7 +597,7 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   Server Members Intent and Manage Channels. Names update within six minutes; unchanged names are not edited.
   Disable the old statistics bot's renaming so the two bots do not fight over channel names.
 - **Levels** uses all 100 distinct lines already included in v1.6.1, saving its place through restarts. New
-  announcements go to `100000000000163000`; Rankings `100000000000102000` is import history, not a destination.
+  announcements go to `100000000000164000`; Rankings `100000000000103000` is import history, not a destination.
   A legacy `.env` pointing announcements at that history channel is corrected without moving any role members.
   If introducing Groovix levels, run `/leveladmin import` and confirm its preview to carry Arcane progress across;
   the import only raises progress and does not change members' level roles. New messages are posted on an actual
@@ -631,9 +631,9 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   user without Manage Messages still needs a Discord command-permission override to see `/giveaway`; the bot cannot
   change that through its bot token. The health report no longer sends hosters to Integrations.
 
-**Hoster icons:** startup applies Cipher to role `100000000000089000`, xbG to `100000000000090000`,
-and the xbls emoji to XBLX role `100000000000091000`. A read-only Hoster Roles message is kept in
-`100000000000085000`; it does not grant hoster access. Existing role members, permissions, names and colours
+**Hoster icons:** startup applies Cipher to role `100000000000090000`, xbG to `100000000000091000`,
+and the xbls emoji to XBLX role `100000000000092000`. A read-only Hoster Roles message is kept in
+`100000000000086000`; it does not grant hoster access. Existing role members, permissions, names and colours
 stay unchanged. Groovix needs Manage Roles and must sit above these roles; custom role icons require Discord
 role-icon support. If unavailable, the emojis still appear in the message and `/healthcheck` explains why.
 Messages owned by another bot are left alone.
@@ -769,7 +769,7 @@ setting has the right value built in. The lines are in `.env.example` if you wan
 and is never a condition, whatever `VERIFY_APPROVAL` says in an older `.env`. The bot now answers Discord before it
 changes roles, so a slow moment can no longer end in "This interaction failed".
 
-**Threat Defence (`THREAT_DEFENCE_CHANNEL_ID`, `100000000000170000`).** Every harmful attempt is logged there:
+**Threat Defence (`THREAT_DEFENCE_CHANNEL_ID`, `100000000000171000`).** Every harmful attempt is logged there:
 anti-nuke, anti-raid, anti-spam, scams, removed links, explicit pictures and the spam trap. Each entry has the bot's
 avatar and `Groovix | Server Defence #012 | time`. An overview message sits in the channel (`/notice post` puts it
 back if it is deleted). Staff actions (`/ban`, `/timeout`, `/warn` and the rest) stay in the security log. The bot
@@ -809,7 +809,15 @@ still has `LEVELS_CHANNEL_ID` needs no change. The kept leaderboard message no l
 first start every reaction in the server's history is counted once in the background for the Reactions board
 (`LEVELS_REACTION_HISTORY`).
 
-**emoji.gg.** The role in `EMOJI_MANAGER_ROLE_IDS` (`100000000000092000`) can add, copy, rename, delete and back up
+**emoji.gg.** The role in `EMOJI_MANAGER_ROLE_IDS` (`100000000000093000`) can add, copy, rename, delete and back up
 emojis and stickers without setting off anti-nuke. Anything else that role does is still watched.
 
 **Updates feed.** Every line starts with its section in bold; the posts from v1.6.2 on are reposted that way.
+
+## v1.6.6 revised: protection controls and member history
+
+Administrators (including the owner/operator) use `/security limits` to see every current limit, `/security set setting value reason` to change one and `/security reset setting reason` to remove its override. Choices include link warning count/window, timeout durations, the scam strike for longer timeouts (`SCAM_REPEAT_AT`), ban strike and strike expiry, picture timeouts, cross-post limits and formal warnings. Minutes are labelled; Discord's maximum timeout is 40,320 minutes (28 days). A repeat scam timeout may not be shorter than the first. Zero disables a ban/timeout threshold only where labelled. Every change is logged, applies immediately and survives restarts in backed-up `settings.json`. Spam-trap permanent bans and staff link exemptions are unchanged.
+
+`/modhistory user [event] [from] [to]` is for Owner, Co-Owner, Admin and Moderator. It shows warnings, removed messages, timeouts and bans (also kicks and reversals), newest first, with actor, timestamp, reason, duration and incident ID where recorded. Buttons are private, limited to the requester, recheck staff access and expire after ten minutes. Banned/former members do not need to be present. History uses the existing retained incidents, warnings and member log journal; it cannot recover unobserved or pruned records. Automatic removal records show only confirmed successful actions; deleted message content is not copied into backups. Older combined records are read from their original action fields.
+
+Owner: Discord `groovhy` — https://discord.gg/WKCKvXY4 ; GitHub https://github.com/grvhy/ ; Ko-fi https://ko-fi.com/grvhy . Required licence notices remain in LICENSE.

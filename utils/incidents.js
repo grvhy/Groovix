@@ -72,7 +72,7 @@ const creating = new Map(); // guildId -> promise, so two incidents at once don'
 
 // Threat Defence: the channel every harmful attempt is logged in (THREAT_DEFENCE_CHANNEL_ID).
 const THREATS = new Set(['raid', 'spam', 'nuke', 'honeypot']);
-const defenceChannelId = () => { const raw = process.env.THREAT_DEFENCE_CHANNEL_ID; return (raw === undefined || raw.trim() === '' ? '100000000000170000' : raw.trim()); };
+const defenceChannelId = () => { const raw = process.env.THREAT_DEFENCE_CHANNEL_ID; return (raw === undefined || raw.trim() === '' ? '100000000000171000' : raw.trim()); };
 function defenceChannel(guild) {
   try {
     const ch = guild.channels.cache.get(defenceChannelId());
@@ -100,7 +100,7 @@ async function securityChannel(guild) {
   if (creating.has(guild.id)) return creating.get(guild.id);
 
   const job = (async () => {
-    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000060000').trim();
+    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000061000').trim();
     const category = guild.channels.cache.get(categoryId);
     const parent = category && category.type === ChannelType.GuildCategory ? category.id : null;
     let ch = guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === CHANNEL_NAME && (!parent || c.parentId === parent));
@@ -149,10 +149,12 @@ async function logIncident(guild, type, embed, options = {}) {
     userTag: options.userTag || null,
     by: options.by || null,
     byTag: options.byTag || null,
+    historyBy: options.by || guild.client.user.id,
     reason: options.reason || null,
     text: data.description || '',
     fields: (data.fields || []).map(f => ({ name: f.name, value: f.value })),
   };
+  if (Array.isArray(options.outcomes)) item.outcomes = options.outcomes.map(o => ({ type: o.type, ...(o.detail ? { detail: String(o.detail).slice(0, 500) } : {}) }));
   if (options.undo && options.undo.kind) item.undo = { kind: options.undo.kind, ...(Array.isArray(options.undo.roles) ? { roles: options.undo.roles } : {}) };
   d.items.push(item);
   if (d.items.length > KEEP) d.items.splice(0, d.items.length - KEEP);

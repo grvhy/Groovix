@@ -12,7 +12,7 @@ about you and why. Groovix is run by [@grvhy](https://github.com/grvhy).
 | Level data: XP, level, message and reaction counts, opt-out choice | Levels and leaderboards |
 | Vouch, invite, giveaway entry and poll vote records | To run those features and keep their counts |
 | Tickets: who opened and handled them, and a transcript when one is closed | Support and dispute handling |
-| Moderation records: warnings, timeouts, kicks, bans, their reasons and who gave them | Moderation history and audit reports |
+| Moderation records: warnings, confirmed message removals, timeouts, kicks, bans, timestamps, reasons and who acted | Private staff moderation history and audit reports |
 | Server Defence strikes: the times a scam, an explicit picture or a link you posted was removed, kept for 30 days | To decide between a warning, a timeout and a ban |
 | Temporary roles: which member, which role, when it ends and who set it | Ending a temp role on time |
 | Server log entries: joins, leaves, role and nickname changes, edits, deletions, voice activity, commands used | Server security and review by staff |
@@ -42,7 +42,7 @@ message the bot sends.
 - Message copies: 30 days by default, and the oldest are dropped first once a size limit is reached.
 - Levels, vouches and other counts: for as long as the bot serves the server. If you leave, you are hidden from
   the leaderboards and your progress is kept in case you come back.
-- Moderation records, tickets and log entries: kept as the server's security record until staff remove them.
+- Moderation records, tickets and log entries: retained within the bot's storage limits (5,000 incidents, 20,000 journal entries and 50 current warnings per member). Older records may be pruned; moderation history cannot recover events the bot did not observe.
 - Account approval pass: until you revoke it or staff remove it.
 
 ## 5. Your choices

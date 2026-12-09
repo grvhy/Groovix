@@ -8,3 +8,6 @@
 - Apply hoster role icons from packaged emoji PNGs, fingerprinting source and current icon to make startup idempotent; the associated panel is read-only.
 - Route member-message threats (scams, cross-channel copies, strikes, the private warning) through `utils/threats.js`; guards call it after skipping `isMod`, so punishments and wording stay in one place.
 - File harmful-attempt incidents in Threat Defence from `logIncident` only; staff actions stay in the security log.
+
+- Protection runtime readers use the existing saved settings overrides; validate at the command boundary so .env cannot override an admin change after restart.
+- Build member history from retained incidents, formal warnings and member journal metadata, with explicit successful outcomes and subject-only filtering; never duplicate deleted message content or count audit echoes twice.

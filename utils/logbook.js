@@ -154,10 +154,13 @@ const channelName = group => CHANNEL_NAMES[group] || 'Log';
 const channelLabel = (group, n) => `${channelName(group)} Events #${String(n).padStart(3, '0')}`;
 
 // Adds one line to the journal and returns it. `users` are the people the entry is about.
-function record({ guildId, group, type, n, cn = null, command = null, by = null, users = [], title = '', incident = null, t = Date.now() }) {
+function record({ guildId, group, type, n, cn = null, command = null, by = null, users = [], title = '', incident = null, reason = null, actorKnown = false, botActor = false, t = Date.now() }) {
   try {
     const d = loadJournal();
     const item = { i: d.nextId++, t, g: guildId, grp: group || 'log', type, n, title: String(title || '').slice(0, 120) };
+    if (reason) item.reason = String(reason).slice(0, 500);
+    item.actorKnown = actorKnown;
+    item.botActor = botActor;
     if (command) item.cmd = String(command).replace(/^\/+/, '');
     if (by) item.by = String(by);
     const about = [...new Set((users || []).map(String).filter(id => /^\d{5,20}$/.test(id) && id !== String(by)))].slice(0, 8);

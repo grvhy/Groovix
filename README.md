@@ -19,7 +19,7 @@
 - [Testing](#testing)
 - [Updating](#updating)
 - [Privacy of this repository](#privacy-of-this-repository)
-- [Credits and license](#credits-and-license)
+- [Owner and license](#owner-and-license)
 
 ## Features
 
@@ -55,6 +55,8 @@
 
 ### Moderation and logs
 - Timeout, mute, kick, ban, hackban, unban and role-wide actions, each with a reason that is logged.
+- `/security limits|set|reset` lets Administrators change link-warning limits, timeout durations and scam escalation from Discord; changes are saved and logged.
+- `/modhistory user [event] [from] [to]` gives staff a private, paginated review of retained warnings, removed messages, timeouts and bans with timestamps and reasons.
 - Server logs grouped into a few tidy channels: members, roles, messages, channels, voice, server, commands and security.
 - Deleted and edited messages are logged with their text and author, even after a restart.
 
@@ -73,9 +75,9 @@
 
 ## Commands
 
-56 slash commands, each with its own subcommands:
+57 slash commands, each with its own subcommands:
 
-`/antinuke` `/antiraid` `/autorole` `/ban` `/banner` `/cmdreload` `/commands` `/counts` `/detect` `/embedcreator` `/embedextract` `/errortest` `/giveaway` `/hackban` `/healthcheck` `/honeypot` `/inchannel` `/incidents` `/info` `/inrole` `/kick` `/kickrole` `/leveladmin` `/levels` `/levelslb` `/lockdown` `/logs` `/mute` `/notice` `/ping` `/poll` `/purge` `/rank` `/recovery` `/resourceusage` `/rules` `/say` `/security` `/selfroles` `/serverinfo` `/setvouchcount` `/slowmode` `/ticket` `/timeout` `/unban` `/unlock` `/unmute` `/untimeout` `/userinfo` `/verify` `/vouch` `/vouchlb` `/vouchscan` `/warn` `/warns` `/webhook`
+`/antinuke` `/antiraid` `/autorole` `/ban` `/banner` `/cmdreload` `/commands` `/counts` `/detect` `/embedcreator` `/embedextract` `/errortest` `/giveaway` `/hackban` `/healthcheck` `/honeypot` `/inchannel` `/incidents` `/info` `/inrole` `/kick` `/kickrole` `/leveladmin` `/levels` `/levelslb` `/lockdown` `/logs` `/modhistory` `/mute` `/notice` `/ping` `/poll` `/purge` `/rank` `/recovery` `/resourceusage` `/rules` `/say` `/security` `/selfroles` `/serverinfo` `/setvouchcount` `/slowmode` `/ticket` `/timeout` `/unban` `/unlock` `/unmute` `/untimeout` `/userinfo` `/verify` `/vouch` `/vouchlb` `/vouchscan` `/warn` `/warns` `/webhook`
 
 Run `/commands` in Discord for the full list at your permission level.
 
@@ -162,8 +164,10 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each version. The current v
 
 No bot token is stored here, and every server, channel, role, user and emoji ID has been replaced with a placeholder (they all start with `1000000000000`). Put your own values in `.env`, which git ignores. See [SECURITY.md](SECURITY.md).
 
-## Credits and license
+## Owner and license
 
-Groovix is made and maintained by **[grvhy](https://github.com/grvhy)**.
+Groovix is made and maintained by **Groovhy** on Discord (`groovhy`) and **[Grvhy](https://github.com/grvhy/)** on GitHub.
 
-It started from [Nexus LITE](https://github.com/Avexiis/Nexus-LITE) by Xeon (Avexiis), and its original copyright notice is kept as that license requires. Released under the [BSD 3-Clause License](LICENSE).
+[Discord](https://discord.gg/WKCKvXY4) · [GitHub](https://github.com/grvhy/) · [Ko-fi](https://ko-fi.com/grvhy)
+
+Required third-party copyright and licence notices are retained in [LICENSE](LICENSE). Released under the BSD 3-Clause License.

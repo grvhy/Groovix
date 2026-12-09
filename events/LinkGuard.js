@@ -102,7 +102,7 @@ async function check(message) {
   if (!problem) return;
 
   const content = (message.content || '').slice(0, 1000);
-  await message.delete().catch(() => {});
+  const removed = await message.delete().then(() => true).catch(() => false);
   if (dodgy) flagUser(member.id, 'Posted a dodgy link');
   // A warning the first times; a member who keeps posting links is timed out.
   const count = Threats.strike(member.id, 'link');
@@ -119,7 +119,7 @@ async function check(message) {
       { name: 'Reason', value: problem },
       { name: 'Message', value: content || '(empty)' },
       { name: 'Action', value: `Message removed. ${timedOut ? `Timed out for ${Threats.length(minutes)} (${count} links in ${Threats.linkWindowMinutes()} minutes).` : 'No timeout.'} ${Threats.told(how)}` })
-    .setTimestamp(), { userId: member.id, userTag: member.user.tag, reason: problem, ...(timedOut ? { action: 'timeout', undo: { kind: 'timeout' } } : {}) });
+    .setTimestamp(), { outcomes: [ ...(removed ? [{ type: 'removed', detail: `Message ${message.id} in channel ${message.channelId}` }] : []), ...(how !== 'none' ? [{ type: 'warning' }] : []), ...(timedOut ? [{ type: 'timeout', detail: Threats.length(minutes) }] : []) ], userId: member.id, userTag: member.user.tag, reason: problem, ...(timedOut ? { action: 'timeout', undo: { kind: 'timeout' } } : {}) });
 }
 
 module.exports = {

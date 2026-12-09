@@ -32,7 +32,7 @@ const GROUPS = {
 const SECURITY_HOLDS = ['Anti-Nuke', 'Anti-Raid', 'Anti-Bot', 'Anti-Spam', 'Spam Trap', 'Moderation'];
 
 const enabled = () => (process.env.SERVER_LOGS || 'on').trim().toLowerCase() !== 'off';
-const categoryId = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000060000').trim();
+const categoryId = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000061000').trim();
 const cut = (text, max = 1000) => { const s = String(text ?? ''); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
 const who = user => (user ? `<@${user.id}> (${user.tag || user.username || 'unknown'})\n\`${user.id}\`` : 'Unknown');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -175,7 +175,7 @@ async function sign(guild,embed,actor=null,opts=null) {
     const cn=typeof opts==='number' ? opts : logbook.nextIn(group);
     embed.setFooter({text:`@${who.name.replace(/^@+/,'')} | ${logbook.channelLabel(group,cn)}`, ...(who.avatar ? {iconURL:who.avatar} : {})});
     if (!data.timestamp) embed.setTimestamp();
-    const item=logbook.record({guildId:guild.id,group,type,n,cn,command:o.command||null,by:id,users:[...(o.users||[]),...mentioned(embed.data)],title:strip(rawTitle),incident:o.incident||null});
+    const item=logbook.record({guildId:guild.id,group,type,n,cn,command:o.command||null,by:id,users:[...(o.users||[]),...mentioned(embed.data)],title:strip(rawTitle),incident:o.incident||null,reason:data.fields?.find(f=>f.name==='Reason')?.value||null,actorKnown:confirmed!==null||!!spec?.self,botActor:id===guild.client.user.id});
     if (item) entries.set(embed,item);
     return n;
   } catch { return null; } // logging must never throw

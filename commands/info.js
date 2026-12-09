@@ -21,6 +21,8 @@ module.exports = {
         `**Groovix** runs tickets, vouches, verification, levels, giveaways, polls, server logs and protection for **${interaction.guild?.name || 'this server'}**.`,
         '',
         '**Made by:** `@groovhy` on Discord',
+        '**Discord:** [Groovhy](https://discord.gg/WKCKvXY4)',
+        '**Ko-fi:** [Support Grvhy](https://ko-fi.com/grvhy)',
         `**GitHub:** [\`@grvhy\`](${GITHUB})`,
         `**Source code:** [github.com/grvhy/Groovix](${REPO})`,
         `**Report a problem:** [Open an issue](${REPO}/issues)`,

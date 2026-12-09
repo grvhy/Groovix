@@ -14,17 +14,19 @@
 // through utils/incidents.js, which files it in the Threat Defence channel. Nothing here may throw.
 const { EmbedBuilder } = require('discord.js');
 const store = require('./store');
+const { setting } = require('./protect');
 
 const STORE = 'threats';
 const DAY = 86400000;
 const NOTICE_MS = 15000;
-const env = (name, fallback) => { const v = (process.env[name] || '').trim(); return v || fallback; };
-const num = (name, fallback, min, max) => { const raw = (process.env[name] || '').trim(); const n = Number(raw); return raw !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; };
+const env = (name, fallback) => { const v = setting(name).trim(); return v || fallback; };
+const num = (name, fallback, min, max) => { const raw = setting(name).trim(); const n = Number(raw); return raw !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; };
 
-const channelId = () => env('THREAT_DEFENCE_CHANNEL_ID', '100000000000170000');
+const channelId = () => env('THREAT_DEFENCE_CHANNEL_ID', '100000000000171000');
 const scamOn = () => env('SCAM_GUARD', 'on').toLowerCase() !== 'off';
 const scamMinutes = () => num('SCAM_TIMEOUT_MINUTES', 1440, 1, 40320);
 const scamRepeatMinutes = () => num('SCAM_REPEAT_TIMEOUT_MINUTES', 10080, 1, 40320);
+const scamRepeatAt = () => num('SCAM_REPEAT_AT', 2, 2, 50);
 const scamBanAfter = () => num('SCAM_BAN_AFTER', 3, 0, 50);
 const crossOn = () => env('CROSS_POST_GUARD', 'on').toLowerCase() !== 'off';
 const crossChannels = () => num('CROSS_POST_CHANNELS', 3, 2, 20);
@@ -199,12 +201,12 @@ async function punishScam(message, member, reason) {
   const { logIncident } = require('./incidents');
   const guild = message.guild;
   const content = (message.content || '').slice(0, 1000);
-  await message.delete().catch(() => {});
-  const copies = (recent.get(member.id) || []).filter(m => m.id !== message.id && Date.now() - m.t < crossSeconds() * 1000);
+  const removed = await message.delete().then(() => true).catch(() => false);
+  const copies = (recent.get(member.id) || []).filter(m => m.id !== message.id && m.sig === signature(message) && Date.now() - m.t < crossSeconds() * 1000);
   const extra = copies.length ? await removeCopies(guild, copies) : 0;
   recent.delete(member.id);
   const count = strike(member.id, 'scam');
-  const minutes = count >= 2 ? scamRepeatMinutes() : scamMinutes();
+  const minutes = count >= scamRepeatAt() ? scamRepeatMinutes() : scamMinutes();
   let banned = false; let timedOut = false;
   if (scamBanAfter() > 0 && count >= scamBanAfter()) banned = await banFor(guild, member, `Server Defence: ${reason} (caught ${count} times)`);
   if (!banned) timedOut = await timeoutFor(member, minutes, `Server Defence: ${reason}`);
@@ -218,7 +220,7 @@ async function punishScam(message, member, reason) {
       { name: 'Message', value: content || '(no text)' },
       { name: 'Action', value: `${action}${extra ? ` ${extra} more cop${extra === 1 ? 'y' : 'ies'} removed from other channels.` : ''}${banned ? '' : ` ${told(how)}`}` },
       { name: 'Strikes', value: `**${count}** scam${count === 1 ? '' : 's'} in ${strikeDays()} days`, inline: true })
-    .setTimestamp(), { userId: member.id, userTag: member.user?.tag, reason, action: banned ? 'ban' : timedOut ? 'timeout' : 'spam', ...(banned ? { undo: { kind: 'ban' } } : timedOut ? { undo: { kind: 'timeout' } } : {}) });
+    .setTimestamp(), { outcomes: [ ...(removed ? [{ type: 'removed', detail: `Message ${message.id} in channel ${message.channelId}` }] : []), ...(extra > 0 ? [{ type: 'removed', detail: `${extra} other messages removed` }] : []), ...(how !== 'none' ? [{ type: 'warning' }] : []), ...(banned ? [{ type: 'ban' }] : timedOut ? [{ type: 'timeout', detail: length(minutes) }] : []) ], userId: member.id, userTag: member.user?.tag, reason, action: banned ? 'ban' : timedOut ? 'timeout' : 'spam', ...(banned ? { undo: { kind: 'ban' } } : timedOut ? { undo: { kind: 'timeout' } } : {}) });
   return { banned, timedOut, minutes, count };
 }
 // The same message in several channels: every copy removed, timed out.
@@ -240,7 +242,7 @@ async function punishCross(message, member, copies) {
       { name: 'Reason', value: reason },
       { name: 'Message', value: content || '(no text, pictures only)' },
       { name: 'Action', value: `${removed} message${removed === 1 ? '' : 's'} removed. ${timedOut ? `Timed out for ${length(minutes)}.` : 'I could not time this member out (their role is above mine).'} ${told(how)}` })
-    .setTimestamp(), { userId: member.id, userTag: member.user?.tag, reason, action: timedOut ? 'timeout' : 'spam', ...(timedOut ? { undo: { kind: 'timeout' } } : {}) });
+    .setTimestamp(), { outcomes: [ ...(removed > 0 ? [{ type: 'removed', detail: `${removed} messages in ${channels.length} channels` }] : []), ...(how !== 'none' ? [{ type: 'warning' }] : []), ...(timedOut ? [{ type: 'timeout', detail: length(minutes) }] : []) ], userId: member.id, userTag: member.user?.tag, reason, action: timedOut ? 'timeout' : 'spam', ...(timedOut ? { undo: { kind: 'timeout' } } : {}) });
   return { timedOut, minutes, removed };
 }
 // Looks at one member message. Returns what was done, or null when the message is fine.
@@ -255,7 +257,7 @@ async function inspect(message, member) {
 }
 
 module.exports = {
-  STORE, NOTICE_MS, channelId, scamOn, scamMinutes, scamRepeatMinutes, scamBanAfter, crossOn, crossChannels, crossSeconds, crossMinutes,
+  STORE, NOTICE_MS, channelId, scamOn, scamMinutes, scamRepeatMinutes, scamRepeatAt, scamBanAfter, crossOn, crossChannels, crossSeconds, crossMinutes,
   linkTimeoutAt, linkTimeoutMinutes, linkWindowMinutes, strikeDays, nsfwBanAfter, nsfwLongMinutes, length,
   plain, carriers, scamReason, strikes, strike, clear, reset, notice, tell, told, signature, crossPosted, removeCopies,
   timeoutFor, banFor, punishScam, punishCross, inspect,

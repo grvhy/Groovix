@@ -16,7 +16,7 @@ const fails = new Map(); // userId -> { count, until }
 
 const PANEL_COLOR = 0x5865f2; // the Verify button uses the matching blurple (Discord's "Primary" button colour)
 // Changed in Discord with /verify emoji (saved), or VERIFY_BUTTON_EMOJI in .env.
-const BUTTON_EMOJI = () => (setting('VERIFY_BUTTON_EMOJI') || '<a:OGServices_Logo:100000000000070000>').trim();
+const BUTTON_EMOJI = () => (setting('VERIFY_BUTTON_EMOJI') || '<a:OGServices_Logo:100000000000071000>').trim();
 
 function panelPayload(client, emoji = BUTTON_EMOJI()) {
   const embed = new EmbedBuilder().setColor(PANEL_COLOR).setDescription(`**${PANEL_TEXT}**`)

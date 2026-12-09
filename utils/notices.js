@@ -16,13 +16,13 @@ const COLOR = 0x5865f2;
 const DEFS = require('../data/notice-texts.json').notices;
 const env = (key, fallback = '') => (process.env[key] || fallback).trim();
 
-const servicesChannelId = () => env('XBOX_NOTICE_CHANNEL_ID', '100000000000100000');
-const threadId = () => env('XBOX_NOTICE_THREAD_ID', '100000000000168000');
-const announceChannelId = () => env('SERVER_UPDATES_CHANNEL_ID', '100000000000063000');
-const pingRoleId = () => env('NOTICE_PING_ROLE_ID', '100000000000064000');
+const servicesChannelId = () => env('XBOX_NOTICE_CHANNEL_ID', '100000000000101000');
+const threadId = () => env('XBOX_NOTICE_THREAD_ID', '100000000000169000');
+const announceChannelId = () => env('SERVER_UPDATES_CHANNEL_ID', '100000000000064000');
+const pingRoleId = () => env('NOTICE_PING_ROLE_ID', '100000000000065000');
 const enabled = () => env('NOTICES', 'on').toLowerCase() !== 'off';
 // Where each notice lives.
-const threatChannelId = () => env('THREAT_DEFENCE_CHANNEL_ID', '100000000000170000');
+const threatChannelId = () => env('THREAT_DEFENCE_CHANNEL_ID', '100000000000171000');
 const targetId = key => (key === 'xbox' ? threadId() : key === 'threat' ? threatChannelId() : announceChannelId());
 // The footer label. Threat Defence carries the running count of logged attempts: "Groovix | Server Defence #012".
 function areaOf(def) {
@@ -38,11 +38,11 @@ function fill(text, guild) {
   const values = {
     guild: guild.id, ping:pingRoleId(),
     services: servicesChannelId(),
-    tickets: env('TICKET_PANEL_CHANNEL_ID', '100000000000044000'),
-    vouches: env('VOUCH_CHANNEL_ID', '100000000000045000'),
-    hoster: env('OLD_GEN_HOSTER_ROLE_ID', '100000000000042000'),
-    logo: env('NOTICE_LOGO_EMOJI', '<a:OGS_Logo:100000000000078000>'),
-    trap: env('HONEYPOT_CHANNEL_ID', '100000000000101000'),
+    tickets: env('TICKET_PANEL_CHANNEL_ID', '100000000000045000'),
+    vouches: env('VOUCH_CHANNEL_ID', '100000000000046000'),
+    hoster: env('OLD_GEN_HOSTER_ROLE_ID', '100000000000043000'),
+    logo: env('NOTICE_LOGO_EMOJI', '<a:OGS_Logo:100000000000079000>'),
+    trap: env('HONEYPOT_CHANNEL_ID', '100000000000102000'),
   };
   return String(text).replace(/\{(\w+)\}/g, (whole, name) => (values[name] !== undefined ? values[name] : whole));
 }

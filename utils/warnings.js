@@ -2,8 +2,9 @@
 // posted in the security log through logModeration, and sent to the member privately when their messages are open.
 // Reaching WARN_TIMEOUT_AT warnings (3 by default, 0 = off) times the member out for WARN_TIMEOUT_MINUTES (60).
 const store = require('./store');
+const { setting } = require('./protect');
 
-const num = (name, fallback, min, max) => { const raw = (process.env[name] || '').trim(); const n = Number(raw); return raw !== '' && Number.isFinite(n) && n >= min ? Math.min(n, max) : fallback; };
+const num = (name, fallback, min, max) => { const raw = setting(name).trim(); const n = Number(raw); return raw !== '' && Number.isFinite(n) && n >= min ? Math.min(n, max) : fallback; };
 const timeoutAt = () => num('WARN_TIMEOUT_AT', 3, 0, 50);
 const timeoutMinutes = () => num('WARN_TIMEOUT_MINUTES', 60, 1, 40320);
 const KEEP = 50; // warnings kept per member

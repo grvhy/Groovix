@@ -1,23 +1,43 @@
-// /security status: checks the anti-raid, anti-spam and anti-nuke settings, the log channels and who holds which
-// staff permission, and lists what is fine and what needs fixing. Only the person who runs it sees the reply.
-// It changes nothing: the limits are changed with /antiraid set and /antinuke set.
-const { SlashCommandBuilder, PermissionsBitField } = require('discord.js');
+// Administrator-only security review and persistent protection controls.
+const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder } = require('discord.js');
 const security = require('../utils/security');
-
+const limits = require('../utils/defenceSettings');
+const { logModeration } = require('../utils/modlog');
+const { footer } = require('../utils/branding');
+const choices = limits.definitions.map(d => ({ name: d.label, value: d.key }));
+const settingOption = s => s.addStringOption(o => o.setName('setting').setDescription('Protection limit').setRequired(true).addChoices(...choices));
 module.exports = {
-  data: new SlashCommandBuilder()
-    .setName('security')
-    .setDescription('Security check: anti-raid, anti-nuke, log channels and staff permissions.')
-    .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator)
-    .setDMPermission(false)
-    .addSubcommand(s => s.setName('status').setDescription('Check the anti-raid and anti-nuke settings, the log channels and staff permissions.')
-      .addBooleanOption(o => o.setName('problems_only').setDescription('Only list what needs attention (default: show everything)'))),
-
+  data: new SlashCommandBuilder().setName('security').setDescription('Check security and configure protection limits.')
+    .setDefaultMemberPermissions(PermissionsBitField.Flags.Administrator).setDMPermission(false)
+    .addSubcommand(s => s.setName('status').setDescription('Check anti-raid, anti-nuke, log channels and staff permissions.')
+      .addBooleanOption(o => o.setName('problems_only').setDescription('Only list problems')))
+    .addSubcommand(s => s.setName('limits').setDescription('Show the active link, scam, picture and warning limits.'))
+    .addSubcommand(s => settingOption(s.setName('set').setDescription('Change a saved protection limit immediately.'))
+      .addIntegerOption(o => o.setName('value').setDescription('Minutes, days, seconds or strikes, as labelled').setRequired(true).setMinValue(0).setMaxValue(40320))
+      .addStringOption(o => o.setName('reason').setDescription('Why this limit is changing').setRequired(true).setMaxLength(500)))
+    .addSubcommand(s => settingOption(s.setName('reset').setDescription('Reset one protection limit to the environment default.'))
+      .addStringOption(o => o.setName('reason').setDescription('Why this limit is being reset').setRequired(true).setMaxLength(500))),
   async execute(interaction) {
     const guild = interaction.guild;
-    // Who holds which staff permission is for the people who run the server only.
     const allowed = interaction.user.id === guild.ownerId || interaction.user.id === (process.env.OPERATOR || '').trim() || interaction.member.permissions.has(PermissionsBitField.Flags.Administrator);
-    if (!allowed) return interaction.reply({ content: '`/security status` is for Administrators.', flags: 64 });
+    if (!allowed) return interaction.reply({ content: '`/security` is for Administrators.', flags: 64 });
+    const sub = interaction.options.getSubcommand();
+    if (sub === 'set' || sub === 'reset') {
+      const key = interaction.options.getString('setting');
+      const reason = (interaction.options.getString('reason') || '').trim();
+      if (reason.length === 0) return interaction.reply({ content: 'Give a reason for changing the protection limit.', flags: 64 });
+      const result = sub === 'set' ? limits.set(key, interaction.options.getInteger('value')) : limits.reset(key);
+      if (result.error !== undefined) return interaction.reply({ content: result.error, flags: 64 });
+      await interaction.reply({ content: `**${key}:** ${result.before} → **${result.after}**. Saved and active now.\n**Reason:** ${reason}`, flags: 64, allowedMentions: { parse: [] } });
+      return logModeration(guild, { action: 'settings', type: 'settings', title: 'Protection limit changed', moderator: interaction.user, reason,
+        fields: [{ name: 'Setting', value: key }, { name: 'Before', value: String(result.before) }, { name: 'After', value: String(result.after) }] });
+    }
+    if (sub === 'limits') {
+      const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Protection limits')
+        .setDescription(limits.definitions.map(d => `**${d.label}:** ${limits.value(d.key)}\n-# ${d.key} | range ${d.min}–${d.max}`).join('\n\n'))
+        .setFooter(footer(interaction.client, 'Security')).setTimestamp();
+      return interaction.reply({ embeds: [embed], flags: 64 });
+    }
     await interaction.deferReply({ flags: 64 });
     await guild.roles.fetch().catch(() => {});
     const result = security.report(guild);

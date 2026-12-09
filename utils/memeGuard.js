@@ -8,13 +8,14 @@
 // No picture is ever saved or sent anywhere: Discord's own small JPEG copy is read into memory and thrown away.
 const path = require('path');
 const { fork } = require('child_process');
+const { setting } = require('./protect');
 
-const env = (name, fallback) => { const v = (process.env[name] || '').trim(); return v || fallback; };
-const num = (name, fallback, min, max) => { const raw = (process.env[name] || '').trim(); const n = Number(raw); return raw !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; };
+const env = (name, fallback) => { const v = setting(name).trim(); return v || fallback; };
+const num = (name, fallback, min, max) => { const raw = setting(name).trim(); const n = Number(raw); return raw !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; };
 // Every channel members can chat in: General, PS Chat, Trickshotting, Links, Socials, Memes and Ticket Support.
-const CHAT_CHANNELS = '100000000000043000,100000000000140000,100000000000065000,100000000000049000,100000000000050000,100000000000051000,100000000000046000';
+const CHAT_CHANNELS = '100000000000044000,100000000000141000,100000000000066000,100000000000050000,100000000000051000,100000000000052000,100000000000047000';
 const split = text => String(text).split(',').map(x => x.trim()).filter(Boolean);
-const channelIds = () => [...new Set([...split(env('MEMES_CHANNEL_ID', '100000000000051000')), ...split(env('NSFW_CHANNEL_IDS', CHAT_CHANNELS))])];
+const channelIds = () => [...new Set([...split(env('MEMES_CHANNEL_ID', '100000000000052000')), ...split(env('NSFW_CHANNEL_IDS', CHAT_CHANNELS))])];
 // How sure the model must be before a picture counts as severe (one step further up the ladder).
 const severeAt = () => num('NSFW_SEVERE_THRESHOLD', 0.95, 0.6, 1);
 const mode = () => { const v = env('MEME_GUARD', 'on').toLowerCase(); return v === 'off' ? 'off' : v === 'names' ? 'names' : 'on'; };

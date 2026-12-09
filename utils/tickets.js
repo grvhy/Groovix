@@ -9,33 +9,33 @@ const P = PermissionsBitField.Flags;
 const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 
 const CFG = {
-  category: () => process.env.TICKET_CATEGORY_ID || '100000000000039000',
-  panel: () => process.env.TICKET_PANEL_CHANNEL_ID || '100000000000044000',
-  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000074000',
+  category: () => process.env.TICKET_CATEGORY_ID || '100000000000040000',
+  panel: () => process.env.TICKET_PANEL_CHANNEL_ID || '100000000000045000',
+  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000075000',
   // Ticket logs moved to Ticket-Logs in v1.5.6. An .env written for an older version still names the old
   // channel, so that one value is read as the new channel; any other channel set by hand is respected.
-  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000061000' ? '100000000000156000' : set; },
-  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000068000',
-  vouch: () => process.env.VOUCH_CHANNEL_ID || '100000000000045000',
-  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000062000,100000000000079000,100000000000053000,100000000000093000,100000000000054000'),
+  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000062000' ? '100000000000157000' : set; },
+  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000069000',
+  vouch: () => process.env.VOUCH_CHANNEL_ID || '100000000000046000',
+  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000063000,100000000000080000,100000000000054000,100000000000094000,100000000000055000'),
   // Owner, Co-Owner, Admin, Moderator and Ticket Support: the only roles that may unclaim a ticket somebody else
   // claimed. Ticket Support is added here as well, so an .env written before v1.6.3 does not leave it out.
-  senior: () => [...new Set([...ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000062000,100000000000079000,100000000000053000,100000000000093000,100000000000054000'), ...ids(process.env.TICKET_SUPPORT_ROLE_ID || '100000000000054000')])],
-  oldGen: () => ids(process.env.OLD_GEN_HOSTER_ROLE_ID || '100000000000042000'),
-  nextGen: () => ids(process.env.NEXT_GEN_HOSTER_ROLE_ID || '100000000000052000'),
+  senior: () => [...new Set([...ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000063000,100000000000080000,100000000000054000,100000000000094000,100000000000055000'), ...ids(process.env.TICKET_SUPPORT_ROLE_ID || '100000000000055000')])],
+  oldGen: () => ids(process.env.OLD_GEN_HOSTER_ROLE_ID || '100000000000043000'),
+  nextGen: () => ids(process.env.NEXT_GEN_HOSTER_ROLE_ID || '100000000000053000'),
 };
 
 const TYPES = {
   oldgen: {
-    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000070000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
+    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000071000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
     info: "When requesting a service, provide the following:\n• What game you're requesting for\n• What you want done\n• Your gamertag (cap and space sensitive)",
   },
   nextgen: {
-    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000071000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
+    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000072000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
     info: 'When requesting a service from Next Gen Services:\n• Please be specific in what you want\n• If you have any questions feel free to ask!',
   },
   general: {
-    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000099000>', style: ButtonStyle.Secondary, hosters: () => [],
+    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000100000>', style: ButtonStyle.Secondary, hosters: () => [],
     info: 'General Support is here to assist you with a wide range of enquiries.',
   },
 };
