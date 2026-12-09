@@ -266,6 +266,8 @@ function canUnclaim(member, t) {
   return `This ticket is claimed by <@${t.claimedBy}>. Only they, or an Owner, Co-Owner, Admin, Moderator or Ticket Support, can unclaim it.`;
 }
 function isHosterFor(member, type) { return isStaff(member) || hasAny(member, (TYPES[type]?.hosters() || [])); }
+// Who may close, reopen and delete a ticket of any kind: staff and every hoster role (Old Gen and Next Gen).
+function isAnyHoster(member) { return isStaff(member) || hasAny(member, [...CFG.oldGen(), ...CFG.nextGen()]); }
 function cleanName(s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'user'; }
 
 function openTicketOf(guild, userId) {
@@ -436,8 +438,23 @@ function closedControls() {
   return new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId('tk:transcript').setLabel('Transcript').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('tk:reopen').setLabel('Open').setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId('tk:delete').setLabel('Close').setStyle(ButtonStyle.Danger),
+    new ButtonBuilder().setCustomId('tk:delete').setLabel('Delete').setStyle(ButtonStyle.Danger),
   );
+}
+// Closed tickets posted by an older version showed "Close" on the button that deletes the ticket: it now reads Delete.
+async function relabelClosed(guild) {
+  let done = 0;
+  for (const [channelId, t] of Object.entries(load().tickets || {})) {
+    try {
+      if (!t.closed || !t.closedMsgId) continue;
+      const ch = guild.channels.cache.get(channelId); if (!ch) continue;
+      const m = await ch.messages.fetch(t.closedMsgId).catch(() => null);
+      const last = m && m.components[0] && m.components[0].components[2];
+      if (!last || last.customId !== 'tk:delete' || last.label === 'Delete') continue;
+      await m.edit({ components: [closedControls()] }); done++;
+    } catch { /* that ticket keeps its old button */ }
+  }
+  return done;
 }
 async function closeTicket(channel, reasonKey, byId) {
   const t = getTicket(channel.id); if (!t || t.closed) return null;
@@ -489,6 +506,6 @@ function ticketOverwrites(guild, user, type) {
 module.exports = {
   CFG, TYPES, STATUS, REASONS, ChannelType, panelPayload, rememberPanel, refreshPanels,
   P, load, save, getTicket, updateTicket, removeTicket, nextNumber, carryOver, toolCount, reconcileCounters, scanServer, counterReport, getCounter, setCounter, allTickets, setBlacklist, getBlacklist, botMissing, permNames, transcriptName,
-  isStaff, isSenior, canUnclaim, isHosterFor, cleanName, channelName, shortName, renameOldTickets, typeOfSlug, openTicketOf, statusCard, refreshCard,
+  isStaff, isSenior, canUnclaim, isHosterFor, isAnyHoster, relabelClosed, closedControls, cleanName, channelName, shortName, renameOldTickets, typeOfSlug, openTicketOf, statusCard, refreshCard,
   participants, logAction, buildTranscript, sendTranscript, closeTicket, reopenTicket, ticketOverwrites,
 };

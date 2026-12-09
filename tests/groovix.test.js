@@ -2202,9 +2202,9 @@ test('status: with two servers, the numbers come from the one that holds the cha
   try { assert.strictEqual(S.pickGuild(client), home); } finally { if (before === undefined) delete process.env.VERIFY_CHANNEL_ID; else process.env.VERIFY_CHANNEL_ID = before; }
 });
 
-test('versions 1.5.8 to 1.6.8 are in the changelog, and package.json says 1.6.8', () => {
-  assert.strictEqual(bot('package.json').version, '1.6.8');
-  for (const version of ['1.5.8', '1.5.9', '1.6.0', '1.6.1', '1.6.2', '1.6.3', '1.6.4', '1.6.5', '1.6.6', '1.6.7', '1.6.8']) {
+test('versions 1.5.8 to 1.6.9 are in the changelog, and package.json says 1.6.9', () => {
+  assert.strictEqual(bot('package.json').version, '1.6.9');
+  for (const version of ['1.5.8', '1.5.9', '1.6.0', '1.6.1', '1.6.2', '1.6.3', '1.6.4', '1.6.5', '1.6.6', '1.6.7', '1.6.8', '1.6.9']) {
     const entry = bot('data/changelog.json').find(e => e.version === version);
     assert.ok(entry && entry.changes.length >= 4, version);
   }
@@ -2506,7 +2506,7 @@ test('message log: a deleted Discord notice such as "pinned a message" is named,
   assert.strictEqual(kept.about, '100000000000171000');
 });
 
-test('environment example: the level and self role settings are filled in, and the version is 1.6.8', () => {
+test('environment example: the level and self role settings are filled in, and the version is 1.6.9', () => {
   const example = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
   for (const [key, value] of [['LEVELS', 'on'], ['LEVEL_UP_MESSAGES', 'off'], ['THREAT_DEFENCE_CHANNEL_ID', '100000000000175000'], ['EMOJI_MANAGER_ROLE_IDS', '100000000000097000'], ['TICKET_TOOL_OLDGEN', '591'], ['TICKET_TOOL_NEXTGEN', '79'], ['TICKET_TOOL_SUPPORT', '34'], ['LEVELS_ROADMAP_CHANNEL_ID', '100000000000170000'], ['LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000169000'],
     ['LEVELS_IMPORT_CHANNEL_ID', '100000000000107000'], ['SELF_ROLES_CHANNEL_ID', '100000000000074000'], ['LEVEL_BOOST_WEEKDAY', '1.5'], ['LEVEL_BOOST_WEEKEND', '2.5'],
@@ -2515,7 +2515,7 @@ test('environment example: the level and self role settings are filled in, and t
     assert.ok(example.split('\n').includes(`${key}=${value}`), `${key} should be ${value}`);
   }
   assert.strictEqual(example.split('\n').filter(line => /^BOT_TOKEN=/.test(line)).join(), 'BOT_TOKEN=paste_your_bot_token_here');
-  assert.strictEqual(require(path.join(ROOT, 'package.json')).version, '1.6.8');
+  assert.strictEqual(require(path.join(ROOT, 'package.json')).version, '1.6.9');
   for (const name of ['levels', 'leveladmin', 'levelslb', 'rank', 'selfroles']) assert.ok(fs.existsSync(path.join(ROOT, 'commands', `${name}.js`)), `/${name}`);
 });
 
@@ -4970,7 +4970,7 @@ test('v1.6.8 appeals: /appeal is for private chats only, /appeals is a staff com
   assert.strictEqual(appeal.dmOnly, true);
   assert.deepStrictEqual(appeal.data.toJSON().contexts, [1], 'private chat with the bot only');
   const appeals = bot('commands/appeals.js');
-  assert.deepStrictEqual(appeals.data.toJSON().options.map(o => o.name), ['list', 'view']);
+  assert.deepStrictEqual(appeals.data.toJSON().options.map(o => o.name), ['list', 'view', 'channel']);
   assert.strictEqual(bot('utils/access.js').tierOf('appeals'), 'staff');
   const index = fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8');
   assert.match(index, /c\.data\.name !== 'ping' && !c\.dmOnly/, 'a server never lists the private-chat command');
@@ -5001,4 +5001,100 @@ test('timeout appeals default to Groovix Review Log 100000000000177000 and respe
     if (previous === undefined) delete process.env.APPEALS_CHANNEL_ID;
     else process.env.APPEALS_CHANNEL_ID = previous;
   }
+});
+
+// ---------- v1.6.9 ----------
+test('v1.6.9 commands: every command passes Discord\'s rules, a doubled option is caught, and one refused command no longer stops the others', async () => {
+  fresh();
+  const C = bot('utils/commandCheck.js');
+  const files = fs.readdirSync(path.join(ROOT, 'commands')).filter(f => f.endsWith('.js'));
+  for (const f of files) assert.deepStrictEqual(C.problems(bot(`commands/${f}`).data.toJSON()), [], f);
+  // The fault that stopped the sync: /giveaway edit had the option "colour" twice.
+  const edit = bot('commands/giveaway.js').data.toJSON().options.find(o => o.name === 'edit');
+  assert.strictEqual(edit.options.filter(o => o.name === 'colour').length, 1);
+  const good = name => ({ name, description: 'Fine', type: 1, options: [] });
+  const doubled = { name: 'broken', description: 'Two of the same', type: 1, options: [{ type: 1, name: 'edit', description: 'x', options: [{ type: 3, name: 'colour', description: 'a' }, { type: 3, name: 'colour', description: 'b' }] }] };
+  assert.match(C.problems(doubled)[0], /the option "colour" is there twice/);
+  assert.match(C.problems({ name: 'Bad Name', description: 'x' })[0], /name must be/);
+  assert.match(C.problems({ name: 'long', description: 'x'.repeat(101) })[0], /1-100 characters/);
+  assert.match(C.problems({ name: 'order', description: 'x', options: [{ type: 3, name: 'a', description: 'a' }, { type: 3, name: 'b', description: 'b', required: true }] })[0], /required option must come before/);
+  // A command with a fault is left out before anything is sent, and the rest go through.
+  const sent = [];
+  const rest = { put: async (route, { body }) => { sent.push(body.map(c => c.name)); } };
+  const first = await C.sync(rest, '/x', [good('one'), doubled, good('two')], { label: 'Test', key: 'g1' });
+  assert.deepStrictEqual([first.ok, first.sent, first.skipped.map(s => s.name)], [true, 2, ['broken']]);
+  assert.deepStrictEqual(sent, [['one', 'two']]);
+  assert.strictEqual(C.health('g1').level, 'fail'); assert.match(C.health('g1').text, /`\/broken`/);
+  // Something only Discord knows about: its answer names the command by its place in the list; the others are sent again.
+  let calls = 0;
+  const picky = { put: async (route, { body }) => { calls++; if (body.some(c => c.name === 'two')) { const e = new Error('Invalid Form Body'); e.rawError = { errors: { [body.findIndex(c => c.name === 'two')]: { options: { 0: { name: { _errors: [{ code: 'X', message: 'Name already used' }] } } } } } }; throw e; } } };
+  const second = await C.sync(picky, '/x', [good('one'), good('two'), good('three')], { label: 'Test', key: 'g2' });
+  assert.deepStrictEqual([second.ok, second.sent, calls], [true, 2, 2]);
+  assert.match(second.skipped[0].why, /options\.0\.name: Name already used/);
+  // A refusal that names nothing is reported in full and never throws.
+  const third = await C.sync({ put: async () => { throw new Error('Invalid Form Body\napplication_id: not snowflake'); } }, '/x', [good('one')], { label: 'Test', key: 'g3' });
+  assert.strictEqual(third.ok, false); assert.match(third.error, /Invalid Form Body \| application_id/);
+  const clean = await C.sync(rest, '/x', [good('one')], { label: 'Test', key: 'g4' });
+  assert.strictEqual(clean.ok, true); assert.strictEqual(C.health('g4').level, 'ok'); assert.strictEqual(C.health('nowhere'), null);
+  assert.match(fs.readFileSync(path.join(ROOT, 'index.js'), 'utf8'), /require\('\.\/utils\/commandCheck'\)/);
+});
+
+test('v1.6.9 appeals channel: the saved choice wins over the settings file, is only tested with a real post, and reset goes back', async () => {
+  fresh();
+  const previous = process.env.APPEALS_CHANNEL_ID;
+  try {
+    process.env.APPEALS_CHANNEL_ID = 'envchannel';
+    const A = bot('utils/appeals.js');
+    const everyone = { id: 'everyone' }; const me = { id: 'bot1' };
+    const made = [];
+    const channel = (id, { lacks = [], open = false, refuse = false } = {}) => ({
+      id, guild: { id: 'g1' }, isTextBased: () => true, isThread: () => false, isVoiceBased: () => false,
+      permissionsFor: who => ({ has: flag => (who === me ? !lacks.includes(flag) : open) }),
+      send: async (payload) => { if (refuse) throw new Error('Missing Access'); const m = { payload, edited: 0, deleted: false, edit: async () => { m.edited++; }, delete: async () => { m.deleted = true; } }; made.push(m); return m; },
+    });
+    const guild = { id: 'g1', client: { user: { displayAvatarURL: () => 'https://cdn.discordapp.com/avatars/1/a.png' } }, members: { me }, roles: { everyone, cache: new Collection() }, channels: { cache: new Collection() } };
+    assert.strictEqual(A.channelId(), 'envchannel');
+    const ok = await A.testChannel(guild, channel('c1'));
+    assert.deepStrictEqual([ok.ok, ok.steps, ok.missing], [true, ['posted a message with buttons', 'changed it', 'removed it'], []]);
+    const row = made[0].payload.components[0].toJSON().components;
+    assert.deepStrictEqual(row.map(c => [c.label, c.disabled]), [['Approve', true], ['Deny', true], ['History', true]]);
+    assert.match(made[0].payload.embeds[0].toJSON().footer.text, timed('Groovix | Appeals'));
+    assert.ok(made[0].edited === 1 && made[0].deleted, 'the test message is changed and then removed');
+    const blind = await A.testChannel(guild, channel('c2', { lacks: ['SendMessages', 'EmbedLinks'] }));
+    assert.deepStrictEqual([blind.ok, blind.missing], [false, ['Send Messages', 'Embed Links']]);
+    assert.strictEqual(made.length, 1, 'nothing is posted without permission');
+    const refused = await A.testChannel(guild, channel('c3', { refuse: true }));
+    assert.strictEqual(refused.ok, false); assert.match(refused.error, /Missing Access/);
+    assert.deepStrictEqual((await A.testChannel(guild, channel('c4', { open: true }))).seenBy, ['@everyone']);
+    assert.match((await A.testChannel(guild, { id: 'x', guild: { id: 'other' }, isTextBased: () => true })).error, /not a text channel in this server/);
+    // The saved choice wins, survives a restart, and reset goes back to the settings file.
+    assert.deepStrictEqual(A.setChannel({ id: 'c1' }), { before: 'envchannel', after: 'c1' });
+    A.reset(); assert.strictEqual(A.channelId(), 'c1'); assert.strictEqual(A.savedChannelId(), 'c1');
+    assert.deepStrictEqual(A.setChannel(null), { before: 'c1', after: 'envchannel' });
+    const sub = bot('commands/appeals.js').data.toJSON().options.find(o => o.name === 'channel');
+    assert.deepStrictEqual(sub.options.map(o => [o.name, !!o.required]), [['channel', false], ['reset', false], ['reason', false]]);
+    assert.ok(bot('commands/security.js').data.toJSON().options.find(o => o.name === 'audit').options.find(o => o.name === 'area').choices.some(c => c.value === 'Appeals'));
+    const entry = bot('data/changelog.json').find(e => e.version === '1.6.9');
+    assert.ok(entry.changes.some(c => /\/appeals channel/.test(c)) && entry.changes.some(c => /giveaway edit/.test(c)));
+    for (const c of entry.changes) assert.match(c, /^\*\*[^*]+:\*\* /, 'every line starts with a bold section');
+  } finally {
+    if (previous === undefined) delete process.env.APPEALS_CHANNEL_ID; else process.env.APPEALS_CHANNEL_ID = previous;
+  }
+});
+
+test('v1.6.9 tickets: every hoster role may close any ticket, /ticket close follows the same rule, and a closed ticket shows Delete', () => {
+  fresh();
+  const T = bot('utils/tickets.js');
+  const member = roles => ({ id: 'm1', permissions: { has: () => false }, roles: { cache: new Collection(roles.map(id => [id, { id }])) } });
+  const nextGen = member(T.CFG.nextGen());
+  assert.strictEqual(T.isHosterFor(nextGen, 'oldgen'), false, 'claiming and status stay with the hosters of that kind');
+  assert.strictEqual(T.isAnyHoster(nextGen), true);
+  assert.strictEqual(T.isAnyHoster(member(T.CFG.oldGen())), true);
+  assert.strictEqual(T.isAnyHoster(member(['100000000000045000'])), false, 'a normal member cannot close');
+  assert.deepStrictEqual(T.closedControls().toJSON().components.map(c => [c.label, c.custom_id]), [['Transcript', 'tk:transcript'], ['Open', 'tk:reopen'], ['Delete', 'tk:delete']]);
+  const command = fs.readFileSync(path.join(ROOT, 'commands/ticket.js'), 'utf8');
+  assert.doesNotMatch(command, /assigned to this ticket can close it/);
+  assert.match(command, /T\.isAnyHoster\(interaction\.member\)/);
+  const buttons = fs.readFileSync(path.join(ROOT, 'events/Tickets.js'), 'utf8');
+  for (const name of ['confirm', 'reason', 'reopen', 'delete']) assert.match(buttons, new RegExp(`case '${name}': \\{\\n      if \\(!needCloser\\(interaction\\)\\) return;`));
 });

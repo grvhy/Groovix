@@ -1,6 +1,6 @@
 # Groovix Privacy Policy
 
-This policy explains what the Groovix Discord bot ("Groovix", "the bot"), version 1.6.8 and later, stores
+This policy explains what the Groovix Discord bot ("Groovix", "the bot"), version 1.6.9 and later, stores
 about you and why. Groovix is run by [@grvhy](https://github.com/grvhy).
 
 ## 1. What Groovix stores

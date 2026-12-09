@@ -3,7 +3,8 @@
 //   1. When someone is timed out (by staff or by the bot) Groovix sends them a private message with an Appeal button.
 //      Members with private messages closed can open a chat with Groovix and use /appeal instead.
 //   2. The button opens a form: what happened, in their own words. One appeal per timeout.
-//   3. The appeal is posted for staff (APPEALS_CHANNEL_ID, or the security log) with Approve, Deny and History.
+//   3. The appeal is posted for staff (the channel set with /appeals channel, else APPEALS_CHANNEL_ID, else the
+//      security log) with Approve, Deny and History.
 //   4. Approve ends the timeout; Deny leaves it. Both ask for a reason, are logged with logModeration and the
 //      member is told the outcome in a private message.
 // Appeals are saved in storage/appeals.json (part of the backup). Nothing here throws into the rest of the bot.
@@ -19,7 +20,13 @@ const BLUE = 0x5865f2; const GREEN = 0x57f287; const RED = 0xed4245; const GREY 
 const env = (name, fallback = '') => String(process.env[name] ?? fallback).trim();
 const num = (name, fallback, min, max) => { const raw = env(name); const n = Number(raw); return raw !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.floor(n))) : fallback; };
 const enabled = () => env('APPEALS', 'on').toLowerCase() !== 'off';
-const channelId = () => env('APPEALS_CHANNEL_ID') || '100000000000177000';
+// Where staff see the appeals: the channel chosen with /appeals channel, else APPEALS_CHANNEL_ID, else Groovix Review Log.
+const envChannelId = () => env('APPEALS_CHANNEL_ID') || '100000000000177000';
+function channelId() {
+  const saved = load().channelId;
+  if (!saved) return envChannelId();
+  try { return require('./recovery').mapId(saved); } catch { return String(saved); }
+}
 const weeklyLimit = () => num('APPEAL_LIMIT_PER_WEEK', 3, 1, 50);
 const minLength = () => num('APPEAL_MIN_LENGTH', 20, 1, 500);
 const stamp = (ms, style = 'f') => `<t:${Math.floor(ms / 1000)}:${style}>`;
@@ -154,6 +161,56 @@ async function staffChannel(guild) {
   if (picked && picked.isTextBased?.()) return picked;
   try { return await require('./incidents').securityChannel(guild); } catch { return null; }
 }
+// ---------- /appeals channel: choose the review channel and prove the bot can post there ----------
+const NEEDS = [['ViewChannel', 'View Channel'], ['SendMessages', 'Send Messages'], ['EmbedLinks', 'Embed Links'], ['ReadMessageHistory', 'Read Message History']];
+// Who must not see the appeals: everyone, and the roles every member holds.
+function seenBy(guild, channel) {
+  const out = [];
+  try {
+    if (channel.permissionsFor(guild.roles.everyone)?.has('ViewChannel')) out.push('@everyone');
+    for (const [key, name] of [['MEMBER_ROLE_ID', 'Member'], ['UNVERIFIED_ROLE_ID', 'Unverified']]) {
+      const role = env(key) ? guild.roles.cache.get(env(key)) : null;
+      if (role && !out.length && channel.permissionsFor(role)?.has('ViewChannel')) out.push(`the ${name} role`);
+    }
+  } catch { /* unknown: nothing reported */ }
+  return out;
+}
+/**
+ * Really posts a message with Approve, Deny and History buttons in `channel`, changes it and removes it again.
+ * Returns { ok, missing: [permission names], error, seenBy: [who can see the channel], steps: [what worked] }. Never throws.
+ */
+async function testChannel(guild, channel) {
+  const out = { ok: false, missing: [], error: null, seenBy: [], steps: [] };
+  try {
+    if (!channel || channel.guild?.id !== guild.id || !channel.isTextBased?.() || channel.isThread?.() || channel.isVoiceBased?.()) { out.error = 'That is not a text channel in this server.'; return out; }
+    out.seenBy = seenBy(guild, channel);
+    const perms = channel.permissionsFor(guild.members.me);
+    out.missing = perms ? NEEDS.filter(([flag]) => !perms.has(flag)).map(([, name]) => name) : [];
+    if (out.missing.length) return out;
+    const row = new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('appeal:test:approve').setLabel('Approve').setStyle(ButtonStyle.Success).setDisabled(true),
+      new ButtonBuilder().setCustomId('appeal:test:deny').setLabel('Deny').setStyle(ButtonStyle.Danger).setDisabled(true),
+      new ButtonBuilder().setCustomId('appeal:test:history').setLabel('History').setStyle(ButtonStyle.Secondary).setDisabled(true));
+    const embed = text => new EmbedBuilder().setColor(BLUE).setTitle('Appeal channel test').setDescription(text).setFooter(footer(guild.client, 'Appeals')).setTimestamp();
+    let message;
+    try { message = await channel.send({ embeds: [embed('Checking that I can post timeout appeals with their buttons here. This message removes itself.')], components: [row], allowedMentions: { parse: [] } }); out.steps.push('posted a message with buttons'); }
+    catch (error) { out.error = `Discord refused the test message: ${error.message}`; return out; }
+    try { await message.edit({ embeds: [embed('Test passed. This message removes itself.')], components: [row] }); out.steps.push('changed it'); }
+    catch (error) { out.error = `I posted the test message but could not change it, so an answered appeal could not be updated: ${error.message}`; }
+    try { await message.delete(); out.steps.push('removed it'); } catch { /* the test message stays; nothing depends on it */ }
+    out.ok = !out.error;
+    return out;
+  } catch (error) { out.error = String(error.message || error); return out; }
+}
+// Saves the channel chosen with /appeals channel (null = back to the settings file). Returns the ID before and after.
+function setChannel(channel) {
+  const before = channelId();
+  load().channelId = channel ? String(channel.id) : null;
+  save();
+  return { before, after: channelId() };
+}
+const savedChannelId = () => load().channelId || null;
+
 // The servers a private-message appeal may belong to: only the server Groovix works in.
 function homeGuild(client, guildId = null) {
   const guilds = require('./home').guilds(client);
@@ -295,7 +352,7 @@ function health(guild) {
   if (!enabled()) return { level: 'warn', text: 'Timeout appeals are switched off (APPEALS=off).' };
   const id = channelId();
   const channel = (id && guild.channels.cache.get(id)) || guild.channels.cache.find(c => c.name === 'security-log') || null;
-  if (!channel) return { level: 'warn', text: id ? 'The appeals channel was not found. Check APPEALS_CHANNEL_ID.' : 'Timeout appeals go to the security log, which I make with the first entry.' };
+  if (!channel) return { level: 'warn', text: id ? 'The appeals channel was not found. Choose one with `/appeals channel`.' : 'Timeout appeals go to the security log, which I make with the first entry.' };
   const perms = channel.permissionsFor?.(guild.members.me);
   if (perms && !['ViewChannel', 'SendMessages', 'EmbedLinks'].every(p => perms.has(p))) return { level: 'fail', text: `**Appeals** (<#${channel.id}>): I need View Channel, Send Messages and Embed Links there.` };
   const everyone = channel.permissionsFor?.(guild.roles.everyone);
@@ -303,5 +360,5 @@ function health(guild) {
   return { level: 'ok', text: `Timeout appeals are posted in <#${channel.id}> for staff (${open(guild.id).length} waiting).` };
 }
 
-module.exports = { STORE, STATUS, enabled, channelId, weeklyLimit, minLength, load, reset, get, forUser, open, known, noteTimeout, blocked, create, close,
+module.exports = { STORE, STATUS, enabled, channelId, envChannelId, savedChannelId, setChannel, testChannel, seenBy, weeklyLimit, minLength, load, reset, get, forUser, open, known, noteTimeout, blocked, create, close,
   offerPayload, formModal, decideModal, staffPayload, outcomePayload, staffChannel, homeGuild, untilOf, offer, start, submit, askDecision, decide, showHistory, onTimeoutGone, sweep, redraw, health };

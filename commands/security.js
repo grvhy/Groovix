@@ -5,7 +5,7 @@ const limits = require('../utils/defenceSettings');
 const { logModeration } = require('../utils/modlog');
 const { footer } = require('../utils/branding');
 const audit = require('../utils/settingsAudit');
-const AREAS = ['Protection limits', 'Anti-raid', 'Anti-nuke'];
+const AREAS = ['Protection limits', 'Anti-raid', 'Anti-nuke', 'Appeals'];
 const choices = limits.definitions.map(d => ({ name: d.label, value: d.key }));
 const settingOption = s => s.addStringOption(o => o.setName('setting').setDescription('Protection limit').setRequired(true).addChoices(...choices));
 module.exports = {

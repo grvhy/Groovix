@@ -1,6 +1,6 @@
 # Groovix Terms of Service
 
-These terms cover the Groovix Discord bot ("Groovix", "the bot"), version 1.6.8 and later, run by
+These terms cover the Groovix Discord bot ("Groovix", "the bot"), version 1.6.9 and later, run by
 [@grvhy](https://github.com/grvhy). By using Groovix in a Discord server, or by approving it on your
 Discord account, you agree to them.
 

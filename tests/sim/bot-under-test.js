@@ -280,6 +280,8 @@ S.onReady = async (client) => {
       if (!S.registered) S.problem('No slash commands were registered with Discord.');
       if ((S.registeredNames || []).includes('transfer')) S.problem('/transfer is still registered as its own command.');
       if (!(S.registeredNames || []).includes('ticket')) S.problem('/ticket was not registered.');
+      // Every loaded command must reach Discord: one refused command used to stop the whole list (v1.6.9).
+      for (const name of client.commands.keys()) if (!(S.registeredNames || []).includes(name)) S.problem(`/${name} was not registered with Discord.`);
       // the bio belongs to the owner: the bot must never write it. The status is set on start.
       if (S.bioWrites) S.problem(`The bot wrote its bio ${S.bioWrites} time(s). The bio is typed by hand in the Developer Portal and must be left alone.`);
       if (!(S.statuses || []).length) S.problem('No status was set on start.');
@@ -1929,6 +1931,39 @@ S.onReady = async (client) => {
       await settle(list, '/appeals list');
       if (!/Approved: timeout lifted/.test(((list.reply || {}).embeds || [{}])[0].description || '')) S.problem('/appeals list should show the answered appeal for that member.');
       return `private message with the reason, form sent, posted in #${where.name}, hoster refused, moderator approved with a reason: timeout lifted, member told, logged`;
+    });
+
+    await scenario('/appeals channel: a moderator tests the review channel, a channel members can see is refused, a hidden one is saved after a real test post, and the change is logged', async (trail) => {
+      tidy();
+      const A = require('../../utils/appeals');
+      const run = async (who, options, resolved) => { const it = send(2, who, GENERAL, { id: S.snow(), name: 'appeals', type: 1, options: [{ name: 'channel', type: 1, options }], ...(resolved ? { resolved } : {}) }); await settle(it, '/appeals channel'); await idle(300); return it; };
+      const text = it => String((it.reply || {}).content || '');
+      const leftovers = () => [...S.messages.values()].flat().filter(m => m.embeds && m.embeds[0] && m.embeds[0].title === 'Appeal channel test').length;
+      const pick = id => [[{ name: 'channel', type: 7, value: id }, { name: 'reason', type: 3, value: 'Moving appeals' }], { channels: { [id]: { ...S.channels.get(id), permissions: String(ALL) } } }];
+      const before = A.channelId();
+      const nosy = await run(IDS.HOSTER, []);
+      if (/Test passed|Saved/.test(text(nosy))) S.problem('Someone who is not staff could use /appeals channel.');
+      const check = await run(IDS.MOD, []);
+      trail.push(`  /appeals channel → ${text(check).slice(0, 160)}`);
+      if (!/Test passed in <#\d+>: I posted a message with buttons, changed it, removed it\./.test(text(check)) || !check.ephemeral) S.problem(`/appeals channel should test the current channel and answer privately: ${text(check).slice(0, 200)}`);
+      if (leftovers()) S.problem('The appeal channel test message was left behind.');
+      const open = await run(IDS.MOD, ...pick(GENERAL));
+      trail.push(`  channel:#general → ${text(open).slice(0, 160)}`);
+      if (!/Nothing was changed/.test(text(open)) || A.channelId() !== before) S.problem(`A channel every member can see must be refused: ${text(open).slice(0, 200)}`);
+      const hidden = process.env.DETECT_LOG_CHANNEL_ID;
+      const raw = S.channels.get(hidden); const keep = raw.permission_overwrites;
+      raw.permission_overwrites = [{ id: GUILD_ID, type: 0, allow: '0', deny: '1024' }]; S.act('ChannelUpdate', { ...raw }); await idle(200);
+      const saved = await run(IDS.MOD, ...pick(hidden));
+      trail.push(`  channel:#${raw.name} → ${text(saved).slice(0, 200)}`);
+      if (!/\*\*Saved\.\*\*/.test(text(saved)) || A.channelId() !== hidden) S.problem(`A hidden channel that passes the test should be saved: ${text(saved).slice(0, 240)}`);
+      if (leftovers()) S.problem('The appeal channel test message was left behind in the new channel.');
+      if ((await A.staffChannel(client.guilds.cache.get(GUILD_ID))).id !== hidden) S.problem('New appeals would not go to the chosen channel.');
+      const logged = [...S.messages.values()].flat().some(m => m.author.id === BOT_ID && (m.embeds || []).some(x => x.title === 'Appeal review channel changed' && JSON.stringify(x.fields || []).includes('Moving appeals')));
+      if (!logged) S.problem('The appeal channel change and its reason were not logged.');
+      const audit = require('../../utils/settingsAudit').list({ area: 'Appeals' })[0];
+      if (!audit || audit.after !== hidden || audit.by !== IDS.MOD) S.problem('The appeal channel change is missing from the settings audit log.');
+      A.setChannel(null); raw.permission_overwrites = keep; S.act('ChannelUpdate', { ...raw }); await idle(200);
+      return 'hoster refused, current channel tested with a real post, #general refused, hidden channel saved, logged and in the audit log';
     });
 
     await scenario('Server statistics update the five existing counters without changing member roles',async()=>{

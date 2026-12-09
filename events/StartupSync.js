@@ -43,7 +43,8 @@ module.exports = {
           if (!ch) continue;
           await T.refreshCard(ch); done++;
         }
-        return done ? `Refreshed the buttons in ${done} open ticket(s).` : null;
+        const relabelled = await T.relabelClosed(guild);
+        return done || relabelled ? `Refreshed the buttons in ${done} open ticket(s)${relabelled ? ` and ${relabelled} closed ticket(s)` : ''}.` : null;
       });
       await step('Hoster role icons',async()=>{const H=require('../utils/hosterIcons');const result=await H.ensureIcons(guild);await H.ensurePanel(guild);return result.failed.join(' ')||null;});
       await step('Server statistics',()=>require('../utils/serverStats').refresh(guild));

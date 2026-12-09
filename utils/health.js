@@ -368,6 +368,7 @@ function checkFeatures(guild) {
   if (memes.length && !me.permissions.has(P.ModerateMembers)) out.push(item('fail', 'I need Timeout Members to time out a member who posts an explicit picture in Memes.'));
   const guard = G.status(); out.push(item(guard.level, guard.text));
   try { const appeals = require('./appeals').health(guild); out.push(item(appeals.level, appeals.text)); } catch { /* shown without the appeals row */ }
+  try { const sync = require('./commandCheck').health(guild.id); if (sync) out.push(item(sync.level, sync.text)); } catch { /* shown without the command sync row */ }
   const linkMode = (process.env.LINK_GUARD || 'on').trim().toLowerCase();
   out.push(item(linkMode === 'off' ? 'warn' : 'ok', linkMode === 'off' ? 'The link guard is switched off (LINK_GUARD=off).' : linkMode === 'dodgy' ? 'The link guard removes only dangerous links (LINK_GUARD=dodgy).' : 'The link guard removes links posted by members, with a 15 second warning and no timeout.'));
   if (linkMode !== 'off') {

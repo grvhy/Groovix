@@ -133,8 +133,8 @@ async function transfer(interaction, t) {
 async function close(interaction, t) {
   const ch = interaction.channel;
   if (t.closed) return interaction.reply({ content: 'This ticket is already closed.', ...eph });
-  if (!T.isStaff(interaction.member) && t.claimedBy !== interaction.user.id) {
-    return interaction.reply({ content: 'Only staff or the hoster assigned to this ticket can close it.', ...eph });
+  if (!T.isAnyHoster(interaction.member)) {
+    return interaction.reply({ content: 'Only staff and hosters can close a ticket.', ...eph });
   }
   const missing = T.botMissing(interaction.guild, ch, [T.P.ManageChannels, T.P.EmbedLinks]);
   if (missing.length) return interaction.reply({ content: `I need **${T.permNames(missing)}** in this ticket to close it.`, ...eph });
@@ -208,7 +208,7 @@ module.exports = {
 
     const t = T.getTicket(ch.id);
     if (!t) return interaction.reply({ content: 'Use this inside a ticket channel.', ...eph });
-    if (!T.isHosterFor(interaction.member, t.type)) return interaction.reply({ content: 'Only staff and hosters can do that.', ...eph });
+    if (!(['close', 'transcript'].includes(sub) ? T.isAnyHoster(interaction.member) : T.isHosterFor(interaction.member, t.type))) return interaction.reply({ content: 'Only staff and hosters can do that.', ...eph });
 
     if (sub === 'transfer') return transfer(interaction, t);
     if (sub === 'close') return close(interaction, t);

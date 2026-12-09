@@ -117,7 +117,8 @@ client.ws.on('shardError', (error, shardId) => {
 client.on('guildCreate', async (guild) => {
   try {
     const rest = new REST({ version: '10' }).setToken(token);
-    await rest.put(Routes.applicationGuildCommands(clientId || client.user.id, guild.id), { body: home.commandsFor(guild, client.commands.filter(c => c.data.name !== 'ping' && !c.dmOnly).map(c => c.data.toJSON())) });
+    await require('./utils/commandCheck').sync(rest, Routes.applicationGuildCommands(clientId || client.user.id, guild.id),
+      home.commandsFor(guild, client.commands.filter(c => c.data.name !== 'ping' && !c.dmOnly).map(c => c.data.toJSON())), { label: guild.name, key: guild.id });
   } catch (error) { botLog('ERROR', `Could not sync commands to new server: ${error.message}`); }
 });
 
@@ -139,16 +140,15 @@ client.once(Events.ClientReady, async () => {
   const pingCmd = client.commands.get('ping');
   // Commands for a private chat with the bot (/appeal, for timed-out members) are global too: a server never lists them.
   const globalBody = [...(pingCmd ? [pingCmd.data.toJSON()] : []), ...client.commands.filter(c => c.dmOnly).map(c => c.data.toJSON())];
+  // One bad command must not stop the others: utils/commandCheck.js leaves it out, names it here and sends the rest.
   try {
-    await rest.put(Routes.applicationCommands(appId), { body: globalBody });
+    const { sync } = require('./utils/commandCheck');
+    const everywhere = await sync(rest, Routes.applicationCommands(appId), globalBody, { label: 'every server (global commands)', key: 'global' });
+    if (!everywhere.ok) botLog('ERROR', "Check CLIENT_ID in .env matches your bot's Application ID.");
     for (const guild of client.guilds.cache.values()) {
-      try {
-        const body = home.commandsFor(guild, commands);
-        await rest.put(Routes.applicationGuildCommands(appId, guild.id), { body });
-        botLog('INFO', home.isHome(guild) ? `Synced ${body.length + globalBody.length} slash commands to ${guild.name}.` : `${guild.name} is not the home server: left alone (only /recovery is available there).`);
-      } catch (error) {
-        botLog('ERROR', `Could not sync commands to ${guild.name}: ${error.message}`);
-      }
+      const out = await sync(rest, Routes.applicationGuildCommands(appId, guild.id), home.commandsFor(guild, commands), { label: guild.name, key: guild.id });
+      if (!out.ok) continue;
+      botLog('INFO', home.isHome(guild) ? `Synced ${out.sent + everywhere.sent} slash commands to ${guild.name}.` : `${guild.name} is not the home server: left alone (only /recovery is available there).`);
     }
   } catch (error) {
     botLog('ERROR', `Slash command sync failed: ${error.message}. Check CLIENT_ID in .env matches your bot's Application ID.`);

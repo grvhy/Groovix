@@ -67,6 +67,13 @@ function needHoster(interaction, t) {
   return false;
 }
 
+// Closing, reopening and deleting: staff and every hoster role, whatever kind of ticket it is.
+function needCloser(interaction) {
+  if (T.isAnyHoster(interaction.member)) return true;
+  interaction.reply({ content: 'Only staff and hosters can do that.', ...eph }).catch(() => {});
+  return false;
+}
+
 // Runs a /ticket subcommand for somebody who pressed a button or picked from a menu instead of typing it.
 function asCommand(interaction, sub, { user = null, strings = {} } = {}) {
   interaction.options = {
@@ -157,7 +164,7 @@ async function handleButton(interaction) {
       return T.refreshCard(ch);
     }
     case 'close': {
-      if (!T.isHosterFor(interaction.member, t.type)) {
+      if (!T.isAnyHoster(interaction.member)) {
         return interaction.reply({ content: 'Only staff or hosters can close tickets. A team member will close it once you are done.', ...eph });
       }
       if (t.closed) return interaction.reply({ content: 'This ticket is already closed.', ...eph });
@@ -170,7 +177,7 @@ async function handleButton(interaction) {
     case 'cancel':
       return interaction.update({ content: 'Close cancelled.', components: [] });
     case 'confirm': {
-      if (!needHoster(interaction, t)) return;
+      if (!needCloser(interaction)) return;
       const row = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId('tk:reason:completed').setLabel('Order Completed').setStyle(ButtonStyle.Success),
         new ButtonBuilder().setCustomId('tk:reason:noresponse').setLabel('No Response').setStyle(ButtonStyle.Secondary),
@@ -179,26 +186,26 @@ async function handleButton(interaction) {
       return interaction.update({ content: 'Pick a reason for closing:', components: [row] });
     }
     case 'reason': {
-      if (!needHoster(interaction, t)) return;
+      if (!needCloser(interaction)) return;
       if (!T.REASONS[arg]) return;
       await interaction.update({ content: `Closed — ${T.REASONS[arg]}`, components: [] });
       if (arg === 'completed') { T.updateTicket(ch.id, { status: 'completed' }); await T.refreshCard(ch); }
       return T.closeTicket(ch, arg, interaction.user.id);
     }
     case 'transcript': {
-      if (!needHoster(interaction, t)) return;
+      if (!needCloser(interaction)) return;
       await interaction.deferReply(eph);
       const ok = await T.sendTranscript(ch, t, interaction.user.id).catch(() => false);
       return interaction.editReply(ok ? `Transcript sent to <#${T.CFG.transcript()}>.` : 'Could not send the transcript — check the transcript channel ID and my permissions there.');
     }
     case 'reopen': {
-      if (!needHoster(interaction, t)) return;
+      if (!needCloser(interaction)) return;
       if (!t.closed) return interaction.reply({ content: 'This ticket is already open.', ...eph });
       await interaction.deferUpdate();
       return T.reopenTicket(ch, interaction.user.id);
     }
     case 'delete': {
-      if (!needHoster(interaction, t)) return;
+      if (!needCloser(interaction)) return;
       if (!t.closed) return interaction.reply({ content: 'Close the ticket first.', ...eph });
       await interaction.reply({ content: `Deleting ticket for ${label}…` });
       if (!t.transcriptSent) await T.sendTranscript(ch, t, interaction.user.id).catch(() => false);

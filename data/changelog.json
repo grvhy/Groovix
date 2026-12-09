@@ -418,5 +418,19 @@
       "**Commands:** 58 commands: /appeal and /appeals are new.",
       "**Appeal reviews:** New timeout appeals go to Groovix Review Log; an existing APPEALS_CHANNEL_ID setting remains configurable."
     ]
+  },
+  {
+    "version": "1.6.9",
+    "title": "Commands reach Discord again, and a command for the appeal channel",
+    "changes": [
+      "**Fixed:** slash commands were not updating on Old Gen Services (\"Invalid Form Body\" in the console). /giveaway edit listed its colour option twice, and Discord refuses the whole command list for one fault like that.",
+      "**Commands:** every command is now checked against Discord's rules before it is sent. One with a fault is left out and named in the console, and all the others still update.",
+      "**Appeals:** /appeals channel lets staff choose the channel where timeout appeals are reviewed. Groovix first posts a test message with buttons there, changes it and removes it, and saves the channel only when that works.",
+      "**Appeals:** /appeals channel with nothing chosen tests the current channel, and a channel that members can see is refused, because appeals are private.",
+      "**Tickets:** every hoster role can close, reopen and delete a ticket, with the button or with /ticket close. Before, /ticket close answered only staff and the hoster who had claimed the ticket.",
+      "**Tickets:** once a ticket is closed, the red button reads Delete, not Close. Tickets already closed get the new button on the next start.",
+      "**Logs:** a change of appeal channel is logged with who, when and why, and appears in /security audit.",
+      "**Health check:** /healthcheck now says whether Discord accepted the commands on the last start."
+    ]
   }
 ]

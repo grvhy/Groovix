@@ -898,3 +898,35 @@ Appeals are saved in `storage/appeals.json` and are part of the backup.
 ### v1.6.8 revision: review channel
 
 Set `APPEALS_CHANNEL_ID=100000000000177000` in your kept `.env`, then restart. This is Groovix Review Log. If the setting is missing or empty, the bot uses this channel by default. An explicit setting is still respected. Keep this channel hidden from ordinary members and allow Groovix View Channel, Send Messages and Embed Links; `/healthcheck` checks this. Existing appeal messages stay where they were posted so their buttons still work.
+
+## v1.6.9: commands reach Discord again, and `/appeals channel`
+
+**The console error.** `Could not sync commands to Old Gen Services: Invalid Form Body` meant Discord refused the whole
+command list, so no new or changed command reached the server. The fault was in `/giveaway edit`: its `colour` option
+was listed twice, which Discord does not allow. That is fixed. Upload v1.6.9, keep `.env` and `storage`, restart, and
+the console should say `Synced 58 slash commands to Old Gen Services.`
+
+From now on every command is checked against Discord's rules before the list is sent. A command with a fault is left
+out, the console names it and says why (`Slash command /name was left out of the sync ...`), and every other command
+still updates. `/healthcheck` shows whether Discord accepted the commands on the last start.
+
+**`/appeals channel`** (Owner, Co-Owner, Admin and Moderator):
+
+- `/appeals channel` with nothing chosen tests the current appeal channel.
+- `/appeals channel channel:#name` tests that channel and saves it when the test passes. An optional `reason` is logged.
+- `/appeals channel reset:True` goes back to the channel named by `APPEALS_CHANNEL_ID`.
+
+The test is real: Groovix checks View Channel, Send Messages, Embed Links and Read Message History, posts a message
+with Approve, Deny and History buttons, changes it, and removes it. A channel is not saved when the test fails or when
+members can see the channel, because appeals hold what members wrote in private. The channel chosen in Discord wins
+over `APPEALS_CHANNEL_ID`, is kept in `storage/appeals.json`, and the change is logged and listed in `/security audit`.
+Appeals already waiting stay in the channel where they were posted.
+
+**Tickets.** Every hoster role (Old Gen and Next Gen) can close, reopen and delete any ticket, with the buttons or
+with `/ticket close`. Before, `/ticket close` answered only staff and the hoster who had claimed the ticket, and the
+buttons answered only hosters of that ticket's own kind. Once a ticket is closed its buttons read Transcript, Open and
+**Delete**; tickets closed earlier get the new button on the next start.
+
+**Other console lines.** `Recovery: the saved layout was rebuilt in another server ...` is printed once, on the start
+that puts the settings back on Old Gen Services; it is the v1.6.8 fix doing its work. The `npm warn deprecated` and
+`install-scripts` lines come from the packages Wispbyte installs on every start and can be ignored.

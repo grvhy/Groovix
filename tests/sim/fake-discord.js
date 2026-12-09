@@ -736,6 +736,8 @@ const putCommands = (req) => {
   if (body.length > 100) fail(`Discord allows 100 slash commands, got ${body.length}`);
   const names = new Set();
   for (const c of body) { if (names.has(c.name)) fail(`Slash command /${c.name} is registered twice`); names.add(c.name); }
+  // Discord's own rules for a command (a doubled option name, a long description...): the whole list is refused.
+  for (const c of body) { const found = require('../../utils/commandCheck').problems(c); if (found.length) { problem(`Discord would refuse the command list: ${found[0]}`); fail(`Invalid Form Body: ${found[0]}`); } }
   S.registered = (S.registered || 0) + body.length;
   S.registeredNames = [...new Set([...(S.registeredNames || []), ...body.map(c => c.name)])];
   return body.map(c => ({ ...c, id: snow(), application_id: BOT_ID, version: snow() }));
