@@ -10,9 +10,9 @@ const { PermissionsBitField, ChannelType } = require('discord.js');
 
 const P = PermissionsBitField.Flags;
 const env = (key, fallback = '') => (process.env[key] || fallback).trim();
-const picRoleId = () => env('PIC_PERMS_ROLE_ID', '100000000000073000');
-const cmdRoleId = () => env('CMD_ROLE_ID', '100000000000074000');
-const memberRoleId = () => env('MEMBER_ROLE_ID', '100000000000042000');
+const picRoleId = () => env('PIC_PERMS_ROLE_ID', '100000000000075000');
+const cmdRoleId = () => env('CMD_ROLE_ID', '100000000000076000');
+const memberRoleId = () => env('MEMBER_ROLE_ID', '100000000000043000');
 const auto = () => env('PERK_ROLES_AUTO', 'on').toLowerCase() !== 'off';
 // CMD_ROLE_ONLY=on: plain members need the /cmd role to use the "All Users" commands (off: every member may).
 const cmdOnly = () => env('CMD_ROLE_ONLY', 'off').toLowerCase() === 'on';
@@ -101,6 +101,12 @@ function health(guild) {
       const pictures = blocked.filter(ch => effective(guild, ch, role.id).has(P.AttachFiles));
       if (pictures.length) out.push({ level: 'warn', text: `**${role.name}** holders may post pictures but not GIFs in ${names(pictures)}: **Embed Links** is off for them there. I switch it on at the next start when I have Manage Permissions in the channel.` });
     }
+  }
+  for (const [label, key, fallback] of [['Nitro Booster', 'NITRO_BOOSTER_ROLE_ID', '100000000000066000'], ['Temp Nitro Booster', 'TEMP_NITRO_BOOSTER_ROLE_ID', '100000000000174000']]) {
+    const id = env(key, fallback);
+    if (!id) continue;
+    const role = guild.roles.cache.get(id);
+    out.push(role ? { level: 'ok', text: `**${label}** role found: **${role.name}**.` } : { level: 'warn', text: `**${label}** role \`${id}\` (${key}) is not in this server.` });
   }
   if (cmdOnly()) out.push({ level: 'ok', text: 'CMD_ROLE_ONLY is on: members need the **/cmd** role to use the All Users commands.' });
   return out;

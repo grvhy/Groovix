@@ -7,7 +7,7 @@ module.exports = {
   name: Events.ClientReady,
   once: true,
   async execute(client) {
-    for (const guild of client.guilds.cache.values()) {
+    for (const guild of require('../utils/home').guilds(client)) {
       const note = await ensurePanel(guild).catch(error => `Could not post the verification message: ${error.message}`);
       botLog('INFO', `[${guild.name}] ${note}`);
     }

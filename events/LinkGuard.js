@@ -35,8 +35,12 @@ const mode = () => { const v = (process.env.LINK_GUARD || 'on').trim().toLowerCa
 // Invites to other servers that members may post: codes or whole links, comma separated.
 const allowedInvites = () => list('LINK_ALLOWED_INVITES').map(x => x.replace(/^(?:https?:\/\/)?(?:www\.)?(?:discord(?:app)?\.com\/invite|discord\.gg)\//, '').replace(/[/?#].*$/, '')).filter(Boolean);
 const allowedHosts = () => [...ALLOWED, ...list('LINK_ALLOWED_DOMAINS')];
-// Roles that may post links: staff and hosters, plus LINK_EXEMPT_ROLE_IDS.
-const exemptRoles = () => new Set([...list('STAFF_ROLE_IDS'), ...list('HOSTER_ROLE_ID'), ...list('OLD_GEN_HOSTER_ROLE_ID'), ...list('NEXT_GEN_HOSTER_ROLE_ID'), ...list('LINK_EXEMPT_ROLE_IDS')]);
+// Roles that may post links: staff and hosters, the Pic Perms role (unless PIC_PERMS_LINKS=off), plus LINK_EXEMPT_ROLE_IDS.
+const picPermsLinks = () => (process.env.PIC_PERMS_LINKS || 'on').trim().toLowerCase() !== 'off';
+const exemptRoles = () => new Set([...list('STAFF_ROLE_IDS'), ...list('HOSTER_ROLE_ID'), ...list('OLD_GEN_HOSTER_ROLE_ID'), ...list('NEXT_GEN_HOSTER_ROLE_ID'), ...list('LINK_EXEMPT_ROLE_IDS'),
+  ...(picPermsLinks() ? [require('../utils/perks').picRoleId()].filter(Boolean) : [])]);
+// Single people who may post links (LINK_EXEMPT_USER_IDS). Scams and trap links are still removed for them.
+const exemptUsers = () => new Set(list('LINK_EXEMPT_USER_IDS'));
 function exemptChannel(message) {
   const ids = list('LINK_EXEMPT_CHANNEL_IDS');
   const ch = message.channel;
@@ -44,6 +48,9 @@ function exemptChannel(message) {
   try { if (require('../utils/tickets').getTicket(message.channelId)) return true; } catch { /* no ticket data */ }
   return false;
 }
+
+// Ordinary links are allowed for this member: an exempt role (Pic Perms included) or their own ID on the list.
+const mayPostLinks = member => { const roles = exemptRoles(); return member.roles.cache.some(r => roles.has(r.id)) || exemptUsers().has(member.id); };
 
 const onList = (host, list) => list.some(d => host === d || host.endsWith('.' + d));
 
@@ -95,8 +102,7 @@ async function check(message) {
   if (dodgy && !/invite/i.test(dodgy)) { await Threats.punishScam(message, member, dodgy); return; }
   let problem = dodgy;
   if (!problem && mode() === 'on') {
-    const roles = exemptRoles();
-    if (member.roles.cache.some(r => roles.has(r.id)) || exemptChannel(message)) return;
+    if (mayPostLinks(member) || exemptChannel(message)) return;
     problem = findLink(message);
   }
   if (!problem) return;
@@ -125,5 +131,5 @@ async function check(message) {
 module.exports = {
   name: Events.MessageCreate,
   async execute(message) { await check(message).catch(() => {}); },
-  check, findProblem, findLink, WARNING_MS,
+  check, findProblem, findLink, mayPostLinks, WARNING_MS,
 };

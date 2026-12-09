@@ -11,11 +11,12 @@ module.exports = {
   name: Events.ClientReady,
   once: true,
   async execute(client) {
-    for (const guild of client.guilds.cache.values()) {
+    for (const guild of require('../utils/home').guilds(client)) {
       const step = async (label, job) => {
         try { const note = await job(); if (note) botLog('INFO', `[${guild.name}] ${note}`); }
         catch (error) { botLog('WARN', `[${guild.name}] ${label} skipped: ${error.message}`); }
       };
+      await step('Update defaults', () => require('../utils/protect').applyUpdateDefaults(guild.id).join(' ') || null);
       await step('Ticket number check', async () => {
         const carried = require('../utils/tickets').carryOver(guild.id);
         const raised = await require('../utils/tickets').reconcileCounters(guild);

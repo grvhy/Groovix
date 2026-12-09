@@ -12,7 +12,7 @@ async function redraw(client) {
   if (busy || !Levels.enabled() || !Levels.takeBoardDirty()) return false;
   busy = true;
   try {
-    for (const guild of client.guilds.cache.values()) {
+    for (const guild of require('../utils/home').guilds(client)) {
       if (!guild.channels.cache.has(Levels.leaderboardChannelId())) continue;
       try { await require('../utils/levelPanels').ensureLeaderboard(guild, { onlyIfPosted: true }); Levels.boardDrawn(); }
       catch (error) {

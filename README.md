@@ -1,6 +1,6 @@
 # Groovix | by grvhy
 
-![version](https://img.shields.io/badge/version-1.6.6-5865F2) ![node](https://img.shields.io/badge/node-%E2%89%A520.12-339933) ![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2) ![license](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey) [![Tests](https://github.com/grvhy/Groovix/actions/workflows/tests.yml/badge.svg)](https://github.com/grvhy/Groovix/actions/workflows/tests.yml)
+![version](https://img.shields.io/badge/version-1.6.7-5865F2) ![node](https://img.shields.io/badge/node-%E2%89%A520.12-339933) ![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2) ![license](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey) [![Tests](https://github.com/grvhy/Groovix/actions/workflows/tests.yml/badge.svg)](https://github.com/grvhy/Groovix/actions/workflows/tests.yml)
 
 **Groovix** is an all-in-one Discord bot built for the **Old Gen / Next Gen Services** community: tickets, vouches, verification, levels, self roles, giveaways, polls, server logs and strong protection against raids, nukes and spam bots. It remembers everything it counts, repairs itself on start, and never needs its code edited to change a setting.
 
@@ -44,6 +44,7 @@
 
 ### Protection
 - **Anti-raid:** join-rate limits, account-age checks and automatic lockdown.
+- **Settings audit log:** `/security audit` shows who changed a protection setting, when, and the value before and after.
 - **Anti-spam:** message, repeat and mention limits with timeouts.
 - **Anti-nuke:** watches mass channel, role and ban actions, quarantines the account and tries to restore what was removed.
 - **Groovix Shield spam trap:** anyone who writes in the trap channel is banned permanently, with a live "Trapped" counter.
@@ -63,7 +64,7 @@
 ### Community tools
 - **Giveaways:** preview before posting, start, edit, end, reroll, cancel and list, with restart-safe timers and a host footer.
 - **Polls:** timed polls with saved votes, colour choices and results.
-- **Webhooks and embeds:** `/webhook` and `/embedcreator` with a preview before publishing.
+- **Webhooks and embeds:** `/webhook` and `/embedcreator` with a preview before publishing; GIF avatars and pictures, button colours and emojis from any server.
 - **Rules:** a clean rules message that admins edit from Discord.
 - `/say` with custom emojis, including emojis from other servers.
 
@@ -72,12 +73,13 @@
 - Rotating status lines with live numbers and alerts for raids, giveaways ending soon and ticket rushes.
 - Every message footer uses the bot's current avatar; change the avatar and kept messages are redrawn.
 - An updates feed that posts each new version once.
+- One home server: in any other server the bot sits in (a backup server), it does nothing but offer `/recovery`.
 
 ## Commands
 
-57 slash commands, each with its own subcommands:
+56 slash commands, each with its own subcommands:
 
-`/antinuke` `/antiraid` `/autorole` `/ban` `/banner` `/cmdreload` `/commands` `/counts` `/detect` `/embedcreator` `/embedextract` `/errortest` `/giveaway` `/hackban` `/healthcheck` `/honeypot` `/inchannel` `/incidents` `/info` `/inrole` `/kick` `/kickrole` `/leveladmin` `/levels` `/levelslb` `/lockdown` `/logs` `/modhistory` `/mute` `/notice` `/ping` `/poll` `/purge` `/rank` `/recovery` `/resourceusage` `/rules` `/say` `/security` `/selfroles` `/serverinfo` `/setvouchcount` `/slowmode` `/ticket` `/timeout` `/unban` `/unlock` `/unmute` `/untimeout` `/userinfo` `/verify` `/vouch` `/vouchlb` `/vouchscan` `/warn` `/warns` `/webhook`
+`/antinuke` `/antiraid` `/autorole` `/ban` `/banner` `/cmdreload` `/commands` `/counts` `/detect` `/embedcreator` `/embedextract` `/giveaway` `/hackban` `/healthcheck` `/honeypot` `/inchannel` `/incidents` `/info` `/inrole` `/kick` `/kickrole` `/leveladmin` `/levels` `/levelslb` `/lockdown` `/logs` `/modhistory` `/mute` `/notice` `/ping` `/poll` `/purge` `/rank` `/recovery` `/resourceusage` `/rules` `/say` `/security` `/selfroles` `/serverinfo` `/setvouchcount` `/slowmode` `/ticket` `/timeout` `/unban` `/unlock` `/unmute` `/untimeout` `/userinfo` `/verify` `/vouch` `/vouchlb` `/vouchscan` `/warn` `/warns` `/webhook`
 
 Run `/commands` in Discord for the full list at your permission level.
 
@@ -158,7 +160,7 @@ Both run without a bot token and without touching a real server. GitHub Actions 
 
 ## Updating
 
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each version. The current version is **v1.6.6**.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version. The current version is **v1.6.7**.
 
 ## Privacy of this repository
 

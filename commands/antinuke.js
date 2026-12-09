@@ -55,6 +55,9 @@ module.exports = {
       const changes = Object.keys(SETTINGS).filter(name => String(before[name]) !== String(after[name]))
         .map(name => `**${SETTINGS[name].label}:** ${SETTINGS[name].show(before[name])} → ${SETTINGS[name].show(after[name])}`);
       if (!changes.length) return interaction.reply({ content: 'Nothing changed: those are already the current settings.', ...eph });
+      for (const name of Object.keys(SETTINGS).filter(n => String(before[n]) !== String(after[n]))) {
+        require('../utils/settingsAudit').record({ guildId: guild.id, by: me.id, byName: me.tag, area: 'Anti-nuke', key: SETTINGS[name].key, label: SETTINGS[name].label, before: SETTINGS[name].show(before[name]), after: SETTINGS[name].show(after[name]), reason: sub === 'reset' ? 'Reset to the .env value' : null });
+      }
       await note(sub === 'set' ? 'Anti-nuke settings changed' : 'Anti-nuke settings reset', changes);
       return interaction.reply({ content: `✅ ${sub === 'set' ? 'Saved' : 'Reset'}. This takes effect straight away and stays after a restart.\n${changes.join('\n')}`, ...eph });
     }

@@ -48,9 +48,9 @@ function checkRoles(guild) {
   const top = me.roles.highest;
   const out = [];
   const need = [
-    ['Member', env('MEMBER_ROLE_ID', '100000000000042000'), 'MEMBER_ROLE_ID'],
-    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000059000'), 'UNVERIFIED_ROLE_ID'],
-    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000069000'), 'TICKET_BLACKLIST_ROLE_ID'],
+    ['Member', env('MEMBER_ROLE_ID', '100000000000043000'), 'MEMBER_ROLE_ID'],
+    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000060000'), 'UNVERIFIED_ROLE_ID'],
+    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000071000'), 'TICKET_BLACKLIST_ROLE_ID'],
   ];
   for (const [label, id, key] of need) {
     const role = guild.roles.cache.get(id);
@@ -77,10 +77,10 @@ const canSee = (channel, role) => !!channel.permissionsFor(role)?.has(P.ViewChan
 function checkVerification(guild) {
   const out = [];
   const me = guild.members.me;
-  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000058000'));
-  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000060000'));
-  const member = guild.roles.cache.get(env('MEMBER_ROLE_ID', '100000000000042000'));
-  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000059000'));
+  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000059000'));
+  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000061000'));
+  const member = guild.roles.cache.get(env('MEMBER_ROLE_ID', '100000000000043000'));
+  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000060000'));
 
   if (!category || category.type !== ChannelType.GuildCategory) out.push(item('fail', 'The verification category was not found. Check VERIFY_CATEGORY_ID.'));
   else out.push(item('ok', `Verification category: **${category.name}**.`));
@@ -115,15 +115,15 @@ function channelList() {
   const send = [P.ViewChannel, P.SendMessages, P.EmbedLinks];
   const T = require('./tickets').CFG;
   return [
-    ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000041000'), 'WELCOME_CHANNEL_ID', send, true],
-    ['Exit', env('EXIT_CHANNEL_ID', '100000000000049000'), 'EXIT_CHANNEL_ID', send, true],
-    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000102000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
+    ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000042000'), 'WELCOME_CHANNEL_ID', send, true],
+    ['Exit', env('EXIT_CHANNEL_ID', '100000000000050000'), 'EXIT_CHANNEL_ID', send, true],
+    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000104000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
     ['Vouches', T.vouch(), 'VOUCH_CHANNEL_ID', [...send, P.ReadMessageHistory, P.ManageMessages], true],
     ['Ticket category', T.category(), 'TICKET_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Ticket transcripts', T.transcript(), 'TICKET_TRANSCRIPT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory], true],
     ['Ticket log', T.log(), 'TICKET_LOG_CHANNEL_ID', send, false],
     ['Giveaway log', require('./giveaways').logChannelId(), 'GIVEAWAY_LOG_CHANNEL_ID', send, false],
-    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000061000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
+    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000062000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Server boosts', require('./boosts').channelId(), 'BOOSTER_CHANNEL_ID', send, false],
     ['Server invite', require('./invite').channelId(), 'INVITE_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
     ['Server rules', require('./rules').channelId(), 'RULES_CHANNEL_ID', [...send, P.ReadMessageHistory], true],

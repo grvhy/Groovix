@@ -27,7 +27,7 @@ function antiRaid(guild) {
   if (raidActive(guild.id)) out.push(item('warn', `**Raid mode is ON** until <t:${Math.floor(raidEndsAt(guild.id) / 1000)}:t>: new joins are removed and verification is paused. \`/antiraid off\` ends it.`));
   else out.push(item('ok', 'Raid mode is off (the server is calm).'));
   if (CFG.raidJoins() === 0) out.push(item('fail', 'The join limit is **0**, so raid mode never switches on by itself. Set one with `/antiraid set join_limit:8`.'));
-  else if (CFG.raidJoins() > 20 || CFG.raidSeconds() < 3) out.push(item('warn', `Raid mode needs **${CFG.raidJoins()} joins in ${CFG.raidSeconds()}s**, which a real raid may never reach. 8 joins in 10 seconds is a safe setting.`));
+  else if (CFG.raidJoins() > 20 || CFG.raidSeconds() < 3) out.push(item('warn', `Raid mode needs **${CFG.raidJoins()} joins in ${CFG.raidSeconds()}s**, which a real raid may never reach. 18 joins in 10 seconds is the usual setting.`));
   else out.push(item('ok', `Raid mode switches on at **${CFG.raidJoins()} joins in ${CFG.raidSeconds()} seconds** and stays on for **${CFG.raidMinutes()} minutes**.`));
   const need = CFG.raidAction() === 'ban' ? [P.BanMembers, 'Ban Members'] : [P.KickMembers, 'Kick Members'];
   if (me.permissions.has(need[0])) out.push(item('ok', `Accounts caught in a raid are **${CFG.raidAction() === 'ban' ? 'banned' : 'kicked'}**.`));
@@ -101,7 +101,7 @@ function logChannels(guild) {
   let backup = null;
   try {
     const B = require('./backup');
-    const id = env('BACKUP_CHANNEL_ID', '100000000000146000');
+    const id = env('BACKUP_CHANNEL_ID', '100000000000148000');
     backup = guild.channels.cache.get(id) || guild.channels.cache.find(c => c.name === B.CHANNEL_NAME) || null;
   } catch { /* reported below */ }
   if (!backup) out.push(item('warn', 'The backup channel was not found, so saved counts and settings are not copied anywhere.'));
@@ -124,7 +124,7 @@ function staff(guild) {
   });
   const known = new Set([...staffIds, guild.id]);
   // Everyone, Member and Unverified must hold nothing dangerous.
-  const open = [['@everyone', guild.id], ['Member', env('MEMBER_ROLE_ID', '100000000000042000')], ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000059000')]];
+  const open = [['@everyone', guild.id], ['Member', env('MEMBER_ROLE_ID', '100000000000043000')], ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000060000')]];
   const clean = [];
   for (const [label, id] of open) {
     const role = guild.roles.cache.get(id);

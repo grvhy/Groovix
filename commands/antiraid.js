@@ -57,6 +57,9 @@ module.exports = {
       const changes = Object.keys(SETTINGS).filter(name => String(before[name]) !== String(after[name]))
         .map(name => `**${SETTINGS[name].label}:** ${SETTINGS[name].show(before[name])} → ${SETTINGS[name].show(after[name])}`);
       if (!changes.length) return interaction.reply({ content: 'Nothing changed: those are already the current settings.', ...eph });
+      for (const name of Object.keys(SETTINGS).filter(n => String(before[n]) !== String(after[n]))) {
+        require('../utils/settingsAudit').record({ guildId: guild.id, by: interaction.user.id, byName: interaction.user.tag, area: 'Anti-raid', key: SETTINGS[name].key, label: SETTINGS[name].label, before: SETTINGS[name].show(before[name]), after: SETTINGS[name].show(after[name]), reason: sub === 'reset' ? 'Reset to the .env value' : null });
+      }
       await logIncident(guild, 'settings', new EmbedBuilder().setColor(0x5865f2)
         .setTitle(sub === 'set' ? 'Anti-raid settings changed' : 'Anti-raid settings reset')
         .setDescription(changes.join('\n')).addFields({ name: 'By', value: `<@${interaction.user.id}>` }).setTimestamp(), { by: interaction.user.id });

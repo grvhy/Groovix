@@ -84,7 +84,7 @@ The bot's profile shows a rotating line. See "Status and bio (v1.5.7)" below.
   Edit those files to change the wording. The place in the list is saved in `storage/greetings.json`.
 
 **Anti-raid**
-- 8 joins in 10 seconds switches raid mode on for 10 minutes: the accounts in that wave and anyone who joins
+- 18 joins in 10 seconds switches raid mode on for 10 minutes: the accounts in that wave and anyone who joins
   while it is on are kicked (or banned with `ANTIRAID_ACTION=ban`), verification is paused, and no welcome or
   goodbye messages are posted for them. `/antiraid on`, `/antiraid off` and `/antiraid status` control it by hand.
 - Spam: 6 messages in 5 seconds, the same message 4 times, or 6+ pings in one message deletes the messages and
@@ -160,7 +160,7 @@ How it works:
   From then on they stay.
 
 **Groovix Shield spam trap**
-- Channel `100000000000102000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+- Channel `100000000000104000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
   with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
 - Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
   posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
@@ -231,7 +231,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000144000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000146000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -273,7 +273,7 @@ Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
 ## v1.5.3: server rules message
 
-- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000048000` from `.env.example` to your
+- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000049000` from `.env.example` to your
   existing `.env`; if you leave it out, the bot still uses that channel by default.
 - On start, Groovix keeps one clean rules message in the rules channel. It contains two matching embeds so all
   twelve rules and the reminder fit Discord's limits. Ticket and vouch channel names are clickable.
@@ -597,7 +597,7 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   Server Members Intent and Manage Channels. Names update within six minutes; unchanged names are not edited.
   Disable the old statistics bot's renaming so the two bots do not fight over channel names.
 - **Levels** uses all 100 distinct lines already included in v1.6.1, saving its place through restarts. New
-  announcements go to `100000000000164000`; Rankings `100000000000103000` is import history, not a destination.
+  announcements go to `100000000000166000`; Rankings `100000000000105000` is import history, not a destination.
   A legacy `.env` pointing announcements at that history channel is corrected without moving any role members.
   If introducing Groovix levels, run `/leveladmin import` and confirm its preview to carry Arcane progress across;
   the import only raises progress and does not change members' level roles. New messages are posted on an actual
@@ -631,9 +631,9 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   user without Manage Messages still needs a Discord command-permission override to see `/giveaway`; the bot cannot
   change that through its bot token. The health report no longer sends hosters to Integrations.
 
-**Hoster icons:** startup applies Cipher to role `100000000000090000`, xbG to `100000000000091000`,
-and the xbls emoji to XBLX role `100000000000092000`. A read-only Hoster Roles message is kept in
-`100000000000086000`; it does not grant hoster access. Existing role members, permissions, names and colours
+**Hoster icons:** startup applies Cipher to role `100000000000092000`, xbG to `100000000000093000`,
+and the xbls emoji to XBLX role `100000000000094000`. A read-only Hoster Roles message is kept in
+`100000000000088000`; it does not grant hoster access. Existing role members, permissions, names and colours
 stay unchanged. Groovix needs Manage Roles and must sit above these roles; custom role icons require Discord
 role-icon support. If unavailable, the emojis still appear in the message and `/healthcheck` explains why.
 Messages owned by another bot are left alone.
@@ -769,7 +769,7 @@ setting has the right value built in. The lines are in `.env.example` if you wan
 and is never a condition, whatever `VERIFY_APPROVAL` says in an older `.env`. The bot now answers Discord before it
 changes roles, so a slow moment can no longer end in "This interaction failed".
 
-**Threat Defence (`THREAT_DEFENCE_CHANNEL_ID`, `100000000000171000`).** Every harmful attempt is logged there:
+**Threat Defence (`THREAT_DEFENCE_CHANNEL_ID`, `100000000000173000`).** Every harmful attempt is logged there:
 anti-nuke, anti-raid, anti-spam, scams, removed links, explicit pictures and the spam trap. Each entry has the bot's
 avatar and `Groovix | Server Defence #012 | time`. An overview message sits in the channel (`/notice post` puts it
 back if it is deleted). Staff actions (`/ban`, `/timeout`, `/warn` and the rest) stay in the security log. The bot
@@ -809,7 +809,7 @@ still has `LEVELS_CHANNEL_ID` needs no change. The kept leaderboard message no l
 first start every reaction in the server's history is counted once in the background for the Reactions board
 (`LEVELS_REACTION_HISTORY`).
 
-**emoji.gg.** The role in `EMOJI_MANAGER_ROLE_IDS` (`100000000000093000`) can add, copy, rename, delete and back up
+**emoji.gg.** The role in `EMOJI_MANAGER_ROLE_IDS` (`100000000000095000`) can add, copy, rename, delete and back up
 emojis and stickers without setting off anti-nuke. Anything else that role does is still watched.
 
 **Updates feed.** Every line starts with its section in bold; the posts from v1.6.2 on are reposted that way.
@@ -819,5 +819,47 @@ emojis and stickers without setting off anti-nuke. Anything else that role does 
 Administrators (including the owner/operator) use `/security limits` to see every current limit, `/security set setting value reason` to change one and `/security reset setting reason` to remove its override. Choices include link warning count/window, timeout durations, the scam strike for longer timeouts (`SCAM_REPEAT_AT`), ban strike and strike expiry, picture timeouts, cross-post limits and formal warnings. Minutes are labelled; Discord's maximum timeout is 40,320 minutes (28 days). A repeat scam timeout may not be shorter than the first. Zero disables a ban/timeout threshold only where labelled. Every change is logged, applies immediately and survives restarts in backed-up `settings.json`. Spam-trap permanent bans and staff link exemptions are unchanged.
 
 `/modhistory user [event] [from] [to]` is for Owner, Co-Owner, Admin and Moderator. It shows warnings, removed messages, timeouts and bans (also kicks and reversals), newest first, with actor, timestamp, reason, duration and incident ID where recorded. Buttons are private, limited to the requester, recheck staff access and expire after ten minutes. Banned/former members do not need to be present. History uses the existing retained incidents, warnings and member log journal; it cannot recover unobserved or pruned records. Automatic removal records show only confirmed successful actions; deleted message content is not copied into backups. Older combined records are read from their original action fields.
+
+## v1.6.7: settings audit log, webhook upgrades and a home server
+
+**Settings audit log.** `/security audit [user] [area] [page]` (Administrators) lists every change to a protection
+setting, newest first: who changed it, when, the value before and after, and the reason. It covers `/security set`
+and `reset`, `/antiraid set` and `reset`, `/antinuke set` and `reset`, and changes the bot makes itself during an
+update. The log is saved in `storage/settingsaudit.json` and is part of the backup.
+
+**Anti-raid.** Raid mode switches on at **18 joins in 10 seconds** (it was 8). Because your own `.env` is kept
+when you update, the bot raises an old `8` to `18` once on the first start and writes that in the audit log. Any
+other value you chose is left alone. Change it any time with `/antiraid set join_limit`.
+
+**Home server (`GUILD_ID`, `100000000000040000`).** Groovix works in Old Gen Services only. In any other server it is
+in, such as the backup server, it does nothing: no command sync, no panels, no log channels, no reaction to anything
+that happens there. Only `/recovery` is available there. If the home server is ever lost, every server counts as home,
+so a rebuilt server works straight away.
+
+**Backup server invite.** No longer a line in `.env`. Delete `BACKUP_INVITE_URL=...` from your `.env`; the link is
+built in and can be replaced with `/recovery backup`.
+
+**Commands.** 56 commands are loaded and 56 are reported. The empty test file that made the count look higher is gone.
+
+**Server logs.** An emoji that is added shows in its entry as the emoji itself and as its GIF, so an animated one
+moves. The entry says Animated or Still.
+
+**Message logs.** When Discord does not name who deleted a message (it only does when someone else deleted it), the
+entry's footer shows the avatar and display name of the member who wrote it, and the sentence says so.
+
+**Links.** Holders of the Pic Perms role may post links (`PIC_PERMS_LINKS=off` stops that). `LINK_EXEMPT_ROLE_IDS`
+takes role IDs, `LINK_EXEMPT_USER_IDS` takes user IDs. Scams, fake Nitro links and IP grabbers are still removed.
+
+**Webhooks.** `/webhook create` and `edit`:
+- `avatar` and `image` take GIF files; `avatar_link` and `image_link` take a pasted link instead (a direct picture
+  or GIF link, or a Tenor or Giphy page). Discord shows "Not a valid value" when something that is not a file is put
+  in a file box, so use the link boxes for links.
+- `button_color`: blue, green, red or grey. Discord only draws link buttons in grey, so a coloured button shows the
+  link privately to whoever presses it. "Link button" keeps the grey button that opens the link at once.
+- `button_emoji` and `headline_emoji`: pick the emoji with Discord's emoji button. An emoji from another server is
+  copied into the bot's own collection so it can be shown.
+
+**Booster roles.** `NITRO_BOOSTER_ROLE_ID` and `TEMP_NITRO_BOOSTER_ROLE_ID` are saved and checked by `/healthcheck`.
+The bot never adds or removes them.
 
 Owner: Discord `groovhy` — https://discord.gg/WKCKvXY4 ; GitHub https://github.com/grvhy/ ; Ko-fi https://ko-fi.com/grvhy . Required licence notices remain in LICENSE.

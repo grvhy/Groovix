@@ -32,7 +32,7 @@ const GROUPS = {
 const SECURITY_HOLDS = ['Anti-Nuke', 'Anti-Raid', 'Anti-Bot', 'Anti-Spam', 'Spam Trap', 'Moderation'];
 
 const enabled = () => (process.env.SERVER_LOGS || 'on').trim().toLowerCase() !== 'off';
-const categoryId = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000061000').trim();
+const categoryId = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000062000').trim();
 const cut = (text, max = 1000) => { const s = String(text ?? ''); return s.length > max ? `${s.slice(0, max - 1)}…` : s; };
 const who = user => (user ? `<@${user.id}> (${user.tag || user.username || 'unknown'})\n\`${user.id}\`` : 'Unknown');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -125,7 +125,8 @@ const actors = new WeakMap();
 //   self     the member's ID when the event is something only they can do themselves (joining, editing their message)
 //   unknown  what to write when nobody can be named; without it: "Discord did not say who <did>."
 const says = new WeakMap();
-const say = (embed, did, { self = null, unknown = null } = {}) => { if (embed && did) says.set(embed, { did: String(did), self, unknown }); return embed; };
+//   face     whose avatar and name the footer shows when nobody is confirmed (the author of a deleted message)
+const say = (embed, did, { self = null, unknown = null, face = null } = {}) => { if (embed && did) says.set(embed, { did: String(did), self, unknown, face }); return embed; };
 function sentence(spec, confirmed) {
   if (!spec || !spec.did) return null;
   const id = confirmed || spec.self;
@@ -161,7 +162,7 @@ async function sign(guild,embed,actor=null,opts=null) {
     const spec=says.get(embed) || (typeof o.say==='string' ? {did:o.say} : o.say && o.say.did ? o.say : null);
     const confirmed=(actor && typeof actor==='object' ? actor.id : actor)||actors.get(embed)||null;
     // With a sentence, the footer never borrows the face of the person the entry is about.
-    const id=confirmed||(spec ? spec.self : actorFrom(embed))||guild.client.user.id;
+    const id=confirmed||(spec ? (spec.self||spec.face) : actorFrom(embed))||guild.client.user.id;
     const line=sentence(spec,confirmed);
     if (line) embed.setDescription(`${line}${embed.data.description ? `\n\n${embed.data.description}` : ''}`.slice(0,4096));
     let person=guild.members?.cache?.get(id) || (actor && typeof actor==='object' ? actor : null) || guild.client.users?.cache?.get(id);
@@ -224,6 +225,10 @@ async function doer(guild, actions, targetId) {
 }
 // `did` finishes the sentence "<who> ...": "deleted the channel #general". When the audit log names nobody the entry
 // says so instead of guessing.
+// An emoji's picture for a log entry. Discord's default link is a still picture even for an animated emoji, so an
+// animated one is linked as its GIF, which plays inside the embed.
+const emojiPicture = emoji => `https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? 'gif' : 'png'}?size=128&quality=lossless`;
+const emojiCode = emoji => `<${emoji.animated ? 'a' : ''}:${emoji.name}:${emoji.id}>`;
 const by = (embed, hit, did = null, options = {}) => { if (did) say(embed, did, options); if (hit && hit.by) { actors.set(embed,hit.by); field(embed, 'By', `<@${hit.by}>`); if (hit.reason) field(embed, 'Reason', hit.reason, false); } return embed; };
 
 // ----- which invite a new member used -----
@@ -336,7 +341,7 @@ const H = {
     const banner = before.banner !== undefined && after.banner !== undefined && (before.banner || null) !== (after.banner || null);
     if (banner) changes.push(`**Banner:** ${after.banner ? 'a new profile banner was set' : 'the profile banner was removed'}`);
     if (!changes.length && !avatar) return null;
-    for (const guild of after.client.guilds.cache.values()) {
+    for (const guild of require('./home').guilds(after.client)) {
       if (!guild.members.cache.has(after.id)) continue;
       const e = entry(AMBER, avatar && !changes.length ? 'Avatar changed' : banner && changes.length === 1 && !avatar ? 'Banner changed' : 'Profile changed', changes.join('\n')).setThumbnail(after.displayAvatarURL({ size: 256 }));
       field(e, 'User', who(after));
@@ -460,7 +465,7 @@ const H = {
         if (kept.extra.length) field(e, 'Also', cut(kept.extra.join(', '), 1000), false);
         const hit = await doer(message.guild, AuditLogEvent.MessageDelete, kept.authorId);
         if (hit && hit.by) { field(e, 'Deleted by', `<@${hit.by}>`); actors.set(e,hit.by); }
-        return post(message.guild, 'messages', 'Message', say(e, `deleted a message by <@${kept.authorId}> in <#${message.channelId}>`, { unknown: deletedUnknown(kept.authorId, message.channelId) }));
+        return post(message.guild, 'messages', 'Message', say(e, `deleted a message by <@${kept.authorId}> in <#${message.channelId}>`, { unknown: deletedUnknown(kept.authorId, message.channelId), face: kept.authorId }));
       }
       // The vouch note is replaced all day: skip that channel.
       if (message.channelId === (process.env.VOUCH_CHANNEL_ID || '').trim()) return null;
@@ -476,7 +481,7 @@ const H = {
     if (message.poll) field(e, 'Poll', message.poll.question?.text || 'A poll', false);
     const hit = await doer(message.guild, AuditLogEvent.MessageDelete, message.author.id);
     if (hit && hit.by) { field(e, 'Deleted by', `<@${hit.by}>`); actors.set(e,hit.by); }
-    return post(message.guild, 'messages', 'Message', say(e, `deleted a message by <@${message.author.id}> in <#${message.channelId}>`, { unknown: deletedUnknown(message.author.id, message.channelId) }));
+    return post(message.guild, 'messages', 'Message', say(e, `deleted a message by <@${message.author.id}> in <#${message.channelId}>`, { unknown: deletedUnknown(message.author.id, message.channelId), face: message.author.id }));
   },
   async [Events.MessageBulkDelete](messages, channel) {
     if (!channel.guild || inLogs(channel)) return null;
@@ -626,8 +631,14 @@ const H = {
     const hit = await doer(after.guild, AuditLogEvent.GuildScheduledEventUpdate, after.id);
     return post(after.guild, 'server', 'Event', by(field(entry(AMBER, '📅 Event changed', changes.join('\n')), 'Event', after.name), hit, `changed the event **${cut(after.name, 80)}**`));
   },
-  async [Events.GuildEmojiCreate](emoji) { const hit = await doer(emoji.guild, AuditLogEvent.EmojiCreate, emoji.id); return post(emoji.guild, 'server', 'Emoji & Sticker', by(field(entry(GREEN, '😀 Emoji added').setThumbnail(emoji.imageURL ? emoji.imageURL() : emoji.url), 'Emoji', `\`:${emoji.name}:\`\n\`${emoji.id}\``), hit, `added the emoji \`:${emoji.name}:\``)); },
-  async [Events.GuildEmojiDelete](emoji) { const hit = await doer(emoji.guild, AuditLogEvent.EmojiDelete, emoji.id); return post(emoji.guild, 'server', 'Emoji & Sticker', by(field(entry(RED, '😶 Emoji removed'), 'Emoji', `\`:${emoji.name}:\`\n\`${emoji.id}\``), hit, `removed the emoji \`:${emoji.name}:\``)); },
+  async [Events.GuildEmojiCreate](emoji) {
+    const hit = await doer(emoji.guild, AuditLogEvent.EmojiCreate, emoji.id);
+    // The emoji itself is drawn in the entry (it moves when it is animated), and the picture uses the GIF file.
+    const e = field(entry(GREEN, '😀 Emoji added').setThumbnail(emojiPicture(emoji)), 'Emoji', `${emojiCode(emoji)} \`:${emoji.name}:\`\n\`${emoji.id}\``);
+    field(e, 'Type', emoji.animated ? 'Animated' : 'Still');
+    return post(emoji.guild, 'server', 'Emoji & Sticker', by(e, hit, `added the ${emoji.animated ? 'animated ' : ''}emoji \`:${emoji.name}:\``));
+  },
+  async [Events.GuildEmojiDelete](emoji) { const hit = await doer(emoji.guild, AuditLogEvent.EmojiDelete, emoji.id); return post(emoji.guild, 'server', 'Emoji & Sticker', by(field(entry(RED, '😶 Emoji removed').setThumbnail(emojiPicture(emoji)), 'Emoji', `\`:${emoji.name}:\`\n\`${emoji.id}\``), hit, `removed the emoji \`:${emoji.name}:\``)); },
   async [Events.GuildEmojiUpdate](before, after) { if (before.name === after.name) return null; const hit = await doer(after.guild, AuditLogEvent.EmojiUpdate, after.id); return post(after.guild, 'server', 'Emoji & Sticker', by(field(entry(AMBER, '😀 Emoji renamed'), 'Emoji', `\`:${before.name}:\` ➜ \`:${after.name}:\``), hit, `renamed the emoji \`:${before.name}:\` to \`:${after.name}:\``)); },
   async [Events.GuildStickerCreate](sticker) { if (!sticker.guild) return null; const hit = await doer(sticker.guild, AuditLogEvent.StickerCreate, sticker.id); return post(sticker.guild, 'server', 'Emoji & Sticker', by(field(entry(GREEN, '🏷️ Sticker added'), 'Sticker', sticker.name), hit, `added the sticker **${cut(sticker.name, 80)}**`)); },
   async [Events.GuildStickerDelete](sticker) { if (!sticker.guild) return null; const hit = await doer(sticker.guild, AuditLogEvent.StickerDelete, sticker.id); return post(sticker.guild, 'server', 'Emoji & Sticker', by(field(entry(RED, '🏷️ Sticker removed'), 'Sticker', sticker.name), hit, `removed the sticker **${cut(sticker.name, 80)}**`)); },

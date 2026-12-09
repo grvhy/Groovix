@@ -450,7 +450,17 @@ async function addMembers(guild, { progress = async () => {}, limit = Infinity, 
 // owner runs the command: a false alarm must never message the whole server.
 const INVITE = /^https:\/\/(discord\.gg\/|discord(app)?\.com\/invite\/)[A-Za-z0-9-]{2,64}$/;
 const validInvite = url => INVITE.test(String(url || '').trim());
-const backupInvite = () => { try { const url = require('./protect').setting('BACKUP_INVITE_URL').trim(); return validInvite(url) ? url : ''; } catch { return ''; } };
+// The owner's backup server invite is the built-in default, so it needs no line in .env. /recovery backup replaces it
+// (or clears it), and that choice is saved and wins.
+const DEFAULT_BACKUP_INVITE = 'https://discord.gg/your-backup-invite';
+const backupInvite = () => {
+  try {
+    const P2 = require('./protect');
+    const saved = P2.loadOverrides().BACKUP_INVITE_URL;
+    const url = (saved !== undefined && saved !== null ? String(saved) : (process.env.BACKUP_INVITE_URL ?? DEFAULT_BACKUP_INVITE)).trim();
+    return validInvite(url) ? url : '';
+  } catch { return ''; }
+};
 function setBackupInvite(url) { const P2 = require('./protect'); if (url) P2.setSetting('BACKUP_INVITE_URL', String(url).trim()); else P2.setSetting('BACKUP_INVITE_URL', ''); }
 const NOTIFY_AGAIN_MS = 24 * 3600000;
 const pauseSetting = () => { const n = Number(env('RECOVERY_NOTIFY_PAUSE_MS', '1200')); return Number.isFinite(n) && n >= 0 ? n : 1200; };

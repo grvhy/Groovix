@@ -44,7 +44,7 @@ installFooterTime();
 
 async function refreshAll(client) {
   const notes = [];
-  for (const guild of client.guilds.cache.values()) {
+  for (const guild of require('./home').guilds(client)) {
     const run = async (label, job) => { try { await job(); notes.push(label); } catch { /* skip what can't be reached */ } };
     await run('verification message', () => require('./verify').ensurePanel(guild));
     await run('spam trap message', () => require('./honeypot').ensurePanel(guild, { onlyIfPosted: true }));
@@ -86,7 +86,7 @@ const currentAvatar = client => client.user.avatar || 'default';
 async function onReady(client) {
   const saved = store.read('branding', () => ({}));
   if (saved.avatar !== currentAvatar(client)) store.write('branding', { ...saved, avatar: currentAvatar(client), changedAt: Date.now() });
-  for (const guild of client.guilds.cache.values()) await require('./tickets').refreshPanels(guild).catch(() => 0);
+  for (const guild of require('./home').guilds(client)) await require('./tickets').refreshPanels(guild).catch(() => 0);
 }
 
 // While running: Discord tells the bot when its own profile changes. A new avatar redraws every kept message.

@@ -11,12 +11,12 @@ const Colors=require('./colors');
 const ACTIVE_COLOR = 0x5865f2; // blurple while it is running
 const ENDED_COLOR = 0x2b2d31; // clear dark slate once it is over
 const E = {
-  gift: '<a:DWC:100000000000121000>',
-  host: '<:pb_user:100000000000158000>',
-  entries: '<:pb_users:100000000000159000>',
-  trophy: '<a:Trophy:100000000000122000>',
-  ended: '<a:midnight_time:100000000000160000>',
-  tick: '<a:greentick:100000000000162000>',
+  gift: '<a:DWC:100000000000123000>',
+  host: '<:pb_user:100000000000160000>',
+  entries: '<:pb_users:100000000000161000>',
+  trophy: '<a:Trophy:100000000000124000>',
+  ended: '<a:midnight_time:100000000000162000>',
+  tick: '<a:greentick:100000000000164000>',
 };
 const MIN_MS = 10 * 1000;
 const MAX_MS = 60 * 86400000;
@@ -24,9 +24,9 @@ const MAX_WINNERS = 20;
 
 const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 // Who may use /giveaway: Owner, Co-Owner, Admin, Moderator and the Giveaways role.
-const roleIds = () => ids(process.env.GIVEAWAY_ROLE_IDS || '100000000000063000,100000000000080000,100000000000054000,100000000000094000,100000000000077000');
-const giveawaysRoleId = () => (process.env.GIVEAWAYS_ROLE_ID || '100000000000077000').trim();
-const logChannelId = () => (process.env.GIVEAWAY_LOG_CHANNEL_ID || '100000000000161000').trim();
+const roleIds = () => ids(process.env.GIVEAWAY_ROLE_IDS || '100000000000064000,100000000000082000,100000000000055000,100000000000096000,100000000000079000');
+const giveawaysRoleId = () => (process.env.GIVEAWAYS_ROLE_ID || '100000000000079000').trim();
+const logChannelId = () => (process.env.GIVEAWAY_LOG_CHANNEL_ID || '100000000000163000').trim();
 function canManage(member) {
   if (!member) return false;
   if (member.id === member.guild?.ownerId) return true;

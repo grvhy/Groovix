@@ -12,6 +12,56 @@ const DEFAULT_NAME = 'Groovix';
 const DEFAULT_COLOR = 0x5865f2;
 const KEEP = 500;
 const IMAGE_FILE = 'image.png';
+// Button colours. Discord draws a button that opens a link in grey only, so a coloured button is a normal button:
+// pressing it shows the link privately to the person who pressed it.
+const BUTTON_STYLES = { blue: ButtonStyle.Primary, grey: ButtonStyle.Secondary, green: ButtonStyle.Success, red: ButtonStyle.Danger };
+const BUTTON_CHOICES = [
+  { name: 'Blue', value: 'blue' }, { name: 'Green', value: 'green' }, { name: 'Red', value: 'red' }, { name: 'Grey', value: 'grey' },
+  { name: 'Link button (grey, opens the link straight away)', value: 'link' },
+];
+const OPEN_ID = 'whb:open';
+// The kind of picture a file really is, read from its first bytes (a GIF must stay a GIF or it stops moving).
+function pictureKind(data) {
+  if (!data || data.length < 12) return null;
+  if (data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47) return 'png';
+  if (data[0] === 0xff && data[1] === 0xd8) return 'jpg';
+  if (data.slice(0, 3).toString('latin1') === 'GIF') return 'gif';
+  if (data.slice(0, 4).toString('latin1') === 'RIFF' && data.slice(8, 12).toString('latin1') === 'WEBP') return 'webp';
+  return null;
+}
+const imageFileFor = data => `image.${pictureKind(data) || 'png'}`;
+// A button emoji from what was typed or picked: a custom emoji code, or one ordinary emoji. null when it is neither.
+function buttonEmoji(text) {
+  const value = String(text || '').trim();
+  if (!value) return null;
+  const custom = /^<(a?):(\w{2,32}):(\d{15,22})>/.exec(value);
+  if (custom) return { id: custom[3], name: custom[2], animated: custom[1] === 'a' };
+  const plain = /^(?:\p{Regional_Indicator}{2}|[\p{Extended_Pictographic}](?:\uFE0F|\u200D[\p{Extended_Pictographic}]|[\u{1F3FB}-\u{1F3FF}])*)/u.exec(value);
+  return plain ? { name: plain[0] } : null;
+}
+// A full https link that does not point at the host itself or a private network.
+function safeLink(text) {
+  let url;
+  try { url = new URL(String(text || '').trim()); } catch { return null; }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+  const host = url.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') || /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) || host.includes(':') || !host.includes('.')) return null;
+  return url.toString();
+}
+// Turns a pasted link into a picture link. A direct picture or GIF link is used as it is; a page from the GIF
+// picker (Tenor, Giphy) or any other page is read for the picture it shows. Returns null when there is none.
+async function pictureLink(text, fetchPage = null) {
+  const url = safeLink(text);
+  if (!url) return null;
+  if (/\.(png|jpe?g|gif|webp)(\?.*)?$/i.test(new URL(url).pathname + new URL(url).search)) return url;
+  try {
+    const get = fetchPage || (async (link) => (await require('axios').get(link, { timeout: 8000, maxContentLength: 1024 * 1024, responseType: 'text', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GroovixBot)' } })).data);
+    const html = String(await get(url) || '');
+    const meta = /<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*content=["']([^"']+)["']/i.exec(html)
+      || /<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image|twitter:image)["']/i.exec(html);
+    return meta ? safeLink(meta[1].replace(/&amp;/g, '&')) : null;
+  } catch { return null; }
+}
 
 const {COLORS,parseColor,colorChoices,drawable}=require('./colors');
 // Lets staff type :emoji_name: in the pop-up form (there is no emoji picker in it). Names are matched against
@@ -70,7 +120,7 @@ async function sendAs(channel, { name = DEFAULT_NAME, avatar = null }, payload) 
   const picture = avatar || avatarPng(channel.client);
   hook = await hook.edit({ name: String(name).slice(0, 80), avatar: picture, reason: 'Groovix webhook message' }).catch(() => hook);
   const message = await hook.send({ ...payload, allowedMentions: payload.allowedMentions || { parse: [] } });
-  const avatarURL = hook.avatar ? `https://cdn.discordapp.com/avatars/${hook.id}/${hook.avatar}.png?size=256` : null;
+  const avatarURL = hook.avatar ? `https://cdn.discordapp.com/avatars/${hook.id}/${hook.avatar}.${String(hook.avatar).startsWith('a_') ? 'gif' : 'png'}?size=256` : null;
   return { message, hook, avatarURL };
 }
 
@@ -95,17 +145,22 @@ function creatorOf(client, record) {
   const member=client.guilds?.cache?.get(record.guildId)?.members?.cache?.get(record.createdBy);
   return look(member,{name:record.creatorName,avatar:record.creatorAvatar});
 }
-function buildPayload(client, record) {
+function buildPayload(client, record, { preview = false } = {}) {
   const embed = new EmbedBuilder().setColor(drawable(record.color ?? DEFAULT_COLOR)).setFooter(personFooter(creatorOf(client,record),FOOTER,client)).setTimestamp(record.createdAt||Date.now());
   // The headline is drawn as a heading inside the text, because Discord shows custom emojis there but not always in titles.
   const head = record.headline ? `## ${record.headline}` : '';
   const body = [head, record.text || ''].filter(Boolean).join('\n').slice(0, 4096);
   if (body) embed.setDescription(body);
-  if (record.image) embed.setImage(`attachment://${IMAGE_FILE}`);
+  if (record.image) embed.setImage(`attachment://${record.imageFile || IMAGE_FILE}`);
   const components = [];
   if (record.buttonLabel && linkOf(record.buttonUrl)) {
-    components.push(new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(String(record.buttonLabel).slice(0, 80)).setURL(linkOf(record.buttonUrl))));
+    const style = BUTTON_STYLES[record.buttonStyle];
+    const button = new ButtonBuilder().setLabel(String(record.buttonLabel).slice(0, 80));
+    // A colour was chosen: a normal button that hands the link to whoever presses it. Otherwise Discord's grey link button.
+    if (style) button.setStyle(style).setCustomId(OPEN_ID).setDisabled(preview); else button.setStyle(ButtonStyle.Link).setURL(linkOf(record.buttonUrl));
+    const emoji = buttonEmoji(record.buttonEmoji);
+    if (emoji) button.setEmoji(emoji);
+    components.push(new ActionRowBuilder().addComponents(button));
   }
   return { embeds: [embed], components };
 }
@@ -139,9 +194,12 @@ function previewPayload(client, draft, id) {
   const unknown = unknownEmojis(draft.headline, draft.text);
   if (unknown.length) lines.push(`⚠️ I couldn't find ${unknown.length === 1 ? 'this emoji' : 'these emojis'}: ${unknown.map(n => `\`${n}\``).join(', ')}. ${unknown.length === 1 ? 'It' : 'They'} will show as plain text.`);
   if (draft.buttonUrl && !draft.buttonLabel) lines.push('⚠️ The button link has no button text, so no button is added.');
+  if (draft.buttonLabel && BUTTON_STYLES[draft.buttonStyle]) lines.push(`**Button:** ${draft.buttonStyle}. Pressing it shows the link privately to that person (Discord only draws link buttons in grey).`);
+  if (draft.buttonEmoji && !buttonEmoji(draft.buttonEmoji)) lines.push('⚠️ I could not read the button emoji, so the button has none.');
+  for (const note of draft.notes || []) lines.push(`⚠️ ${note}`);
   const info = new EmbedBuilder().setColor(color).setDescription(lines.join('\n'))
     .setAuthor({ name: String(draft.name).slice(0, 80), iconURL: draft.avatarUrl || avatarPng(client) });
-  const real = buildPayload(client, { ...draft, image: false });
+  const real = buildPayload(client, { ...draft, image: false }, { preview: true });
   if (draft.imageUrl) real.embeds[0].setImage(draft.imageUrl);
   const controls = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`whp:publish:${id}`).setLabel('Publish').setEmoji('✅').setStyle(ButtonStyle.Success),
@@ -155,8 +213,9 @@ function previewPayload(client, draft, id) {
 async function post(channel, record, { avatar = null, imageData = null, by = null } = {}) {
   record={...record, guildId:channel.guild.id,createdBy:record.createdBy||by,createdAt:record.createdAt||Date.now()};
   const creator=creatorOf(channel.client,record); record.creatorName=creator.name; record.creatorAvatar=creator.avatar;
+  if (imageData) record.imageFile = imageFileFor(imageData);
   const payload = buildPayload(channel.client, { ...record, image: !!imageData });
-  if (imageData) payload.files = [new AttachmentBuilder(imageData, { name: IMAGE_FILE })];
+  if (imageData) payload.files = [new AttachmentBuilder(imageData, { name: record.imageFile })];
   if (record.pingRoleId) Object.assign(payload,require('./mentions').ping(record.pingRoleId,channel.guild.id));
   const { message, hook, avatarURL } = await sendAs(channel, { name: record.name, avatar: avatar || record.avatarURL || null }, payload);
   const saved = {
@@ -173,9 +232,9 @@ async function post(channel, record, { avatar = null, imageData = null, by = nul
 async function update(guild, record, changes, { imageData = null } = {}) {
   const channel = guild.channels.cache.get(record.channelId);
   if (!channel) throw new Error('the channel no longer exists');
-  const next = { ...record, ...changes, image: imageData ? true : record.image };
+  const next = { ...record, ...changes, image: imageData ? true : record.image, ...(imageData ? { imageFile: imageFileFor(imageData) } : {}) };
   const payload = buildPayload(guild.client, next);
-  if (imageData) { payload.files = [new AttachmentBuilder(imageData, { name: IMAGE_FILE })]; payload.attachments = []; }
+  if (imageData) { payload.files = [new AttachmentBuilder(imageData, { name: next.imageFile })]; payload.attachments = []; }
   const hook = await guild.client.fetchWebhook(record.webhookId);
   await hook.editMessage(record.messageId, payload);
   next.updatedAt = Date.now();
@@ -199,7 +258,8 @@ async function refreshAll(guild, { onlyStale = false } = {}) {
     if (onlyStale && record.botAvatar === now && record.footerStyle===2) continue;
     try {
       const hook = await guild.client.fetchWebhook(record.webhookId);
-      await hook.editMessage(record.messageId, { embeds: buildPayload(guild.client, record).embeds });
+      const drawn = buildPayload(guild.client, record);
+      await hook.editMessage(record.messageId, { embeds: drawn.embeds, components: drawn.components });
       remember({ ...record, botAvatar: now,footerStyle:2 });
       done++;
     } catch (error) {
@@ -211,5 +271,5 @@ async function refreshAll(guild, { onlyStale = false } = {}) {
 
 module.exports = {
   FOOTER, DEFAULT_NAME, DEFAULT_COLOR, COLORS, colorChoices, IMAGE_FILE, parseColor, resolveEmojis, list, find, messageIdFrom, cantUse, ownHook, sendAs,
-  buildPayload, previewPayload, unknownEmojis, post, update, remove, refreshAll, linkOf, hold, get, take,
+  buildPayload, previewPayload, unknownEmojis, BUTTON_STYLES, BUTTON_CHOICES, OPEN_ID, pictureKind, imageFileFor, buttonEmoji, safeLink, pictureLink, post, update, remove, refreshAll, linkOf, hold, get, take,
 };

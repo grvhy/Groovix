@@ -17,6 +17,35 @@ async function download(url) {
   return Buffer.from(res.data);
 }
 const hasColor = chosen => chosen.color !== null && chosen.color !== undefined;
+// A picture that will be posted must really be a picture: a web page or a broken link is refused with a clear reason.
+async function picture(url, what) {
+  if (!url) return null;
+  let data;
+  try { data = await download(url); } catch (error) { throw new Error(`the ${what} could not be downloaded (${error.message})`); }
+  if (!W.pictureKind(data)) throw new Error(`the ${what} is not a PNG, JPG, GIF or WebP picture`);
+  return data;
+}
+// Done once, after the form is sent: pasted picture links are turned into picture files' links, and emojis picked
+// from another server are copied into the bot's own collection so they can be drawn (utils/emojis.js).
+async function prepare(guild, held) {
+  const { chosen } = held;
+  if (held.prepared) return;
+  held.prepared = true; held.notes = [];
+  for (const [key, link, what] of [['avatarUrl', chosen.avatarLink, 'avatar'], ['imageUrl', chosen.imageLink, 'picture']]) {
+    if (!link || chosen[key]) continue;
+    const found = await W.pictureLink(link);
+    if (found) chosen[key] = found; else held.notes.push(`I found no picture or GIF at the ${what} link, so it is left out. Use a link that ends in .png, .jpg, .gif or .webp, or attach the file.`);
+  }
+  const Emojis = require('../utils/emojis');
+  for (const key of ['buttonEmoji', 'headlineEmoji']) {
+    if (chosen[key]) chosen[key] = (await Emojis.resolveForSend(chosen[key], guild)).text;
+  }
+}
+// The button colour and emoji: what was picked in the command, otherwise what the message already has.
+const buttonLook = (chosen, record = {}) => ({
+  buttonStyle: chosen.buttonStyle ? (chosen.buttonStyle === 'link' ? null : chosen.buttonStyle) : (record.buttonStyle || null),
+  buttonEmoji: chosen.buttonEmoji || record.buttonEmoji || null,
+});
 
 // The picture already on a posted message (its link), or null.
 async function currentImage(guild, record) {
@@ -30,13 +59,13 @@ async function currentImage(guild, record) {
 async function draftOf(guild, held) {
   const { chosen, typed, mode } = held;
   if (mode === 'create') {
-    return { mode, ...typed, guildId:guild.id,createdBy:chosen.createdBy,creatorName:chosen.creatorName,creatorAvatar:chosen.creatorAvatar, channelId: chosen.channelId, name: chosen.name, color: chosen.color, avatarUrl: chosen.avatarUrl, imageUrl: chosen.imageUrl, pingRoleId: chosen.pingRoleId };
+    return { mode, ...typed, ...buttonLook(chosen), notes: held.notes, guildId:guild.id,createdBy:chosen.createdBy,creatorName:chosen.creatorName,creatorAvatar:chosen.creatorAvatar, channelId: chosen.channelId, name: chosen.name, color: chosen.color, avatarUrl: chosen.avatarUrl, imageUrl: chosen.imageUrl, pingRoleId: chosen.pingRoleId };
   }
   const record = W.find(guild.id, chosen.messageId);
   if (!record) return null;
   if (held.oldImageUrl === undefined) held.oldImageUrl = chosen.imageUrl ? null : await currentImage(guild, record);
   return {
-    mode, ...typed, guildId:guild.id,createdBy:record.createdBy,creatorName:record.creatorName,creatorAvatar:record.creatorAvatar,createdAt:record.createdAt, channelId: record.channelId, name: chosen.name || record.name, color: hasColor(chosen) ? chosen.color : record.color,
+    mode, ...typed, ...buttonLook(chosen, record), notes: held.notes, guildId:guild.id,createdBy:record.createdBy,creatorName:record.creatorName,creatorAvatar:record.creatorAvatar,createdAt:record.createdAt, channelId: record.channelId, name: chosen.name || record.name, color: hasColor(chosen) ? chosen.color : record.color,
     avatarUrl: chosen.avatarUrl || record.avatarURL || null, imageUrl: chosen.imageUrl || held.oldImageUrl,
     keepsImage: !!record.image, reposts: !!(chosen.name || chosen.avatarUrl),
   };
@@ -46,19 +75,19 @@ async function draftOf(guild, held) {
 async function publish(interaction, held) {
   const { chosen, typed, mode } = held;
   const guild = interaction.guild;
-  const [avatar, imageData] = await Promise.all([download(chosen.avatarUrl), download(chosen.imageUrl)]);
+  const [avatar, imageData] = await Promise.all([picture(chosen.avatarUrl, 'avatar'), picture(chosen.imageUrl, 'picture')]);
   let saved; let what;
 
   if (mode === 'create') {
     const channel = guild.channels.cache.get(chosen.channelId);
     const problem = W.cantUse(channel);
     if (problem) return problem;
-    saved = await W.post(channel, { ...typed, createdBy:chosen.createdBy,creatorName:chosen.creatorName,creatorAvatar:chosen.creatorAvatar, name: chosen.name, color: chosen.color, pingRoleId: chosen.pingRoleId }, { avatar, imageData, by: interaction.user.id });
+    saved = await W.post(channel, { ...typed, ...buttonLook(chosen), createdBy:chosen.createdBy,creatorName:chosen.creatorName,creatorAvatar:chosen.creatorAvatar, name: chosen.name, color: chosen.color, pingRoleId: chosen.pingRoleId }, { avatar, imageData, by: interaction.user.id });
     what = 'posted';
   } else {
     const record = W.find(guild.id, chosen.messageId);
     if (!record) return 'That message is no longer saved.';
-    const changes = { ...typed, ...(hasColor(chosen) ? { color: chosen.color } : {}) };
+    const changes = { ...typed, ...buttonLook(chosen, record), ...(hasColor(chosen) ? { color: chosen.color } : {}) };
     if (chosen.name || avatar) {
       // Discord can't change the name or avatar of a sent message, so it is posted again and the old one removed.
       const channel = guild.channels.cache.get(record.channelId);
@@ -94,8 +123,8 @@ async function onForm(interaction) {
   const guild = interaction.guild;
   const value = key => interaction.fields.getTextInputValue(key).trim();
   const typed = {
-    headline: W.resolveEmojis(value('headline'), guild),
-    text: W.resolveEmojis(value('text'), guild),
+    headline: value('headline'),
+    text: value('text'),
     buttonLabel: value('buttonLabel') || null,
     buttonUrl: value('buttonUrl') || null,
   };
@@ -109,6 +138,13 @@ async function onForm(interaction) {
   const redraw = typeof interaction.isFromMessage === 'function' && interaction.isFromMessage();
   if (redraw) await interaction.deferUpdate(); else await interaction.deferReply(eph);
   try {
+    // Typed text: :name: becomes the emoji, and an emoji from another server is copied so it can be shown.
+    const Emojis = require('../utils/emojis');
+    await prepare(guild, held);
+    typed.headline = (await Emojis.resolveForSend(typed.headline, guild)).text;
+    typed.text = (await Emojis.resolveForSend(typed.text, guild)).text;
+    // The headline emoji is put in front once; after that it is part of the headline and can be edited in the form.
+    if (held.chosen.headlineEmoji) { typed.headline = `${held.chosen.headlineEmoji} ${typed.headline}`.trim(); held.chosen.headlineEmoji = null; }
     const draft = await draftOf(guild, held);
     if (!draft) { W.take(id); return interaction.editReply({ content: 'That message is no longer saved.', embeds: [], components: [] }); }
     return interaction.editReply(W.previewPayload(guild.client, draft, id));
@@ -140,11 +176,23 @@ async function onButton(interaction) {
   }
 }
 
+// A coloured button on a posted webhook message: the person who pressed it gets the link, privately.
+async function onOpen(interaction) {
+  const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+  const record = interaction.message ? W.find(interaction.guildId, interaction.message.id) : null;
+  const url = record ? W.linkOf(record.buttonUrl) : null;
+  if (!url) return interaction.reply({ content: record ? 'This button has no link any more.' : 'This is only the preview. The button works once the message is published.', ...eph });
+  const row = new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(String(record.buttonLabel || 'Open').slice(0, 80)).setURL(url));
+  return interaction.reply({ content: `**${String(record.buttonLabel || 'Open').slice(0, 80)}**`, components: [row], ...eph });
+}
+
 module.exports = {
+  onOpen, picture, prepare,
   name: Events.InteractionCreate,
   async execute(interaction) {
     if (!interaction.inCachedGuild()) return;
     if (interaction.isModalSubmit() && interaction.customId.startsWith('wh:')) return onForm(interaction);
     if (interaction.isButton() && interaction.customId.startsWith('whp:')) return onButton(interaction);
+    if (interaction.isButton() && interaction.customId === W.OPEN_ID) return onOpen(interaction);
   },
 };

@@ -14,7 +14,7 @@ const BOARD_FOOTER = 'Groovix | Leaderboards';
 const BOARD_FOOTER_FIND = 'Groovix | Leaderboard';
 const BANNER = 'groovix-level-roadmap.png';
 const BANNER_FILE = path.join(__dirname, '..', 'assets', 'level-roadmap.png');
-const NO_XP = () => (process.env.LEVEL_OPTOUT_EMOJI || '<:No_XP:100000000000140000>').trim();
+const NO_XP = () => (process.env.LEVEL_OPTOUT_EMOJI || '<:No_XP:100000000000142000>').trim();
 const PAGE = 10;
 const MAX_PAGES = 10;
 const n = value => Number(value).toLocaleString('en-US');

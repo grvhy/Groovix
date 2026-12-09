@@ -21,7 +21,7 @@ const HEADLINES = {
   updates: 'Updates Feed', counts: 'Count Corrections', polls: 'Polls and Votes', serverlogs: 'Server Log Channels', rules: 'Rules Message',
   giveaways: 'Giveaways and Entries', emojis: 'Emoji Copies', levels: 'Levels, XP, Messages and Reactions', selfroles: 'Self Roles', notices: 'Notices',
   verifywatch: 'Verification Watch', snapshot: 'Server Layout Snapshot', recoverymap: 'Server Recovery Map', logcounters: 'Log Event Counters',
-  roster: 'Leaderboard Members Who Left', warnings: 'Member Warnings', lockdown: 'Locked Channels', autorole: 'Temp Roles', threats: 'Server Defence Strikes',
+  roster: 'Leaderboard Members Who Left', warnings: 'Member Warnings', lockdown: 'Locked Channels', autorole: 'Temp Roles', threats: 'Server Defence Strikes', settingsaudit: 'Settings Audit Log',
 };
 const headline = name => HEADLINES[name] || String(name).replace(/^./, c => c.toUpperCase());
 // The text of the backup message: the mark, the time, then one line per saved file in it.
@@ -60,7 +60,7 @@ function unpack(filename, text) {
 
 const enabled = () => (process.env.DISCORD_BACKUP || 'on').trim().toLowerCase() !== 'off';
 const fixedId = () => (process.env.BACKUP_CHANNEL_ID || '').trim();
-const logsCategory = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000061000').trim();
+const logsCategory = () => (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000062000').trim();
 
 // Runs before login. Returns the names of the files that were put back.
 // `rest` and `download` can be swapped in tests.
@@ -123,7 +123,7 @@ async function backupChannel(guild) {
   try { return await job; } finally { creating.delete(guild.id); }
 }
 
-const homeGuild = client => client.guilds.cache.find(g => g.channels.cache.has(logsCategory())) || client.guilds.cache.first() || null;
+const homeGuild = client => client.guilds.cache.get(require('./home').homeId(client)) || client.guilds.cache.find(g => g.channels.cache.has(logsCategory())) || client.guilds.cache.first() || null;
 
 // Posts a fresh backup when something changed (or when `force` is set). Returns true when a backup was posted.
 async function upload(client, force = false) {

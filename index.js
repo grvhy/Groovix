@@ -48,6 +48,7 @@ const client = new Client({
 // warning limit of 10 listeners per event is raised. It is a warning limit only.
 client.setMaxListeners(40);
 
+const home = require('./utils/home');
 client.commands = new Collection();
 
 const commandsPath = path.join(__dirname, 'commands');
@@ -70,7 +71,8 @@ for (const file of eventFiles) {
   if (event.once) {
     client.once(event.name, (...args) => event.execute(...args, client));
   } else {
-    client.on(event.name, (...args) => event.execute(...args, client));
+    // Servers other than the home server (a backup server) are left alone: see utils/home.js.
+    client.on(event.name, (...args) => { if (home.ignored(args, client)) return undefined; return event.execute(...args, client); });
   }
 }
 
@@ -115,7 +117,7 @@ client.ws.on('shardError', (error, shardId) => {
 client.on('guildCreate', async (guild) => {
   try {
     const rest = new REST({ version: '10' }).setToken(token);
-    await rest.put(Routes.applicationGuildCommands(clientId || client.user.id, guild.id), { body: client.commands.filter(c => c.data.name !== 'ping').map(c => c.data.toJSON()) });
+    await rest.put(Routes.applicationGuildCommands(clientId || client.user.id, guild.id), { body: home.commandsFor(guild, client.commands.filter(c => c.data.name !== 'ping').map(c => c.data.toJSON())) });
   } catch (error) { botLog('ERROR', `Could not sync commands to new server: ${error.message}`); }
 });
 
@@ -140,8 +142,9 @@ client.once(Events.ClientReady, async () => {
     await rest.put(Routes.applicationCommands(appId), { body: globalBody });
     for (const guild of client.guilds.cache.values()) {
       try {
-        await rest.put(Routes.applicationGuildCommands(appId, guild.id), { body: commands });
-        botLog('INFO', `Synced ${commands.length} slash commands to ${guild.name}.`);
+        const body = home.commandsFor(guild, commands);
+        await rest.put(Routes.applicationGuildCommands(appId, guild.id), { body });
+        botLog('INFO', home.isHome(guild) ? `Synced ${body.length + globalBody.length} slash commands to ${guild.name}.` : `${guild.name} is not the home server: left alone (only /recovery is available there).`);
       } catch (error) {
         botLog('ERROR', `Could not sync commands to ${guild.name}: ${error.message}`);
       }
@@ -156,7 +159,7 @@ client.once(Events.ClientReady, async () => {
 
   // Post the "How to vouch" note straight away.
   const { getVouchChannel, refreshSticky } = require('./utils/vouches');
-  for (const guild of client.guilds.cache.values()) {
+  for (const guild of home.guilds(client)) {
     const ch = getVouchChannel(guild);
     if (ch) refreshSticky(ch);
   }

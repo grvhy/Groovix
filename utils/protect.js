@@ -15,6 +15,26 @@ const setting = key => { const o = loadOverrides(); return o[key] !== undefined 
 function setSetting(key, value) { loadOverrides()[key] = value; writeOverrides(); }
 function resetSettings(keys) { const o = loadOverrides(); for (const k of keys) delete o[k]; writeOverrides(); }
 
+// One-time changes that come with an update. The host keeps its own .env across updates, so a new default would
+// never arrive by itself: the old default is raised once, saved like an admin change and written to the audit log.
+// A value an admin chose (anything but the old default) is left alone.
+function applyUpdateDefaults(guildId = null) {
+  const o = loadOverrides();
+  const done = Array.isArray(o.UPDATE_DEFAULTS) ? o.UPDATE_DEFAULTS : [];
+  const notes = [];
+  if (!done.includes('raid-joins-18')) {
+    const before = setting('ANTIRAID_JOIN_LIMIT').trim();
+    if (before === '8') {
+      o.ANTIRAID_JOIN_LIMIT = 18;
+      require('./settingsAudit').record({ guildId, by: null, byName: 'Groovix update v1.6.7', area: 'Anti-raid', key: 'ANTIRAID_JOIN_LIMIT', label: 'Join limit', before: '8 joins', after: '18 joins', reason: 'Requested by the owner: 18 joins in 10 seconds.' });
+      notes.push('Anti-raid join limit raised from 8 to 18 joins.');
+    }
+    o.UPDATE_DEFAULTS = [...done, 'raid-joins-18'];
+    writeOverrides();
+  }
+  return notes;
+}
+
 const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 // Reads a number from .env. 0 is allowed (it switches a check off).
 const num = (key, fallback) => {
@@ -28,16 +48,16 @@ const extraTrusted = () => { const list = loadOverrides().ANTINUKE_TRUSTED_EXTRA
 function setExtraTrusted(list) { loadOverrides().ANTINUKE_TRUSTED_EXTRA = [...new Set(list.map(String))]; writeOverrides(); }
 
 const CFG = {
-  verifyCategory: () => (process.env.VERIFY_CATEGORY_ID || '100000000000058000').trim(),
-  verifyChannel: () => (process.env.VERIFY_CHANNEL_ID || '100000000000060000').trim(),
-  memberRole: () => (process.env.MEMBER_ROLE_ID || '100000000000042000').trim(),
-  unverifiedRole: () => (process.env.UNVERIFIED_ROLE_ID || '100000000000059000').trim(),
-  activityCategory: () => (process.env.MEMBER_ACTIVITY_CATEGORY_ID || '100000000000124000').trim(),
-  welcomeChannel: () => (process.env.WELCOME_CHANNEL_ID || '100000000000041000').trim(),
-  exitChannel: () => (process.env.EXIT_CHANNEL_ID || '100000000000049000').trim(),
+  verifyCategory: () => (process.env.VERIFY_CATEGORY_ID || '100000000000059000').trim(),
+  verifyChannel: () => (process.env.VERIFY_CHANNEL_ID || '100000000000061000').trim(),
+  memberRole: () => (process.env.MEMBER_ROLE_ID || '100000000000043000').trim(),
+  unverifiedRole: () => (process.env.UNVERIFIED_ROLE_ID || '100000000000060000').trim(),
+  activityCategory: () => (process.env.MEMBER_ACTIVITY_CATEGORY_ID || '100000000000126000').trim(),
+  welcomeChannel: () => (process.env.WELCOME_CHANNEL_ID || '100000000000042000').trim(),
+  exitChannel: () => (process.env.EXIT_CHANNEL_ID || '100000000000050000').trim(),
 
   // Anti-raid: this many joins inside this many seconds switches raid mode on.
-  raidJoins: () => num('ANTIRAID_JOIN_LIMIT', 8),
+  raidJoins: () => num('ANTIRAID_JOIN_LIMIT', 18),
   raidSeconds: () => num('ANTIRAID_JOIN_SECONDS', 10),
   raidMinutes: () => num('ANTIRAID_LOCK_MINUTES', 10),
   raidAction: () => ((setting('ANTIRAID_ACTION') || 'kick').trim().toLowerCase() === 'ban' ? 'ban' : 'kick'),
@@ -181,4 +201,4 @@ async function checkJoin(member) {
   return false;
 }
 
-module.exports = { CFG, ids, extraTrusted, setExtraTrusted, setting, setSetting, resetSettings, loadOverrides, isTrusted, raidActive, raidEndsAt, startRaid, stopRaid, checkJoin, removedByGuard };
+module.exports = { CFG, ids, extraTrusted, setExtraTrusted, setting, setSetting, resetSettings, loadOverrides, isTrusted, raidActive, raidEndsAt, startRaid, stopRaid, checkJoin, removedByGuard, applyUpdateDefaults };

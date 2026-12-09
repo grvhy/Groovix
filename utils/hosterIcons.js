@@ -6,7 +6,7 @@ const path=require('path'),fs=require('fs'),crypto=require('crypto');
 const {EmbedBuilder,PermissionsBitField,ActionRowBuilder,ButtonBuilder,ButtonStyle}=require('discord.js');
 const store=require('./store'),B=require('./branding');
 const definitions=require('../data/hoster-icons.json');
-const channelId=()=>process.env.HOSTER_ROLES_CHANNEL_ID||'100000000000086000';
+const channelId=()=>process.env.HOSTER_ROLES_CHANNEL_ID||'100000000000088000';
 const key=guild=>`HOSTER_ICONS_${guild.id}`;
 const settings=()=>store.read('settings',()=>({}))||{};
 function save(guild,state) {const all=settings();all[key(guild)]=state;store.write('settings',all);}
@@ -80,7 +80,7 @@ async function syncPanel(guild,{onlyIfPosted=false}={}) {
 // Who may use the buttons: every hoster role (Owner, Co-Owner, Admin, Moderator, Old Gen Hoster, Next Gen Hoster, Ticket Support).
 const list=name=>String(process.env[name]||'').split(',').map(x=>x.trim()).filter(Boolean);
 const hosterRoles=()=>[...new Set([...list('HOSTER_ROLE_ID'),...list('OLD_GEN_HOSTER_ROLE_ID'),...list('NEXT_GEN_HOSTER_ROLE_ID'),
-  ...(list('HOSTER_ROLE_ID').length?[]:['100000000000063000','100000000000080000','100000000000054000','100000000000094000','100000000000043000','100000000000053000','100000000000055000'])])];
+  ...(list('HOSTER_ROLE_ID').length?[]:['100000000000064000','100000000000082000','100000000000055000','100000000000096000','100000000000044000','100000000000054000','100000000000056000'])])];
 function isHoster(member) {
   if(!member)return false;
   if(member.id===member.guild?.ownerId || member.permissions?.has?.(PermissionsBitField.Flags.Administrator))return true;

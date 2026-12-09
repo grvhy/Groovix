@@ -11,3 +11,8 @@
 
 - Protection runtime readers use the existing saved settings overrides; validate at the command boundary so .env cannot override an admin change after restart.
 - Build member history from retained incidents, formal warnings and member journal metadata, with explicit successful outcomes and subject-only filtering; never duplicate deleted message content or count audit echoes twice.
+- Loop over `home.guilds(client)` (utils/home.js), never every server the bot is in; index.js drops events from other servers. Why: the backup server must be left alone, and one saved layout must not be overwritten by another server.
+- Record every protection-setting change through `utils/settingsAudit.js` with the actor and both values. Why: `/security audit` is the single history of who changed what.
+- A new default that must reach hosts keeping their own .env goes in `applyUpdateDefaults` (utils/protect.js), once, with an audit entry. Why: .env survives updates, so a changed default never arrives by itself.
+- Webhook pictures keep their real file type (`imageFileFor`), and pasted links pass `safeLink`. Why: a GIF saved as .png stops moving, and the host must not fetch private addresses.
+

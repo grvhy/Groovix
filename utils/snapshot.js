@@ -77,7 +77,7 @@ function save(guild, { force = false } = {}) {
 }
 
 function startTimer(client) {
-  const timer = setInterval(() => { for (const guild of client.guilds.cache.values()) { try { save(guild); } catch { /* next time */ } } }, EVERY_MS);
+  const timer = setInterval(() => { for (const guild of require('./home').guilds(client)) { try { save(guild); } catch { /* next time */ } } }, EVERY_MS);
   if (timer.unref) timer.unref();
   return timer;
 }

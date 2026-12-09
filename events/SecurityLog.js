@@ -7,7 +7,7 @@ module.exports = {
   name: Events.ClientReady,
   once: true,
   async execute(client) {
-    for (const guild of client.guilds.cache.values()) {
+    for (const guild of require('../utils/home').guilds(client)) {
       const ch = await securityChannel(guild).catch(() => null);
       botLog(ch ? 'INFO' : 'WARN', ch
         ? `[${guild.name}] Security log channel: #${ch.name}`

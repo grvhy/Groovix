@@ -22,7 +22,7 @@ const NOTICE_MS = 15000;
 const env = (name, fallback) => { const v = setting(name).trim(); return v || fallback; };
 const num = (name, fallback, min, max) => { const raw = setting(name).trim(); const n = Number(raw); return raw !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; };
 
-const channelId = () => env('THREAT_DEFENCE_CHANNEL_ID', '100000000000171000');
+const channelId = () => env('THREAT_DEFENCE_CHANNEL_ID', '100000000000173000');
 const scamOn = () => env('SCAM_GUARD', 'on').toLowerCase() !== 'off';
 const scamMinutes = () => num('SCAM_TIMEOUT_MINUTES', 1440, 1, 40320);
 const scamRepeatMinutes = () => num('SCAM_REPEAT_TIMEOUT_MINUTES', 10080, 1, 40320);
