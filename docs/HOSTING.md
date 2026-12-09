@@ -884,7 +884,7 @@ is a private message:
 1. When anyone is timed out, by staff or by the bot, Groovix sends them a private message: server, when it ends, the
    reason, and an **Appeal** button. With private messages closed they can open a chat with Groovix and use `/appeal`.
 2. The button opens a short form ("What happened?"). One appeal per timeout, at most `APPEAL_LIMIT_PER_WEEK` a week.
-3. The appeal appears for staff in the security log (or `APPEALS_CHANNEL_ID`) with the member, the reason for the
+3. The appeal appears for staff in Groovix Review Log (`APPEALS_CHANNEL_ID`) with the member, the reason for the
    timeout, who gave it, their explanation and their record, and three buttons: **Approve**, **Deny**, **History**.
 4. Approve and Deny ask for a reason. Approve lifts the timeout at once. Both are logged, appear in `/modhistory`,
    and the member gets the answer in a private message.
@@ -894,3 +894,7 @@ Co-Owner, Admin and Moderator. An appeal closes by itself when the timeout ends 
 Appeals are saved in `storage/appeals.json` and are part of the backup.
 
 **Commands.** 58 commands: `/appeal` (private chat only, never listed in the server) and `/appeals` are new.
+
+### v1.6.8 revision: review channel
+
+Set `APPEALS_CHANNEL_ID=100000000000177000` in your kept `.env`, then restart. This is Groovix Review Log. If the setting is missing or empty, the bot uses this channel by default. An explicit setting is still respected. Keep this channel hidden from ordinary members and allow Groovix View Channel, Send Messages and Embed Links; `/healthcheck` checks this. Existing appeal messages stay where they were posted so their buttons still work.

@@ -4980,3 +4980,25 @@ test('v1.6.8 appeals: /appeal is for private chats only, /appeals is a staff com
   const envText = fs.readFileSync(path.join(ROOT, '.env.example'), 'utf8');
   assert.match(envText, /^APPEALS=on$/m); assert.match(envText, /^APPEALS_CHANNEL_ID=\d+$/m);
 });
+
+
+test('timeout appeals default to Groovix Review Log 100000000000177000 and respect an explicit channel', async () => {
+  fresh();
+  const previous = process.env.APPEALS_CHANNEL_ID;
+  try {
+    delete process.env.APPEALS_CHANNEL_ID;
+    const A = bot('utils/appeals.js');
+    const review = { id: '100000000000177000', isTextBased: () => true };
+    const custom = { id: '111111111111111111', isTextBased: () => true };
+    const guild = { channels: { cache: new Collection([[review.id, review], [custom.id, custom]]) } };
+    assert.strictEqual(A.channelId(), '100000000000177000');
+    assert.strictEqual(await A.staffChannel(guild), review);
+    process.env.APPEALS_CHANNEL_ID = '';
+    assert.strictEqual(await A.staffChannel(guild), review);
+    process.env.APPEALS_CHANNEL_ID = custom.id;
+    assert.strictEqual(await A.staffChannel(guild), custom);
+  } finally {
+    if (previous === undefined) delete process.env.APPEALS_CHANNEL_ID;
+    else process.env.APPEALS_CHANNEL_ID = previous;
+  }
+});

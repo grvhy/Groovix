@@ -415,7 +415,8 @@
       "**Appeals:** approving lifts the timeout at once. /appeals list shows what is waiting, and /appeal works in a private chat with Groovix.",
       "**Fixed:** running /recovery rebuild in a second server no longer pulls Groovix's settings away from Old Gen Services. Commands, panels and logs stay with the home server, and a server already affected is put right on the next start.",
       "**Recovery:** a spare server made ready with /recovery rebuild takes over by itself only when the home server is gone.",
-      "**Commands:** 58 commands: /appeal and /appeals are new."
+      "**Commands:** 58 commands: /appeal and /appeals are new.",
+      "**Appeal reviews:** New timeout appeals go to Groovix Review Log; an existing APPEALS_CHANNEL_ID setting remains configurable."
     ]
   }
 ]

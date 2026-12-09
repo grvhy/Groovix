@@ -19,7 +19,7 @@ const BLUE = 0x5865f2; const GREEN = 0x57f287; const RED = 0xed4245; const GREY 
 const env = (name, fallback = '') => String(process.env[name] ?? fallback).trim();
 const num = (name, fallback, min, max) => { const raw = env(name); const n = Number(raw); return raw !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.floor(n))) : fallback; };
 const enabled = () => env('APPEALS', 'on').toLowerCase() !== 'off';
-const channelId = () => env('APPEALS_CHANNEL_ID');
+const channelId = () => env('APPEALS_CHANNEL_ID') || '100000000000177000';
 const weeklyLimit = () => num('APPEAL_LIMIT_PER_WEEK', 3, 1, 50);
 const minLength = () => num('APPEAL_MIN_LENGTH', 20, 1, 500);
 const stamp = (ms, style = 'f') => `<t:${Math.floor(ms / 1000)}:${style}>`;

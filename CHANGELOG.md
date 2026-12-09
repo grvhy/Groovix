@@ -10,6 +10,7 @@ Newest first. The bot posts the same entries in its updates channel.
 - **Fixed:** running /recovery rebuild in a second server no longer pulls Groovix's settings away from Old Gen Services. Commands, panels and logs stay with the home server, and a server already affected is put right on the next start.
 - **Recovery:** a spare server made ready with /recovery rebuild takes over by itself only when the home server is gone.
 - **Commands:** 58 commands: /appeal and /appeals are new.
+- **Appeal reviews:** New timeout appeals go to Groovix Review Log; an existing APPEALS_CHANNEL_ID setting remains configurable.
 
 ## v1.6.7 — Settings audit log, webhook upgrades and a home server
 
