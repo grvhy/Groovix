@@ -36,7 +36,7 @@ const nameOf = (guild, row) => {
   return member ? `@${member.displayName || member.user?.username || row.key}` : `User ${row.key}`;
 };
 const mentionOf = row => (row.kind === 'ticket' ? `**${row.label}**` : V.mentionOf(row.key));
-const num = (row, n) => (row.kind === 'ticket' ? `#${String(n).padStart(4, '0')}` : String(n));
+const num = (row, n) => (row.kind === 'ticket' ? `#${n}` : String(n));
 
 // status: ok (same), low (saved is lower than the server), high (saved is higher), hand (set by hand with /setvouchcount)
 function statusOf(saved, found, hand) {

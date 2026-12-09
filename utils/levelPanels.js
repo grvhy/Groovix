@@ -14,7 +14,7 @@ const BOARD_FOOTER = 'Groovix | Leaderboards';
 const BOARD_FOOTER_FIND = 'Groovix | Leaderboard';
 const BANNER = 'groovix-level-roadmap.png';
 const BANNER_FILE = path.join(__dirname, '..', 'assets', 'level-roadmap.png');
-const NO_XP = () => (process.env.LEVEL_OPTOUT_EMOJI || '<:No_XP:100000000000131000>').trim();
+const NO_XP = () => (process.env.LEVEL_OPTOUT_EMOJI || '<:No_XP:100000000000139000>').trim();
 const PAGE = 10;
 const MAX_PAGES = 10;
 const n = value => Number(value).toLocaleString('en-US');
@@ -31,7 +31,6 @@ function roadmapPayload(guild) {
     .setTitle('Level Roadmap')
     .setDescription(`Chat to earn XP. Every 5 levels your name colour upgrades, from dull Slate to glowing Prismatic.\n\n${lines.join('\n\n')}`)
     .setImage(`attachment://${BANNER}`);
-  const levels = guild.channels.cache.get(L.channelId());
   const how = new EmbedBuilder().setColor(COLOR)
     .setTitle('How XP works')
     .setDescription([
@@ -39,7 +38,7 @@ function roadmapPayload(guild) {
       `💎 **Server boosters** earn **${mult(L.boostWeekday())} XP** on weekdays and **${mult(L.boostWeekend())} XP** at weekends.`,
       'Press **My Level** below to see your level, and use `/levelslb` for the leaderboards.',
       '',
-      `if you don't want to receive notifications you can **mute** ${levels ? `<#${levels.id}>` : 'the levels channel'} or you can **opt-out** with the button below to stop receiving levels.`,
+      'If you would rather not take part, **opt-out** with the button below to stop earning XP and levels.',
     ].join('\n'))
     .setFooter(footer(guild.client, 'XP & Level Roadmap'));
   const row = new ActionRowBuilder().addComponents(
@@ -119,7 +118,7 @@ function leaderboardPayload(guild, { type = 'xp', page = 0, kept = false, hidden
   const rows = all.slice(at * PAGE, at * PAGE + PAGE);
   const embed = new EmbedBuilder().setColor(COLOR)
     .setTitle(guild.name)
-    .setDescription(`-# ${L.BOARDS[kind]}${pages > 1 ? ` · page ${at + 1} of ${pages}` : ''}\n${rows.length ? boardLines(rows, kind, at * PAGE).join('\n') : 'Nobody is on this leaderboard yet. Start chatting to earn XP!'}`);
+    .setDescription(`-# ${L.BOARDS[kind]}${pages > 1 && !kept ? ` · page ${at + 1} of ${pages}` : ''}\n${rows.length ? boardLines(rows, kind, at * PAGE).join('\n') : 'Nobody is on this leaderboard yet. Start chatting to earn XP!'}`);
   const embeds = [embed];
   // The kept message shows three boards at once: Overall XP, who has sent the most reactions, and the top 10 by messages.
   if (kept) {

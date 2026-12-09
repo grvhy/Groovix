@@ -50,6 +50,13 @@ function antiSpam(guild) {
   const links = env('LINK_GUARD', 'on').toLowerCase();
   out.push(links === 'off' ? item('warn', 'The link guard is switched off (LINK_GUARD=off): members can post any link.')
     : item('ok', links === 'dodgy' ? 'Link guard: only dangerous links are removed (LINK_GUARD=dodgy).' : 'Link guard: links from members are removed, dangerous ones are flagged.'));
+  const Threats = require('./threats');
+  out.push(Threats.scamOn() ? item('ok', `Scam guard: scams are removed and the sender is timed out for ${Threats.length(Threats.scamMinutes())}, then ${Threats.length(Threats.scamRepeatMinutes())}${Threats.scamBanAfter() > 0 ? `, banned on the ${Threats.scamBanAfter() === 3 ? 'third' : `${Threats.scamBanAfter()}th`}` : ''}.`)
+    : item('warn', 'The scam guard is switched off (SCAM_GUARD=off): crypto and fake giveaway scams are not removed.'));
+  out.push(Threats.crossOn() ? item('ok', `Cross-channel spam: the same message in ${Threats.crossChannels()} channels (one fewer with a link, ping or picture) is removed and timed out for ${Threats.length(Threats.crossMinutes())}.`)
+    : item('warn', 'The cross-channel spam check is switched off (CROSS_POST_GUARD=off).'));
+  const defence = guild.channels.cache.get(Threats.channelId());
+  out.push(defence ? item('ok', `Harmful attempts are logged in <#${defence.id}>.`) : item('warn', `The Threat Defence channel (${Threats.channelId()}) does not exist, so harmful attempts are logged in the security log instead. Check THREAT_DEFENCE_CHANNEL_ID.`));
   const trap = guild.channels.cache.get(require('./honeypot').channelId());
   if (!trap) out.push(item('warn', 'The spam trap channel does not exist, so the trap catches nobody.'));
   else if (!me.permissions.has(P.BanMembers)) out.push(item('fail', `The spam trap <#${trap.id}> can't ban: I don't have **Ban Members**.`));
@@ -94,7 +101,7 @@ function logChannels(guild) {
   let backup = null;
   try {
     const B = require('./backup');
-    const id = env('BACKUP_CHANNEL_ID', '100000000000136000');
+    const id = env('BACKUP_CHANNEL_ID', '100000000000145000');
     backup = guild.channels.cache.get(id) || guild.channels.cache.find(c => c.name === B.CHANNEL_NAME) || null;
   } catch { /* reported below */ }
   if (!backup) out.push(item('warn', 'The backup channel was not found, so saved counts and settings are not copied anywhere.'));
@@ -117,7 +124,7 @@ function staff(guild) {
   });
   const known = new Set([...staffIds, guild.id]);
   // Everyone, Member and Unverified must hold nothing dangerous.
-  const open = [['@everyone', guild.id], ['Member', env('MEMBER_ROLE_ID', '100000000000038000')], ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000052000')]];
+  const open = [['@everyone', guild.id], ['Member', env('MEMBER_ROLE_ID', '100000000000041000')], ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000058000')]];
   const clean = [];
   for (const [label, id] of open) {
     const role = guild.roles.cache.get(id);

@@ -17,8 +17,9 @@ module.exports = {
         catch (error) { botLog('WARN', `[${guild.name}] ${label} skipped: ${error.message}`); }
       };
       await step('Ticket number check', async () => {
+        const carried = require('../utils/tickets').carryOver(guild.id);
         const raised = await require('../utils/tickets').reconcileCounters(guild);
-        const names = Object.entries(raised).map(([type, n]) => `${type} continues after #${n}`);
+        const names = [...Object.entries(carried || {}).map(([type, n]) => `${type} now counts on from Ticket Tool at #${n}`), ...Object.entries(raised).map(([type, n]) => `${type} continues after #${n}`)];
         return names.length ? `Ticket numbers found in the server: ${names.join(', ')}.` : 'Ticket numbers are in step with the server.';
       });
       await step('Ticket names', async () => {
@@ -85,6 +86,16 @@ module.exports = {
         Levels.countHistory(guild).then((r) => { Levels.markBoardDirty(); if (r && r.done && !r.already) botLog('INFO', `[${guild.name}] Message history counted: ${r.messages} messages from ${r.members} members.`); })
           .catch(error => botLog('WARN', `[${guild.name}] Message history count stopped: ${error.message}`));
         return state === 'paused' ? 'Message counts: carrying on reading the message history in the background.' : 'Message counts: reading the message history in the background (once).';
+      });
+      await step('Reaction counts', () => {
+        // Counts every reaction ever left on the server's messages, once, in the background, for the Reactions
+        // leaderboard. Nobody's count is ever lowered, and start-up does not wait for it.
+        const Levels = require('../utils/levels');
+        if (!Levels.enabled() || (process.env.LEVELS_REACTION_HISTORY || 'on').trim().toLowerCase() === 'off' || Levels.reactionsCounted()) return null;
+        Levels.importReactions(guild, { perChannel: Infinity, budgetMs: 6 * 60 * 60000 })
+          .then((r) => { Levels.markBoardDirty(); botLog('INFO', `[${guild.name}] Reaction history counted: ${r.messages} messages read, ${r.members} members${r.partial ? ' (not finished: carries on at the next start)' : ''}.`); })
+          .catch(error => botLog('WARN', `[${guild.name}] Reaction history count stopped: ${error.message}`));
+        return 'Reaction counts: reading every reaction in the message history in the background (once).';
       });
       await step('Self roles', () => (guild.channels.cache.has(require('../utils/selfroles').channelId()) ? require('../utils/selfroles').ensureOnStart(guild) : null));
       await step('Server layout', async () => {

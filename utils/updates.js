@@ -13,7 +13,7 @@ const W = require('./webhooks');
 const FILE = path.join(__dirname, '..', 'data', 'changelog.json');
 const NAME = 'Groovix Updates';
 const COLOR = 0x5865f2;
-const channelId = () => (process.env.UPDATES_CHANNEL_ID || '100000000000138000').trim();
+const channelId = () => (process.env.UPDATES_CHANNEL_ID || '100000000000147000').trim();
 const enabled = () => (process.env.UPDATES_FEED || 'on').trim().toLowerCase() !== 'off';
 
 // [{ version, title, changes: [..] }] oldest first. A broken file posts nothing rather than rubbish.
@@ -24,10 +24,17 @@ function changelog() {
   } catch { return []; }
 }
 // Changes when the wording changes or when the bot's avatar changes, so a posted update is redrawn in both cases.
-const hashOf = (entry, client) => crypto.createHash('sha1').update(JSON.stringify([2, entry.version, entry.title, entry.changes, client.user.avatar || 'default'])).digest('hex').slice(0, 12);
+const hashOf = (entry, client) => crypto.createHash('sha1').update(JSON.stringify([3, entry.version, entry.title, entry.changes, client.user.avatar || 'default'])).digest('hex').slice(0, 12);
 
+// Every line starts with its section in bold ("**Logs:** ..."). A line written without the stars gets them here.
+function heading(line) {
+  const text = String(line);
+  if (text.startsWith('**')) return text;
+  const m = /^([^:.*`]{2,45}):\s+(.*)$/s.exec(text);
+  return m ? `**${m[1]}:** ${m[2]}` : text;
+}
 function embedFor(client, entry, at = Date.now()) {
-  const lines = entry.changes.map(c => `- ${c}`).join('\n');
+  const lines = entry.changes.map(c => `- ${heading(c)}`).join('\n');
   return new EmbedBuilder().setColor(COLOR)
     .setDescription(`## v${entry.version}${entry.title ? ` — ${entry.title}` : ''}\n${lines}`.slice(0, 4096))
     .setFooter(footer(client, 'Updates')).setTimestamp(at);

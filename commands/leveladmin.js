@@ -18,7 +18,7 @@ function statusEmbed(guild) {
     `**Members with XP:** ${n(Levels.size())}`,
     `**XP per message:** ${Levels.xpMin()}–${Levels.xpMax()}, once every ${Math.round(Levels.cooldownMs() / 1000)} seconds`,
     `**Booster bonus:** x${Levels.boostWeekday()} on weekdays, x${Levels.boostWeekend()} at weekends (${Levels.isWeekend() ? 'weekend' : 'weekday'} rate right now)`,
-    `**Level-up messages:** ${ch(Levels.channelId())}`,
+    `**Level-up messages:** ${Levels.announceOn() ? ch(Levels.channelId()) : 'off (members check the leaderboard)'}`,
     `**Roadmap:** ${ch(Levels.roadmapChannelId())} • **Leaderboard:** ${ch(Levels.leaderboardChannelId())}`,
     `**Level roles:** ${have.length} of ${Levels.TIERS.length} found${missing.length ? ` (missing: ${missing.map(t => t.level).join(', ')}; \`/leveladmin setup\` creates them)` : ''}`,
     stuck.length ? `⚠️ My role is below ${stuck.length} level role(s), so I can't hand them out. Drag my role above them.` : null,

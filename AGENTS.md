@@ -6,3 +6,5 @@
 - Build transcript participant counts from the same fetched messages used for the HTML to keep the summary consistent.
 - Keep pagination payloads reusable by commands and button listeners so clamped pages and refreshed totals behave identically.
 - Apply hoster role icons from packaged emoji PNGs, fingerprinting source and current icon to make startup idempotent; the associated panel is read-only.
+- Route member-message threats (scams, cross-channel copies, strikes, the private warning) through `utils/threats.js`; guards call it after skipping `isMod`, so punishments and wording stay in one place.
+- File harmful-attempt incidents in Threat Defence from `logIncident` only; staff actions stay in the security log.

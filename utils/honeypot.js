@@ -12,7 +12,7 @@ const P = PermissionsBitField.Flags;
 const SHIELD_FILE = 'groovix-shield.png';
 const SHIELD_PATH = path.join(__dirname, '..', 'assets', SHIELD_FILE);
 // The headline is the first line of the message text: Discord only draws "###" headings and custom emojis there.
-const TITLE = '### Spam Trap! <a:exclaim:100000000000134000>';
+const TITLE = '### Spam Trap! <a:exclaim:100000000000143000>';
 // The owner's wording. "-#" is Discord's small text; the link is the only one in the message.
 const SAFETY_URL = 'https://discord.com/safety';
 const TEXT = 'This channel is a **trap for spammers**. If you post `here`, you will be automatically **BANNED**!\n\n' +
@@ -20,7 +20,7 @@ const TEXT = 'This channel is a **trap for spammers**. If you post `here`, you w
   `-# Not sure about a message? Read [Discord's safety tips](${SAFETY_URL}).`;
 const FOOTER = 'Groovix | Trapper';
 
-const channelId = () => (process.env.HONEYPOT_CHANNEL_ID || '100000000000093000').trim();
+const channelId = () => (process.env.HONEYPOT_CHANNEL_ID || '100000000000101000').trim();
 const isTrap = message => !!message.guild && message.channelId === channelId();
 
 // The Groovix Shield emoji: set in Discord with /honeypot emoji (saved), or HONEYPOT_BUTTON_EMOJI in .env.
@@ -34,7 +34,7 @@ function shieldEmoji() {
 // The emoji on the "Trapped" button. Its own setting, so the picture on the message can stay as it is:
 // /honeypot emoji place:Trapped button (saved), or HONEYPOT_TRAPPED_EMOJI in .env. Animated emojis work on buttons.
 // "same" uses the picture's emoji on the button too.
-const DEFAULT_TRAPPED = '<a:banned:100000000000060000>';
+const DEFAULT_TRAPPED = '<a:banned:100000000000067000>';
 function buttonEmoji() {
   const saved = (setting('HONEYPOT_TRAPPED_EMOJI') || '').trim();
   const raw = saved.toLowerCase() === 'same' ? '' : (saved || DEFAULT_TRAPPED);

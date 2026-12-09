@@ -1,6 +1,6 @@
 # Groovix | by grvhy
 
-![version](https://img.shields.io/badge/version-1.6.5-5865F2) ![node](https://img.shields.io/badge/node-%E2%89%A520.12-339933) ![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2) ![license](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey) [![Tests](https://github.com/grvhy/Groovix/actions/workflows/tests.yml/badge.svg)](https://github.com/grvhy/Groovix/actions/workflows/tests.yml)
+![version](https://img.shields.io/badge/version-1.6.6-5865F2) ![node](https://img.shields.io/badge/node-%E2%89%A520.12-339933) ![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2) ![license](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey) [![Tests](https://github.com/grvhy/Groovix/actions/workflows/tests.yml/badge.svg)](https://github.com/grvhy/Groovix/actions/workflows/tests.yml)
 
 **Groovix** is an all-in-one Discord bot built for the **Old Gen / Next Gen Services** community: tickets, vouches, verification, levels, self roles, giveaways, polls, server logs and strong protection against raids, nukes and spam bots. It remembers everything it counts, repairs itself on start, and never needs its code edited to change a setting.
 
@@ -38,7 +38,7 @@
 ### Levels and self roles
 - Every message earns XP once a minute; levels run to 100 with a new name-colour role every 5 levels, from Slate to Prismatic.
 - Server boosters earn x1.5 XP on weekdays and x2.5 XP at weekends.
-- `/rank`, `/levelslb` (overall, weekly, monthly, messages), level-up messages, and a roadmap message with a banner and an Opt-Out button.
+- `/rank`, `/levelslb` (overall, weekly, monthly, messages, reactions), optional level-up messages, and a roadmap message with a banner and an Opt-Out button.
 - Missing level roles, badge emojis and role icons are made by the bot. `/levels import` brings levels over from the level roles and old Arcane level-up messages, so nobody starts again.
 - Self roles: button messages for region, platform, pings and XP opt-out. A button never hands out a role with staff permissions.
 
@@ -47,7 +47,10 @@
 - **Anti-spam:** message, repeat and mention limits with timeouts.
 - **Anti-nuke:** watches mass channel, role and ban actions, quarantines the account and tries to restore what was removed.
 - **Groovix Shield spam trap:** anyone who writes in the trap channel is banned permanently, with a live "Trapped" counter.
-- **Link guard** and new-account detection.
+- **Link guard** and new-account detection. Staff roles are never checked.
+- **Scam guard**: crypto, fake giveaway and fake Nitro scams are removed and the sender is timed out; the same message in several channels is removed everywhere.
+- **Picture check** in the chat channels: warning, timeout, then ban.
+- **Threat Defence**: every harmful attempt is logged in one channel, numbered.
 - Limits are changed from Discord with `/antiraid` and `/antinuke`. Every action is saved as an incident that admins can review, undo and export as a branded PDF.
 
 ### Moderation and logs
@@ -153,7 +156,7 @@ Both run without a bot token and without touching a real server. GitHub Actions 
 
 ## Updating
 
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each version. The current version is **v1.6.5**.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version. The current version is **v1.6.6**.
 
 ## Privacy of this repository
 

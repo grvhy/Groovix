@@ -2,64 +2,80 @@
 
 Newest first. The bot posts the same entries in its updates channel.
 
+## v1.6.6 — Threat Defence, scam guard and instant verification
+
+- **Fixed:** verification gives the Member role the moment the check is passed. Approve Groovix is optional afterwards and never holds anyone back.
+- **Threat Defence:** every harmful attempt (anti-nuke, anti-raid, scams, removed links, explicit pictures, the spam trap) is logged in the new Threat Defence channel, numbered, under an overview message.
+- **Scams:** crypto, fake giveaways, fake Nitro and gift links are removed at once and the sender is timed out; a third time is a ban.
+- **Cross-channel spam:** the same message, link or picture sent to several channels is removed everywhere and the sender is timed out.
+- **Staff:** Owner, Co-Owner, Admin and Moderator can post any link. Groovix does nothing.
+- **Links:** the warning goes to the sender alone. A member who keeps posting links is timed out.
+- **Explicit pictures:** now checked in General, PS Chat, Trickshotting, Links, Socials, Memes and Ticket Support: warning, timeout, then ban.
+- **Spam Trap:** unchanged. Anything posted there is an instant permanent ban.
+- **Tickets:** numbers carry on from Ticket Tool with no zeros in front, such as oldgen-name-598.
+- **Levels:** level-up messages are off now the levels channel is gone. Name colours are still given.
+- **Leaderboard:** the kept message no longer shows a page number, and the Reactions board counts every reaction in the server's history.
+- **Anti-Nuke:** the emoji.gg bot can add, copy, delete and back up emojis without setting it off.
+- **Updates:** every line in these posts starts with its section in bold.
+
 ## v1.6.5 — Security check, auto roles and a new welcome layout
 
-- New /security status: one private answer that checks the anti-raid, anti-spam and anti-nuke settings, the log and backup channels, and who holds which staff permission, and lists what to fix.
-- New /autorole for Owner, Co-Owner, Admin and Moderator: bulk add and bulk remove give or take a role for a whole target group (asks before it starts), temp add and temp remove change one member's role for a set time, and revoke ends a temp role early. Every change is logged with its reason.
-- Welcome and exit messages: the display name in bold, the mention and the username in a box under it, and the person's own avatar and display name in the footer.
-- Leaderboard message footer reads Groovix | Leaderboards.
-- Level roadmap: every level shows its badge emoji again. A badge that goes missing is made again and the roadmap is redrawn by itself.
-- Pic Perms role: its holders can send GIFs from Discord's emoji, GIF and sticker picker.
-- /cmd role: its holders can use all the All Users slash commands.
-- /healthcheck also checks the Pic Perms and /cmd roles and the temp roles.
-- Link guard: invites to partner servers the owner allows (LINK_ALLOWED_INVITES) may be posted; every other invite is still removed.
-- Settings file: the backup server invite, the partner invites and the XP Exempt role are filled in. Only the bot token and client secret are left to paste.
+- **New /security status:** one private answer that checks the anti-raid, anti-spam and anti-nuke settings, the log and backup channels, and who holds which staff permission, and lists what to fix.
+- **Commands:** New /autorole for Owner, Co-Owner, Admin and Moderator: bulk add and bulk remove give or take a role for a whole target group (asks before it starts), temp add and temp remove change one member's role for a set time, and revoke ends a temp role early. Every change is logged with its reason.
+- **Welcome and exit messages:** the display name in bold, the mention and the username in a box under it, and the person's own avatar and display name in the footer.
+- **Leaderboard:** Leaderboard message footer reads Groovix | Leaderboards.
+- **Level roadmap:** every level shows its badge emoji again. A badge that goes missing is made again and the roadmap is redrawn by itself.
+- **Pic Perms role:** its holders can send GIFs from Discord's emoji, GIF and sticker picker.
+- **/cmd role:** its holders can use all the All Users slash commands.
+- **Health check:** /healthcheck also checks the Pic Perms and /cmd roles and the temp roles.
+- **Link guard:** invites to partner servers the owner allows (LINK_ALLOWED_INVITES) may be posted; every other invite is still removed.
+- **Settings file:** the backup server invite, the partner invites and the XP Exempt role are filled in. Only the bot token and client secret are left to paste.
 
 ## v1.6.4 — Clear logs, stronger protection and new staff tools
 
-- Logs: every entry now says who did what in a sentence at the top (who deleted, edited, changed, banned), and each log channel has its own running number: Ticket Events, Message Events, Member Events, Security Events, Command Events, Giveaway Events and Voice Events.
-- Leaderboards: members who leave are hidden from the vouch, XP, weekly, monthly, messages and reactions boards. Nothing is deleted: they carry on where they left off when they join again.
-- Backup message reads Groovix Backup and lists everything it holds.
-- Giveaways: the entry count is in bold.
-- /info shows who made Groovix, the GitHub page, the source code, and the Terms of Service and Privacy Policy.
-- Decorative emojis removed from command replies, including /kick.
-- Spam Trap: the Trapped button has its own animated emoji; the picture on the message is unchanged.
-- Hoster Roles: Clear Roles button removed. Press a role button again to take it off.
-- Level badges 5 to 100 redrawn with their numbers in Montserrat ExtraBold; the roadmap picture, badge emojis and role icons are updated by the bot, and spare copies are removed.
-- Ticket Support: questions about help, a ticket, a reply or closing get an answer that fits. Spamming the channel is warned once, then timed out.
-- Anti-nuke: whoever adds an unknown bot is stopped and the bot is banned; renames and permission changes now count; server name, icon and banner changes are put back.
-- Anti-spam: mentions spread over several messages and repeated @everyone or @here are stopped. Anti-raid: brand-new accounts with no profile picture count twice.
-- New staff commands for Owner, Co-Owner, Admin and Moderator: /lockdown, /unlock, /purge, /slowmode, /warn and /warns.
+- **Logs:** every entry now says who did what in a sentence at the top (who deleted, edited, changed, banned), and each log channel has its own running number: Ticket Events, Message Events, Member Events, Security Events, Command Events, Giveaway Events and Voice Events.
+- **Leaderboards:** members who leave are hidden from the vouch, XP, weekly, monthly, messages and reactions boards. Nothing is deleted: they carry on where they left off when they join again.
+- **Backup:** Backup message reads Groovix Backup and lists everything it holds.
+- **Giveaways:** the entry count is in bold.
+- **Info:** /info shows who made Groovix, the GitHub page, the source code, and the Terms of Service and Privacy Policy.
+- **Fixed:** Decorative emojis removed from command replies, including /kick.
+- **Spam Trap:** the Trapped button has its own animated emoji; the picture on the message is unchanged.
+- **Hoster Roles:** Clear Roles button removed. Press a role button again to take it off.
+- **Levels:** Level badges 5 to 100 redrawn with their numbers in Montserrat ExtraBold; the roadmap picture, badge emojis and role icons are updated by the bot, and spare copies are removed.
+- **Ticket Support:** questions about help, a ticket, a reply or closing get an answer that fits. Spamming the channel is warned once, then timed out.
+- **Anti-nuke:** whoever adds an unknown bot is stopped and the bot is banned; renames and permission changes now count; server name, icon and banner changes are put back.
+- **Anti-spam:** mentions spread over several messages and repeated @everyone or @here are stopped. Anti-raid: brand-new accounts with no profile picture count twice.
+- **Commands:** New staff commands for Owner, Co-Owner, Admin and Moderator: /lockdown, /unlock, /purge, /slowmode, /warn and /warns.
 
 ## v1.6.3 — Counted logs, cleaner tickets and stricter channels
 
-- Logs: every kind of entry and every slash command now has its own saved counter, still with the avatar, name and time of whoever did it.
-- New /logs search finds logged events by type, command, user and time range; /logs counters shows every count.
-- Tickets: no emojis on the ticket messages or buttons, Manage Ticket and Set Username / Details, and Ticket Support can unclaim other people's tickets.
-- Level-ups are posted as an embed in Groovix-Levels, without the siren. Badges for levels 80 to 100 redrawn to match the rest.
-- Leaderboard: a Messages top 10 that counts every message, including the server's history.
-- Hoster Roles: Cipher, xbG and XBLX buttons for hosters only, plus Clear Roles.
-- Ticket Support channel: 50 different replies that point members to their ticket.
-- Links from members are removed with a 15 second warning (50 different lines) and no timeout.
-- Memes: an explicit picture is removed, the member is timed out and warned.
-- Spam Trap message reworded: a trap for spammers, with a reminder about suspicious private messages.
-- /healthcheck looks at the verify channel as it is now, so deleted messages and bots that left are no longer reported, and checks the new channels.
-- Backup message without the emoji; .env.example needs only the bot token and the client secret.
+- **Logs:** every kind of entry and every slash command now has its own saved counter, still with the avatar, name and time of whoever did it.
+- **Logs:** New /logs search finds logged events by type, command, user and time range; /logs counters shows every count.
+- **Tickets:** no emojis on the ticket messages or buttons, Manage Ticket and Set Username / Details, and Ticket Support can unclaim other people's tickets.
+- **Levels:** Level-ups are posted as an embed in Groovix-Levels, without the siren. Badges for levels 80 to 100 redrawn to match the rest.
+- **Leaderboard:** a Messages top 10 that counts every message, including the server's history.
+- **Hoster Roles:** Cipher, xbG and XBLX buttons for hosters only, plus Clear Roles.
+- **Ticket Support channel:** 50 different replies that point members to their ticket.
+- **Links:** Links from members are removed with a 15 second warning (50 different lines) and no timeout.
+- **Memes:** an explicit picture is removed, the member is timed out and warned.
+- **Spam Trap message reworded:** a trap for spammers, with a reminder about suspicious private messages.
+- **Fixed:** /healthcheck looks at the verify channel as it is now, so deleted messages and bots that left are no longer reported, and checks the new channels.
+- **Backup:** Backup message without the emoji; .env.example needs only the bot token and the client secret.
 
 ## v1.6.2 — Clean messages, polls, hosts and logs
 
-- Includes every v1.6.1 fix: live reaction board, ticket Manage button and quieter Xbox notice.
-- Fixed @everyone role mentions across polls, giveaways, webhooks and logs.
-- Giveaway host option lets staff run a giveaway for someone else; shared colour list and clean prize/winner wording.
-- Polls: seven answers with separate emoji boxes, no time limit and scheduled posting.
-- Transcript creator header, ticket details and participant message totals; paginated vouch leaderboard.
-- Logs show the actor, event number and time, without emojis or review hints; existing incident numbering preserved.
-- Fresh copies of update posts with timestamps, updated vouch reminder and Xbox notice.
-- Recovery uses the working HTTPS Wispbyte address, retaining listener port 9301.
-- Live statistics in the five existing channels: humans, Old Gen Hosters, Next Gen Hosters, bots and unverified members.
-- 100 rotating level-up messages in Groovix-Levels; legacy Rankings remains history-only.
-- Clean bold poll questions and options, closed timestamp and vote count; scheduled posts retry safely.
-- Cipher, xbG and XBLX hoster role icons with a read-only panel; no role members or permissions are changed.
+- **Included:** Includes every v1.6.1 fix: live reaction board, ticket Manage button and quieter Xbox notice.
+- **Fixed:** Fixed @everyone role mentions across polls, giveaways, webhooks and logs.
+- **Giveaways:** Giveaway host option lets staff run a giveaway for someone else; shared colour list and clean prize/winner wording.
+- **Polls:** seven answers with separate emoji boxes, no time limit and scheduled posting.
+- **Tickets:** Transcript creator header, ticket details and participant message totals; paginated vouch leaderboard.
+- **Logs:** Logs show the actor, event number and time, without emojis or review hints; existing incident numbering preserved.
+- **Updates:** Fresh copies of update posts with timestamps, updated vouch reminder and Xbox notice.
+- **Recovery:** Recovery uses the working HTTPS Wispbyte address, retaining listener port 9301.
+- **Live statistics in the five existing channels:** humans, Old Gen Hosters, Next Gen Hosters, bots and unverified members.
+- **Levels:** 100 rotating level-up messages in Groovix-Levels; legacy Rankings remains history-only.
+- **Polls:** Clean bold poll questions and options, closed timestamp and vote count; scheduled posts retry safely.
+- **Hoster Roles:** Cipher, xbG and XBLX hoster role icons with a read-only panel; no role members or permissions are changed.
 
 ## v1.6.1 — Live Reactions Board, Quieter Notice & Ticket Manage Button
 
@@ -132,12 +148,12 @@ Newest first. The bot posts the same entries in its updates channel.
 - **Giveaways:** `/giveaway start` posts a blurple giveaway with one **Enter** button; pressing it again withdraws. When it ends the message turns dark slate, the button switches off and the winners are pinged
 - **Giveaway tools:** `/giveaway edit` (prize, time, winners, role), `/giveaway end`, `/giveaway reroll`, `/giveaway cancel` and `/giveaway list`; giveaways keep their entries and still end on time after a restart
 - **Giveaway footer:** shows the avatar and display name of whoever started it, then `| Giveaways` and the date
-- **Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000069000> role can use `/giveaway`
-- **Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000151000> with the Giveaway ID
+- **Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000076000> role can use `/giveaway`
+- **Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000160000> with the Giveaway ID
 - **Ticket names:** channels are now `oldgen-user-0001`, `nextgen-user-0001` and `support-user-0001`; open tickets are renamed on start and the numbers carry on
 - **Claims:** a hoster can unclaim their own ticket; only the Owner, Co-Owner, Admins and Moderators can unclaim someone else's
 - **Transfer:** `/transfer` hands your claimed ticket to another hoster, with the reason saved in the ticket logs
-- **Ticket logs:** now posted in <#100000000000147000>
+- **Ticket logs:** now posted in <#100000000000156000>
 - **Say:** `/say` shows custom emojis typed as `:name:`
 - **Polls:** the colour option has a list to pick from and still takes your own hex code; a poll picture no longer appears twice after a vote
 - **Status:** 50 rotating status lines
@@ -162,13 +178,13 @@ Newest first. The bot posts the same entries in its updates channel.
 - **Ping:** `/ping` now ends with the bot avatar and `Groovix | Ping Status`, with the date kept
 - **Rules:** admins can now change the rules message from Discord with `/rules edit`, `/rules add`, `/rules remove` and `/rules text`; `/rules reset` puts the original wording back
 - **Embed creator:** `/embedcreator` now follows the same access as `/webhook`
-- **Backups:** the saved-data backup in <#100000000000136000> is now posted through a webhook named **Groovix Backup**
+- **Backups:** the saved-data backup in <#100000000000145000> is now posted through a webhook named **Groovix Backup**
 - **Health check:** `/healthcheck` also checks the log channels
 - **Environment example:** every setting is filled in; only the bot token needs pasting
 
 ## v1.5.3 — Server Rules Panel
 
-- **Rules message:** a clean, numbered rules panel is kept in <#100000000000043000>, with clickable ticket and vouch channels
+- **Rules message:** a clean, numbered rules panel is kept in <#100000000000047000>, with clickable ticket and vouch channels
 - **Readable layout:** two matching embeds hold all twelve rules and the reminder without exceeding Discord's limits
 - **Groovix branding:** bot avatar and `Groovix | Rules` footer, refreshed automatically when the avatar changes
 - **Admin control:** `/rules panel` replaces the rules message with a fresh copy

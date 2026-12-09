@@ -257,13 +257,17 @@ async function reachable({ fresh = false } = {}) {
   selfTest = { at: Date.now(), ok };
   return ok || Date.now() - (state().outsideAt || 0) < OUTSIDE_OK_MS;
 }
-// Should a member who passed the check be sent to Discord's approval page before getting Member?
-async function mustApprove() {
-  const m = mode();
-  if (m === 'forced') return true;
-  if (m !== 'required') return false;
-  return reachable();
+// The same answer without waiting: what the last test said, and a fresh test started in the background when that
+// one is old. Used while a button press is waiting for its reply, where a slow web check would make Discord say
+// "This interaction failed".
+function reachableNow() {
+  if (!enabled() || !listening) return false;
+  if (Date.now() - selfTest.at >= SELFTEST_MS) reachable({ fresh: true }).catch(() => {});
+  return selfTest.ok || Date.now() - (state().outsideAt || 0) < OUTSIDE_OK_MS;
 }
+// Approval never stands between a member and the Member role (v1.6.6): passing the check verifies them at once
+// and the Approve Groovix button is offered afterwards. Kept so older callers get a plain "no".
+async function mustApprove() { return false; }
 const webStatus = () => ({ enabled: enabled(), listening, listenError, port: port(), url: baseUrl(), redirect: redirectUri(), selfTestOk: selfTest.ok, selfTestAt: selfTest.at, outsideAt: state().outsideAt || 0, mode: mode() });
 
 // ---------- IDs after a rebuild ----------
@@ -517,6 +521,6 @@ module.exports = {
   validInvite, backupInvite, setBackupInvite, noticePayload, noticeTargets, notify,
   MAP_STORE, TOKEN_STORE, SCOPES, POWER, net, enabled, mode, baseUrl, redirectUri, port, state, reload,
   approved, approvedCount, remember, forget, passFor, makeState, readState, approvalUrl, approvalRow,
-  handleCallback, startServer, stopServer, reachable, mustApprove, webStatus,
+  handleCallback, startServer, stopServer, reachable, reachableNow, mustApprove, webStatus,
   applyIdMap, mapId, plan, rebuild, rolesToGive, giveRolesBack, addMembers, restoring, holdGuards, isBusy,
 };

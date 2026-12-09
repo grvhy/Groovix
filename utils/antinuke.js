@@ -137,9 +137,20 @@ async function trigger(guild, userId, record, headline) {
   }
 }
 
+const EMOJI_WORK = new Set([AuditLogEvent.EmojiCreate, AuditLogEvent.EmojiUpdate, AuditLogEvent.EmojiDelete, AuditLogEvent.StickerCreate, AuditLogEvent.StickerUpdate, AuditLogEvent.StickerDelete]);
+const emojiRoles = () => { const raw = process.env.EMOJI_MANAGER_ROLE_IDS; return (raw === undefined ? '100000000000092000' : raw).split(',').map(s => s.trim()).filter(Boolean); };
+async function emojiManager(guild, userId) {
+  const roles = emojiRoles();
+  if (!roles.length) return false;
+  const member = guild.members.cache.get(userId) || await guild.members.fetch(userId).catch(() => null);
+  return !!member && roles.some(id => (member.roles?.cache ? member.roles.cache.has(id) : false));
+}
 async function onAuditEntry(entry, guild) {
   const userId = entry.executorId;
   if (!userId || isTrusted(guild, userId)) return;
+  // The emoji manager role (the emoji.gg bot): adding, copying, renaming, deleting and backing up emojis and
+  // stickers is its job, so that work is never counted. Anything else it does is watched like anyone else's.
+  if (EMOJI_WORK.has(entry.action) && await emojiManager(guild, userId)) return;
   const key = `${guild.id}:${userId}`;
   const record = records.get(key) || { hits: [], targets: new Set(), reverts: new Map(), identity: [], busy: false };
   records.set(key, record);
@@ -238,4 +249,4 @@ async function onAuditEntry(entry, guild) {
   }
 }
 
-module.exports = { onAuditEntry, rememberChannel, rememberRole, WATCHED, EDITS, IDENTITY };
+module.exports = { emojiManager, emojiRoles, EMOJI_WORK, onAuditEntry, rememberChannel, rememberRole, WATCHED, EDITS, IDENTITY };

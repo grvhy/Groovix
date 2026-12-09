@@ -28,18 +28,18 @@ const ids = text => String(text || '').split(',').map(s => s.trim()).filter(Bool
 const enabled = () => env('LEVELS', 'on').toLowerCase() !== 'off';
 // Older host configurations sometimes pointed level-up messages at the Arcane import/history channel.
 // Keep that channel for history only; send new announcements to Groovix-Levels.
-const channelId = () => { const id=env('LEVELS_CHANNEL_ID','100000000000154000'); return id==='100000000000094000' ? '100000000000154000' : id; };
-const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000156000');
-const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000155000');
-const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000094000');
+const channelId = () => { const id=env('LEVELS_CHANNEL_ID','100000000000163000'); return id==='100000000000102000' ? '100000000000163000' : id; };
+const roadmapChannelId = () => env('LEVELS_ROADMAP_CHANNEL_ID', '100000000000165000');
+const leaderboardChannelId = () => env('LEVELS_LEADERBOARD_CHANNEL_ID', '100000000000164000');
+const importChannelId = () => env('LEVELS_IMPORT_CHANNEL_ID', '100000000000102000');
 const xpMin = () => Math.max(1, Math.round(number('LEVEL_XP_MIN', 15)));
 const xpMax = () => Math.max(xpMin(), Math.round(number('LEVEL_XP_MAX', 25)));
 const cooldownMs = () => number('LEVEL_XP_COOLDOWN_SECONDS', 60) * 1000;
 const boostWeekday = () => Math.max(1, number('LEVEL_BOOST_WEEKDAY', 1.5));
 const boostWeekend = () => Math.max(1, number('LEVEL_BOOST_WEEKEND', 2.5));
-const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000063000>');
+const LOGO = () => env('LEVEL_UP_EMOJI', '<a:OGServices_Logo:100000000000070000>');
 // Channels where writing earns nothing: the spam trap, the verify channel and anything listed in .env.
-const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000093000'), env('VERIFY_CHANNEL_ID', '100000000000053000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
+const ignoredChannels = () => new Set([env('HONEYPOT_CHANNEL_ID', '100000000000101000'), env('VERIFY_CHANNEL_ID', '100000000000059000'), ...ids(process.env.LEVEL_IGNORE_CHANNEL_IDS)]);
 
 // ---- the maths: level L needs 50 x L x L XP in total (level 5 = 1,250, level 100 = 500,000) ----
 const xpFor = level => 50 * level * level;
@@ -418,7 +418,11 @@ function nextLine() {
 }
 // The level-up message is an embed: logo, the line, and on a new colour tier the badge and the role underneath.
 // The member is mentioned inside the embed, the colour is their tier's, and the footer is "Groovix | Levels | time".
+// Level-up messages are off since v1.6.6: the owner removed the levels channel, members look at the leaderboard.
+// LEVEL_UP_MESSAGES=on (with LEVELS_CHANNEL_ID) brings them back. Name colours are still given either way.
+const announceOn = () => env('LEVEL_UP_MESSAGES', 'off').toLowerCase() === 'on';
 async function announce(guild, member, level, tierChanged) {
+  if (!announceOn()) { delivery.error = ''; return false; }
   const ch = guild.channels.cache.get(channelId());
   if (!ch || !ch.isTextBased?.()) { delivery.error='Groovix-Levels channel is missing or not a text channel.'; delivery.at=Date.now(); return false; }
   const tier = tierFor(level);
@@ -668,7 +672,9 @@ async function importReactions(guild, { hints = null, perChannel = Math.min(5000
   for (const [id, count] of hints || []) if (count > (counts.get(id) || 0)) counts.set(id, count);
   for (const [id, count] of counts) if (setReactions(id, count, { atLeast: true }).changed) report.raised++;
   report.members = counts.size;
-  load().reactionsImported = { at: Date.now(), members: report.members, raised: report.raised };
+  // full: every message the bot can read was looked at (the once-only start-up count), not just the newest ones.
+  const was = load().reactionsImported || {};
+  load().reactionsImported = { at: Date.now(), members: report.members, raised: report.raised, full: !!was.full || (perChannel === Infinity && !report.partial) };
   save({ now: true });
   return report;
 }
@@ -694,6 +700,7 @@ module.exports = {
   TIERS, MAX_LEVEL, BOARDS, enabled, channelId, roadmapChannelId, leaderboardChannelId, importChannelId, xpMin, xpMax, cooldownMs, boostWeekday, boostWeekend,
   xpFor, levelOf, tierFor, nextTier, roleName, profile, addXp, setLevel, reset, flush, takeBoardDirty, markBoardDirty, boardDrawn, boardStatus, periodKeys,
   isWeekend, isBooster, multiplier, exemptRole, isOut, setOut, roleFor, emojiFor, usableEmoji, ensureEmojis, repairBadges, withoutBadge, refreshBadges, ensureIcons, ensureRoles, colorsFor, canGive, syncRoles, syncAll,
-  memberIds, delivery, announce, onMessage, countMessage, countHistory, historyStatus, levelUp, board, rankOf, parseLevelUps, importLevels, size, clearCooldowns,
+  memberIds, delivery, announce, announceOn, onMessage, countMessage, countHistory, historyStatus, levelUp, board, rankOf, parseLevelUps, importLevels, size, clearCooldowns,
+  reactionsCounted: () => !!(load().reactionsImported || {}).full,
   lines, nextLine, addReaction, setReactions, onReaction, parseReactionCounts, importReactions,
 };

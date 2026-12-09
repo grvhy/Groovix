@@ -1,15 +1,19 @@
 // Link guard. Members may not post links: the message is removed at once (also when a link is added by editing)
-// and a short warning embed is shown for 15 seconds, with one of the 50 lines in data/link-warnings.json.
-// Nobody is timed out. Every removal is written to the security log as a Link event, and the reason says when the
-// link was a dangerous one (invite to another server, fake or expired invite, fake Discord/Steam link, IP grabber,
-// "free Nitro" scam).
-// Left alone: staff (Manage Messages), the staff and hoster roles, ticket channels, GIFs from the GIF picker,
+// and the member alone is warned (a private message; shown in the channel for 15 seconds when those are closed),
+// with one of the 50 lines in data/link-warnings.json. A member who keeps posting links is timed out
+// (LINK_TIMEOUT_AT links in LINK_STRIKE_MINUTES). Scams, trap links (IP grabber, fake Discord/Steam page, "free
+// Nitro") and the same message in several channels are removed and timed out at once: see utils/threats.js.
+// Every removal is written to the Threat Defence log.
+// Never checked: Owner, Co-Owner, Admin and Moderator. Left alone by the plain link rule: anyone with Manage
+// Messages, the hoster roles, ticket channels, GIFs from the GIF picker,
 // Discord's own links and invites to this server. LINK_ALLOWED_DOMAINS, LINK_EXEMPT_CHANNEL_IDS and
 // LINK_EXEMPT_ROLE_IDS in .env add to that. LINK_GUARD=dodgy goes back to removing only the dangerous links.
 const { Events, EmbedBuilder, PermissionsBitField } = require('discord.js');
 const { flagUser } = require('../utils/detect');
 const { logIncident } = require('../utils/incidents');
 const { isTrap } = require('../utils/honeypot');
+const { isMod } = require('../utils/access');
+const Threats = require('../utils/threats');
 
 const INVITE_RE = /(?:https?:\/\/)?(?:www\.)?(?:discord(?:app)?\.com\/invite|discord\.gg|dsc\.gg|discord\.me|discord\.io|invite\.gg)\/([\w-]{2,})/gi;
 const URL_RE = /https?:\/\/([^\s/<>"']+)/gi;
@@ -73,15 +77,22 @@ function findLink(message) {
 }
 
 async function check(message) {
-  if (mode() === 'off') return;
-  if (!message.guild || !message.author || message.author.bot) return;
-  if (isTrap(message)) return; // the spam trap deals with its own channel
+  if (!message.guild || !message.author || message.author.bot || message.webhookId || message.system) return;
+  if (isTrap(message)) return; // the spam trap deals with its own channel: anything posted there is a permanent ban
   const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
   if (!member) return;
+  // Owner, Co-Owner, Admin and Moderator may post any link: nothing is checked, removed or logged.
+  if (isMod(member, message.guild)) return;
   const P = PermissionsBitField.Flags;
   if (member.permissions.has(P.ManageMessages) || member.permissions.has(P.Administrator)) return;
 
+  // Scams and the same message in several channels come first: removed and timed out (utils/threats.js).
+  if (await Threats.inspect(message, member).catch(() => null)) return;
+  if (mode() === 'off') return;
+
   const dodgy = await findProblem(message);
+  // A trap link (IP grabber, fake Discord or Steam page, "free Nitro") is a scam, not just a link.
+  if (dodgy && !/invite/i.test(dodgy)) { await Threats.punishScam(message, member, dodgy); return; }
   let problem = dodgy;
   if (!problem && mode() === 'on') {
     const roles = exemptRoles();
@@ -93,19 +104,22 @@ async function check(message) {
   const content = (message.content || '').slice(0, 1000);
   await message.delete().catch(() => {});
   if (dodgy) flagUser(member.id, 'Posted a dodgy link');
+  // A warning the first times; a member who keeps posting links is timed out.
+  const count = Threats.strike(member.id, 'link');
+  const minutes = Threats.linkTimeoutMinutes();
+  const timedOut = Threats.linkTimeoutAt() > 0 && count >= Threats.linkTimeoutAt() ? await Threats.timeoutFor(member, minutes, 'Link guard: kept posting links') : false;
   const line = require('../utils/rotation').next('linkWarnings', 'link-warnings', [FALLBACK_LINE]).replaceAll('{user}', `<@${member.id}>`);
-  const warning = new EmbedBuilder().setColor(0xed4245).setDescription(line);
-  try { warning.setFooter(require('../utils/branding').footer(message.client, 'Link Guard')).setTimestamp(); } catch { /* shown without a footer */ }
-  await message.channel.send({ embeds: [warning], allowedMentions: { parse: [] } })
-    .then((m) => { const t = setTimeout(() => m.delete().catch(() => {}), WARNING_MS); if (t.unref) t.unref(); }).catch(() => {});
-  await logIncident(message.guild, 'spam', new EmbedBuilder().setColor(0xed4245).setTitle('Link removed')
+  const more = timedOut ? `\nYou kept posting links, so you have been timed out for **${Threats.length(minutes)}**.`
+    : Threats.linkTimeoutAt() > 0 ? '\n-# Keep posting links and you will be timed out.' : '';
+  const how = await Threats.tell(message, member, `${line}${more}`, 'Link Guard');
+  await logIncident(message.guild, 'spam', new EmbedBuilder().setColor(0xed4245).setTitle(timedOut ? 'Link removed, member timed out' : 'Link removed')
     .addFields(
       { name: 'User', value: `<@${member.id}> (${member.id})`, inline: true },
       { name: 'Channel', value: `<#${message.channelId}>`, inline: true },
       { name: 'Reason', value: problem },
       { name: 'Message', value: content || '(empty)' },
-      { name: 'Action', value: 'Message removed, warning shown for 15 seconds. No timeout.' })
-    .setTimestamp(), { userId: member.id, userTag: member.user.tag, reason: problem });
+      { name: 'Action', value: `Message removed. ${timedOut ? `Timed out for ${Threats.length(minutes)} (${count} links in ${Threats.linkWindowMinutes()} minutes).` : 'No timeout.'} ${Threats.told(how)}` })
+    .setTimestamp(), { userId: member.id, userTag: member.user.tag, reason: problem, ...(timedOut ? { action: 'timeout', undo: { kind: 'timeout' } } : {}) });
 }
 
 module.exports = {

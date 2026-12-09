@@ -17,7 +17,7 @@ const ROLE_KEYS = ['STAFF_ROLE_IDS', 'TICKET_SENIOR_ROLE_IDS', 'HOSTER_ROLE_ID',
 const ids = key => String(process.env[key] || '').split(',').map(s => s.trim()).filter(Boolean);
 // "Staff" on this server is four roles and nothing else: Owner, Co-Owner, Admin and Moderator (MOD_ROLE_IDS).
 // Hosters, Ticket Support and the Giveaways role are not staff.
-const MOD_DEFAULT = '100000000000056000,100000000000072000,100000000000047000,100000000000085000';
+const MOD_DEFAULT = '100000000000062000,100000000000079000,100000000000053000,100000000000093000';
 const modRoles = () => { const set = ids('MOD_ROLE_IDS'); return set.length ? set : MOD_DEFAULT.split(','); };
 function isMod(member, guild = member?.guild) {
   if (!member) return false;

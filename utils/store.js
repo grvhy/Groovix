@@ -12,7 +12,7 @@ const LEGACY = path.join(__dirname, '..', 'data');
 const DIR = (process.env.DATA_DIR || '').trim() ? path.resolve(process.env.DATA_DIR.trim()) : path.join(__dirname, '..', 'storage');
 const BACKUPS = path.join(DIR, 'backups');
 const KEEP_DAYS = 7;
-const NAMES = ['vouches', 'tickets', 'honeypot', 'incidents', 'settings', 'greetings', 'branding', 'webhooks', 'updates', 'counts', 'polls', 'serverlogs', 'rules', 'giveaways', 'emojis', 'levels', 'selfroles', 'notices', 'verifywatch', 'snapshot', 'recoverymap', 'logcounters', 'roster', 'warnings', 'lockdown', 'autorole'];
+const NAMES = ['vouches', 'tickets', 'honeypot', 'incidents', 'settings', 'greetings', 'branding', 'webhooks', 'updates', 'counts', 'polls', 'serverlogs', 'rules', 'giveaways', 'emojis', 'levels', 'selfroles', 'notices', 'verifywatch', 'snapshot', 'recoverymap', 'logcounters', 'roster', 'warnings', 'lockdown', 'autorole', 'threats'];
 
 const changed = new Set(); // names written since the last Discord backup
 const lastBak = new Map(); // name -> time the .bak copy was last refreshed

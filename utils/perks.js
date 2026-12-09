@@ -10,9 +10,9 @@ const { PermissionsBitField, ChannelType } = require('discord.js');
 
 const P = PermissionsBitField.Flags;
 const env = (key, fallback = '') => (process.env[key] || fallback).trim();
-const picRoleId = () => env('PIC_PERMS_ROLE_ID', '100000000000065000');
-const cmdRoleId = () => env('CMD_ROLE_ID', '100000000000066000');
-const memberRoleId = () => env('MEMBER_ROLE_ID', '100000000000038000');
+const picRoleId = () => env('PIC_PERMS_ROLE_ID', '100000000000072000');
+const cmdRoleId = () => env('CMD_ROLE_ID', '100000000000073000');
+const memberRoleId = () => env('MEMBER_ROLE_ID', '100000000000041000');
 const auto = () => env('PERK_ROLES_AUTO', 'on').toLowerCase() !== 'off';
 // CMD_ROLE_ONLY=on: plain members need the /cmd role to use the "All Users" commands (off: every member may).
 const cmdOnly = () => env('CMD_ROLE_ONLY', 'off').toLowerCase() === 'on';

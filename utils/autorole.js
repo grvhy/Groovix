@@ -42,7 +42,7 @@ function refuse(guild, role, staffMember, { bulk = false, giving = true } = {}) 
   if (staffMember && staffMember.id !== guild.ownerId && staffMember.roles?.highest && staffMember.roles.highest.comparePositionTo(role) <= 0) return `**${role.name}** is the same as or above your own highest role.`;
   if (giving && POWER.some(flag => role.permissions.has(flag))) return `**${role.name}** carries staff permissions. Staff roles are never handed out by \`/autorole\`: give them by hand in Server Settings.`;
   if (bulk) {
-    if ([env('MEMBER_ROLE_ID', '100000000000038000'), env('UNVERIFIED_ROLE_ID', '100000000000052000')].includes(role.id)) return `**${role.name}** is handled by verification, so it is not changed in bulk.`;
+    if ([env('MEMBER_ROLE_ID', '100000000000041000'), env('UNVERIFIED_ROLE_ID', '100000000000058000')].includes(role.id)) return `**${role.name}** is handled by verification, so it is not changed in bulk.`;
     try { const L = require('./levels'); if (L.TIERS.some(t => { const r = L.roleFor(t, guild); return r && r.id === role.id; })) return `**${role.name}** is a level role. Level roles follow XP: use \`/leveladmin sync\`.`; } catch { /* levels are optional */ }
   }
   return null;

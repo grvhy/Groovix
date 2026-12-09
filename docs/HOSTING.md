@@ -160,7 +160,7 @@ How it works:
   From then on they stay.
 
 **Groovix Shield spam trap**
-- Channel `100000000000093000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+- Channel `100000000000101000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
   with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
 - Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
   posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
@@ -231,7 +231,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000134000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000143000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -273,7 +273,7 @@ Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
 ## v1.5.3: server rules message
 
-- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000043000` from `.env.example` to your
+- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000047000` from `.env.example` to your
   existing `.env`; if you leave it out, the bot still uses that channel by default.
 - On start, Groovix keeps one clean rules message in the rules channel. It contains two matching embeds so all
   twelve rules and the reminder fit Discord's limits. Ticket and vouch channel names are clickable.
@@ -597,7 +597,7 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   Server Members Intent and Manage Channels. Names update within six minutes; unchanged names are not edited.
   Disable the old statistics bot's renaming so the two bots do not fight over channel names.
 - **Levels** uses all 100 distinct lines already included in v1.6.1, saving its place through restarts. New
-  announcements go to `100000000000154000`; Rankings `100000000000094000` is import history, not a destination.
+  announcements go to `100000000000163000`; Rankings `100000000000102000` is import history, not a destination.
   A legacy `.env` pointing announcements at that history channel is corrected without moving any role members.
   If introducing Groovix levels, run `/leveladmin import` and confirm its preview to carry Arcane progress across;
   the import only raises progress and does not change members' level roles. New messages are posted on an actual
@@ -631,9 +631,9 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   user without Manage Messages still needs a Discord command-permission override to see `/giveaway`; the bot cannot
   change that through its bot token. The health report no longer sends hosters to Integrations.
 
-**Hoster icons:** startup applies Cipher to role `100000000000082000`, xbG to `100000000000083000`,
-and the xbls emoji to XBLX role `100000000000084000`. A read-only Hoster Roles message is kept in
-`100000000000078000`; it does not grant hoster access. Existing role members, permissions, names and colours
+**Hoster icons:** startup applies Cipher to role `100000000000089000`, xbG to `100000000000090000`,
+and the xbls emoji to XBLX role `100000000000091000`. A read-only Hoster Roles message is kept in
+`100000000000085000`; it does not grant hoster access. Existing role members, permissions, names and colours
 stay unchanged. Groovix needs Manage Roles and must sit above these roles; custom role icons require Discord
 role-icon support. If unavailable, the emojis still appear in the message and `/healthcheck` explains why.
 Messages owned by another bot are left alone.
@@ -759,3 +759,57 @@ refused, whatever Discord permissions they hold.
 - Perk roles: `PIC_PERMS_ROLE_ID` holders may send GIFs from Discord's picker and `CMD_ROLE_ID` holders may use the
   All Users commands. On start the bot gives the two roles the Discord permission they need (Embed Links, Use
   Application Commands); `PERK_ROLES_AUTO=off` stops that. Nobody is added to or removed from either role.
+
+## v1.6.6: Threat Defence, scam guard and instant verification
+
+**Updating:** upload the new files and keep `.env` and `storage`. Nothing has to be added to `.env`: every new
+setting has the right value built in. The lines are in `.env.example` if you want to change one.
+
+**Verification.** Passing the check gives the Member role at once. The Approve Groovix button is offered afterwards
+and is never a condition, whatever `VERIFY_APPROVAL` says in an older `.env`. The bot now answers Discord before it
+changes roles, so a slow moment can no longer end in "This interaction failed".
+
+**Threat Defence (`THREAT_DEFENCE_CHANNEL_ID`, `100000000000170000`).** Every harmful attempt is logged there:
+anti-nuke, anti-raid, anti-spam, scams, removed links, explicit pictures and the spam trap. Each entry has the bot's
+avatar and `Groovix | Server Defence #012 | time`. An overview message sits in the channel (`/notice post` puts it
+back if it is deleted). Staff actions (`/ban`, `/timeout`, `/warn` and the rest) stay in the security log. The bot
+needs View Channel, Send Messages, Embed Links and Read Message History in the channel; without the channel the
+entries go to the security log as before. `/healthcheck` and `/security status` both check it.
+
+**Who is never checked.** Owner, Co-Owner, Admin and Moderator (`MOD_ROLE_IDS`) can post any link or picture: the bot
+does nothing and logs nothing. Hosters may still post ordinary links, but a scam from a hoster's account is stopped.
+
+**Scams (`SCAM_GUARD`).** Crypto offers, "MrBeast" and other fake giveaways, fake Nitro and gift links, casino codes
+and money-for-nothing offers, when they come with a link, a ping, a "message me" or a picture. The message is removed
+at once, the sender is timed out for a day (`SCAM_TIMEOUT_MINUTES`), a week the second time, and banned the third
+time inside 30 days (`SCAM_BAN_AFTER`, 0 = never ban). Trap links (IP grabbers, fake Discord or Steam pages) count as
+scams. `/incidents undo` reverses a timeout or ban that was a mistake.
+
+**The same message in several channels (`CROSS_POST_GUARD`).** Three channels inside a minute, or two when it carries
+a link, a ping or a picture: every copy is removed and the sender is timed out for an hour.
+
+**Links.** Removed as before. The warning now goes to the sender alone, as a private message; when their private
+messages are closed it is shown in the channel for 15 seconds. Discord has no "only you can see this" for ordinary
+chat messages, only for buttons and slash commands. Three removed links inside ten minutes is a 10 minute timeout
+(`LINK_TIMEOUT_AT`, 0 = never).
+
+**Explicit pictures (`NSFW_CHANNEL_IDS`).** Checked in General, PS Chat, Trickshotting, Links, Socials, Memes and
+Ticket Support. First a warning, then a 1 hour timeout, then a day, then a ban (`NSFW_BAN_AFTER`, 0 = never ban). A
+picture the model is very sure about starts one step higher. Strikes are forgotten after 30 days (`STRIKE_DAYS`).
+
+**Spam trap.** Unchanged: anything posted there is an instant permanent ban.
+
+**Tickets.** Numbers have no zeros in front and carry on from Ticket Tool: on the first start its last numbers
+(591 Old Gen, 79 Next Gen, 34 General Support) are added once to Groovix's own counts, and open tickets are renamed
+to match (`oldgen-name-598`). `TICKET_TOOL_OLDGEN`, `TICKET_TOOL_NEXTGEN` and `TICKET_TOOL_SUPPORT` change the numbers
+before that first start.
+
+**Levels.** Level-up messages are off (`LEVEL_UP_MESSAGES=off`); name colours are still given. An older `.env` that
+still has `LEVELS_CHANNEL_ID` needs no change. The kept leaderboard message no longer shows a page number, and on the
+first start every reaction in the server's history is counted once in the background for the Reactions board
+(`LEVELS_REACTION_HISTORY`).
+
+**emoji.gg.** The role in `EMOJI_MANAGER_ROLE_IDS` (`100000000000092000`) can add, copy, rename, delete and back up
+emojis and stickers without setting off anti-nuke. Anything else that role does is still watched.
+
+**Updates feed.** Every line starts with its section in bold; the posts from v1.6.2 on are reposted that way.

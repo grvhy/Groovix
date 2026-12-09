@@ -11,7 +11,12 @@ const { fork } = require('child_process');
 
 const env = (name, fallback) => { const v = (process.env[name] || '').trim(); return v || fallback; };
 const num = (name, fallback, min, max) => { const raw = (process.env[name] || '').trim(); const n = Number(raw); return raw !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : fallback; };
-const channelIds = () => env('MEMES_CHANNEL_ID', '100000000000045000').split(',').map(x => x.trim()).filter(Boolean);
+// Every channel members can chat in: General, PS Chat, Trickshotting, Links, Socials, Memes and Ticket Support.
+const CHAT_CHANNELS = '100000000000043000,100000000000140000,100000000000065000,100000000000049000,100000000000050000,100000000000051000,100000000000046000';
+const split = text => String(text).split(',').map(x => x.trim()).filter(Boolean);
+const channelIds = () => [...new Set([...split(env('MEMES_CHANNEL_ID', '100000000000051000')), ...split(env('NSFW_CHANNEL_IDS', CHAT_CHANNELS))])];
+// How sure the model must be before a picture counts as severe (one step further up the ladder).
+const severeAt = () => num('NSFW_SEVERE_THRESHOLD', 0.95, 0.6, 1);
 const mode = () => { const v = env('MEME_GUARD', 'on').toLowerCase(); return v === 'off' ? 'off' : v === 'names' ? 'names' : 'on'; };
 const threshold = () => num('MEME_GUARD_THRESHOLD', 0.8, 0.5, 0.99);
 const timeoutMinutes = () => num('MEME_GUARD_TIMEOUT_MINUTES', 60, 0, 40320);
@@ -120,17 +125,17 @@ async function inspect(message, deps = {}) {
     if (!s) continue;
     state.checked++; state.lastAt = Date.now();
     const why = verdict(s);
-    if (why) { state.flagged++; return { reason: why, by: 'model' }; }
+    if (why) { state.flagged++; return { reason: why, by: 'model', severe: Math.max(Number(s.Porn) || 0, Number(s.Hentai) || 0) >= severeAt() }; }
   }
   return null;
 }
 // For /healthcheck.
 function status() {
   const m = mode();
-  if (m === 'off') return { level: 'warn', text: 'Memes picture check is switched off (MEME_GUARD=off).' };
-  if (m === 'names' || !installed()) return { level: 'warn', text: `Memes picture check is only reading file names and captions, not the pictures themselves. ${m === 'names' ? 'MEME_GUARD=names is set.' : state.error}` };
-  if (state.error) return { level: 'warn', text: `Memes picture check had a problem: ${state.error} Until it works again only file names and captions are read.` };
-  return { level: 'ok', text: `Memes picture check is on${state.checked ? ` (${state.checked} checked, ${state.flagged} removed since start)` : ''}.` };
+  if (m === 'off') return { level: 'warn', text: 'Picture check is switched off (MEME_GUARD=off).' };
+  if (m === 'names' || !installed()) return { level: 'warn', text: `Picture check is only reading file names and captions, not the pictures themselves. ${m === 'names' ? 'MEME_GUARD=names is set.' : state.error}` };
+  if (state.error) return { level: 'warn', text: `Picture check had a problem: ${state.error} Until it works again only file names and captions are read.` };
+  return { level: 'ok', text: `Picture check is on${state.checked ? ` (${state.checked} checked, ${state.flagged} removed since start)` : ''}.` };
 }
 
-module.exports = { channelIds, mode, threshold, timeoutMinutes, pictures, verdict, inspect, scores, status, stop, installed, WORDS, state };
+module.exports = { CHAT_CHANNELS, severeAt, channelIds, mode, threshold, timeoutMinutes, pictures, verdict, inspect, scores, status, stop, installed, WORDS, state };

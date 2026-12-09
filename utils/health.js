@@ -48,9 +48,9 @@ function checkRoles(guild) {
   const top = me.roles.highest;
   const out = [];
   const need = [
-    ['Member', env('MEMBER_ROLE_ID', '100000000000038000'), 'MEMBER_ROLE_ID'],
-    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000052000'), 'UNVERIFIED_ROLE_ID'],
-    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000061000'), 'TICKET_BLACKLIST_ROLE_ID'],
+    ['Member', env('MEMBER_ROLE_ID', '100000000000041000'), 'MEMBER_ROLE_ID'],
+    ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000058000'), 'UNVERIFIED_ROLE_ID'],
+    ['Ticket blacklist', env('TICKET_BLACKLIST_ROLE_ID', '100000000000068000'), 'TICKET_BLACKLIST_ROLE_ID'],
   ];
   for (const [label, id, key] of need) {
     const role = guild.roles.cache.get(id);
@@ -77,10 +77,10 @@ const canSee = (channel, role) => !!channel.permissionsFor(role)?.has(P.ViewChan
 function checkVerification(guild) {
   const out = [];
   const me = guild.members.me;
-  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000051000'));
-  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000053000'));
-  const member = guild.roles.cache.get(env('MEMBER_ROLE_ID', '100000000000038000'));
-  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000052000'));
+  const category = guild.channels.cache.get(env('VERIFY_CATEGORY_ID', '100000000000057000'));
+  const channel = guild.channels.cache.get(env('VERIFY_CHANNEL_ID', '100000000000059000'));
+  const member = guild.roles.cache.get(env('MEMBER_ROLE_ID', '100000000000041000'));
+  const unverified = guild.roles.cache.get(env('UNVERIFIED_ROLE_ID', '100000000000058000'));
 
   if (!category || category.type !== ChannelType.GuildCategory) out.push(item('fail', 'The verification category was not found. Check VERIFY_CATEGORY_ID.'));
   else out.push(item('ok', `Verification category: **${category.name}**.`));
@@ -115,25 +115,26 @@ function channelList() {
   const send = [P.ViewChannel, P.SendMessages, P.EmbedLinks];
   const T = require('./tickets').CFG;
   return [
-    ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000037000'), 'WELCOME_CHANNEL_ID', send, true],
-    ['Exit', env('EXIT_CHANNEL_ID', '100000000000044000'), 'EXIT_CHANNEL_ID', send, true],
-    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000093000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
+    ['Welcome', env('WELCOME_CHANNEL_ID', '100000000000040000'), 'WELCOME_CHANNEL_ID', send, true],
+    ['Exit', env('EXIT_CHANNEL_ID', '100000000000048000'), 'EXIT_CHANNEL_ID', send, true],
+    ['Spam trap', env('HONEYPOT_CHANNEL_ID', '100000000000101000'), 'HONEYPOT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory, P.ManageMessages], true],
     ['Vouches', T.vouch(), 'VOUCH_CHANNEL_ID', [...send, P.ReadMessageHistory, P.ManageMessages], true],
     ['Ticket category', T.category(), 'TICKET_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Ticket transcripts', T.transcript(), 'TICKET_TRANSCRIPT_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory], true],
     ['Ticket log', T.log(), 'TICKET_LOG_CHANNEL_ID', send, false],
     ['Giveaway log', require('./giveaways').logChannelId(), 'GIVEAWAY_LOG_CHANNEL_ID', send, false],
-    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000054000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
+    ['Server Logs category', env('SERVER_LOGS_CATEGORY_ID', '100000000000060000'), 'SERVER_LOGS_CATEGORY_ID', [P.ViewChannel, P.ManageChannels], true],
     ['Server boosts', require('./boosts').channelId(), 'BOOSTER_CHANNEL_ID', send, false],
     ['Server invite', require('./invite').channelId(), 'INVITE_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
     ['Server rules', require('./rules').channelId(), 'RULES_CHANNEL_ID', [...send, P.ReadMessageHistory], true],
     ['Groovix updates', require('./updates').channelId(), 'UPDATES_CHANNEL_ID', [P.ViewChannel, P.ManageWebhooks], false],
     ...(require('./levels').enabled() ? [
-      ['Level-up messages', require('./levels').channelId(), 'LEVELS_CHANNEL_ID', [P.ViewChannel, P.SendMessages], false],
+      ...(require('./levels').announceOn() ? [['Level-up messages', require('./levels').channelId(), 'LEVELS_CHANNEL_ID', [P.ViewChannel, P.SendMessages], false]] : []),
       ['Level roadmap', require('./levels').roadmapChannelId(), 'LEVELS_ROADMAP_CHANNEL_ID', [...send, P.AttachFiles, P.ReadMessageHistory], false],
       ['Leaderboard', require('./levels').leaderboardChannelId(), 'LEVELS_LEADERBOARD_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
     ] : []),
     ['Self roles', require('./selfroles').channelId(), 'SELF_ROLES_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
+    ['Threat Defence log', require('./threats').channelId(), 'THREAT_DEFENCE_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
     ...(require('./notices').enabled() ? [
       ['Server updates (vouch reminder)', require('./notices').announceChannelId(), 'SERVER_UPDATES_CHANNEL_ID', [...send, P.ReadMessageHistory], false],
       ['Services channel (Xbox notice thread)', require('./notices').servicesChannelId(), 'XBOX_NOTICE_CHANNEL_ID', [P.ViewChannel, P.SendMessagesInThreads, P.EmbedLinks, P.ReadMessageHistory], false],
@@ -283,10 +284,11 @@ function checkLevels(guild) {
   const L = require('./levels');
   if (!L.enabled()) return [item('warn', 'Levels are switched off (LEVELS=off in .env).')];
   const out = [];
-  const announce=guild.channels.cache.get(L.channelId());
-  if (!announce) out.push(item('fail',`Groovix-Levels channel ${L.channelId()} is missing.`));
+  const announce=L.announceOn() ? guild.channels.cache.get(L.channelId()) : null;
+  if (!L.announceOn()) { /* level-up messages are off: nothing to check */ }
+  else if (!announce) out.push(item('fail',`Groovix-Levels channel ${L.channelId()} is missing.`));
   else if (!announce.permissionsFor(guild.members.me)?.has([P.ViewChannel,P.SendMessages])) out.push(item('fail','I need View Channel and Send Messages in Groovix-Levels for level-up messages.'));
-  if (L.delivery.error) out.push(item('warn',`Level-up message could not be sent: ${L.delivery.error}`));
+  if (L.announceOn() && L.delivery.error) out.push(item('warn',`Level-up message could not be sent: ${L.delivery.error}`));
   const found = L.TIERS.filter(t => L.roleFor(t, guild));
   const missing = L.TIERS.filter(t => !L.roleFor(t, guild));
   const stuck = found.filter(t => !L.canGive(guild, L.roleFor(t, guild)));
@@ -339,7 +341,7 @@ function checkFeatures(guild) {
   const need = (label, ch, flags) => { const lacks = flags.filter(f => !can(ch, me, [f])).map(f => FLAG_NAMES[String(f)]); if (lacks.length) out.push(item('fail', `**${label}** (<#${ch.id}>): I am missing ${lacks.join(', ')}.`)); return !lacks.length; };
   const L = require('./levels');
   if (L.enabled()) {
-    const levels = guild.channels.cache.get(L.channelId());
+    const levels = L.announceOn() ? guild.channels.cache.get(L.channelId()) : null;
     if (levels) {
       need('Groovix-Levels', levels, [P.ViewChannel, P.SendMessages, P.EmbedLinks]);
       if (!can(levels, memberRole, [P.ViewChannel, P.ReadMessageHistory])) out.push(item('warn', `Members can't see <#${levels.id}>, so nobody sees the level-up messages. Give the Member role View Channel and Read Message History there.`));
@@ -374,7 +376,7 @@ function checkFeatures(guild) {
   const backup = guild.channels.cache.find(ch => ch.name === require('./backup').CHANNEL_NAME);
   if (backup && can(backup, everyone, [P.ViewChannel])) out.push(item('warn', `Everyone can see <#${backup.id}>. Hide the backup channel from members: it holds the saved counts and logs.`));
   const old = guild.channels.cache.get(L.importChannelId());
-  if (L.enabled() && old && old.id !== L.channelId() && can(old, memberRole, [P.ViewChannel, P.SendMessages])) out.push(item('warn', `Members can still write in the old rankings channel <#${old.id}>. Make it read-only or hide it now that level-ups go to Groovix-Levels.`));
+  if (L.enabled() && L.announceOn() && old && old.id !== L.channelId() && can(old, memberRole, [P.ViewChannel, P.SendMessages])) out.push(item('warn', `Members can still write in the old rankings channel <#${old.id}>. Make it read-only or hide it now that level-ups go to Groovix-Levels.`));
   return out;
 }
 

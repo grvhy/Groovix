@@ -70,6 +70,27 @@ process.on('exit', flush);
 function nextEvent() { const d=load(), n=d.nextId++; save(); return n; }
 const creating = new Map(); // guildId -> promise, so two incidents at once don't create two channels
 
+// Threat Defence: the channel every harmful attempt is logged in (THREAT_DEFENCE_CHANNEL_ID).
+const THREATS = new Set(['raid', 'spam', 'nuke', 'honeypot']);
+const defenceChannelId = () => { const raw = process.env.THREAT_DEFENCE_CHANNEL_ID; return (raw === undefined || raw.trim() === '' ? '100000000000170000' : raw.trim()); };
+function defenceChannel(guild) {
+  try {
+    const ch = guild.channels.cache.get(defenceChannelId());
+    if (!ch || !ch.isTextBased()) return null;
+    const perms = ch.permissionsFor?.(guild.members.me);
+    return !perms || perms.has([P.ViewChannel, P.SendMessages, P.EmbedLinks]) ? ch : null;
+  } catch { return null; }
+}
+const defenceCount = () => { try { return require('./logbook').currentIn('defence'); } catch { return 0; } };
+// The message at the top of Threat Defence shows the running total: redrawn at most once a minute.
+const panelTimers = new Map();
+function panelSoon(guild) {
+  if (panelTimers.has(guild.id)) return;
+  const t = setTimeout(() => { panelTimers.delete(guild.id); require('./notices').ensure(guild, 'threat', { onlyIfPosted: true }).catch(() => {}); }, 60000);
+  if (t.unref) t.unref();
+  panelTimers.set(guild.id, t);
+}
+
 // Finds the security log channel, or creates it in the Server Logs category. Returns null if it can't.
 async function securityChannel(guild) {
   const d = load();
@@ -79,7 +100,7 @@ async function securityChannel(guild) {
   if (creating.has(guild.id)) return creating.get(guild.id);
 
   const job = (async () => {
-    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000054000').trim();
+    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000060000').trim();
     const category = guild.channels.cache.get(categoryId);
     const parent = category && category.type === ChannelType.GuildCategory ? category.id : null;
     let ch = guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === CHANNEL_NAME && (!parent || c.parentId === parent));
@@ -153,7 +174,18 @@ async function logIncident(guild, type, embed, options = {}) {
     };
     const n = await logs.sign(guild,embed,options.by||guild.client.user,{group:'security',kind:TYPES[item.type]?.label,action:item.action,incident:item.id,users:[options.userId].filter(Boolean),say:options.say||SAY[item.action]||null});
     if (n) { item.event = { type: require('./logbook').typeFor({ group: 'security', kind: TYPES[item.type]?.label, title: logs.strip(item.title), action: item.action }), n }; save(); }
-    const ch = await securityChannel(guild) || fallbackChannel(guild);
+    // Harmful attempts (anti-raid, anti-spam, anti-nuke, the spam trap) are filed in Threat Defence, with the bot's
+    // avatar and their own running number. Staff actions stay in the security log. No channel: the security log.
+    let ch = THREATS.has(item.type) ? defenceChannel(guild) : null;
+    if (ch) {
+      try {
+        const count = require('./logbook').nextIn('defence');
+        item.defence = count; save();
+        embed.setFooter(require('./branding').footer(guild.client, `Server Defence #${String(count).padStart(3, '0')}`));
+        if (!embed.data.timestamp) embed.setTimestamp();
+        panelSoon(guild);
+      } catch { /* posted with the footer it already has */ }
+    } else ch = await securityChannel(guild) || fallbackChannel(guild);
     if (ch) logs.sent(embed, await ch.send({ content: options.content || undefined, embeds: [embed], allowedMentions: options.allowedMentions || { parse: [] } }));
   } catch { /* the incident is still saved in the file */ }
   return item;

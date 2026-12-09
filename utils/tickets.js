@@ -9,33 +9,33 @@ const P = PermissionsBitField.Flags;
 const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 
 const CFG = {
-  category: () => process.env.TICKET_CATEGORY_ID || '100000000000036000',
-  panel: () => process.env.TICKET_PANEL_CHANNEL_ID || '100000000000040000',
-  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000067000',
+  category: () => process.env.TICKET_CATEGORY_ID || '100000000000039000',
+  panel: () => process.env.TICKET_PANEL_CHANNEL_ID || '100000000000044000',
+  transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000074000',
   // Ticket logs moved to Ticket-Logs in v1.5.6. An .env written for an older version still names the old
   // channel, so that one value is read as the new channel; any other channel set by hand is respected.
-  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000055000' ? '100000000000147000' : set; },
-  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000061000',
-  vouch: () => process.env.VOUCH_CHANNEL_ID || '100000000000041000',
-  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000056000,100000000000072000,100000000000047000,100000000000085000,100000000000048000'),
+  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000061000' ? '100000000000156000' : set; },
+  blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000068000',
+  vouch: () => process.env.VOUCH_CHANNEL_ID || '100000000000045000',
+  staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000062000,100000000000079000,100000000000053000,100000000000093000,100000000000054000'),
   // Owner, Co-Owner, Admin, Moderator and Ticket Support: the only roles that may unclaim a ticket somebody else
   // claimed. Ticket Support is added here as well, so an .env written before v1.6.3 does not leave it out.
-  senior: () => [...new Set([...ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000056000,100000000000072000,100000000000047000,100000000000085000,100000000000048000'), ...ids(process.env.TICKET_SUPPORT_ROLE_ID || '100000000000048000')])],
-  oldGen: () => ids(process.env.OLD_GEN_HOSTER_ROLE_ID || '100000000000039000'),
-  nextGen: () => ids(process.env.NEXT_GEN_HOSTER_ROLE_ID || '100000000000046000'),
+  senior: () => [...new Set([...ids(process.env.TICKET_SENIOR_ROLE_IDS || '100000000000062000,100000000000079000,100000000000053000,100000000000093000,100000000000054000'), ...ids(process.env.TICKET_SUPPORT_ROLE_ID || '100000000000054000')])],
+  oldGen: () => ids(process.env.OLD_GEN_HOSTER_ROLE_ID || '100000000000042000'),
+  nextGen: () => ids(process.env.NEXT_GEN_HOSTER_ROLE_ID || '100000000000052000'),
 };
 
 const TYPES = {
   oldgen: {
-    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000063000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
+    label: 'Old Gen Services', slug: 'oldgen', oldSlugs: ['oldgenservices'], emoji: '<a:OGServices_Logo:100000000000070000>', style: ButtonStyle.Secondary, hosters: CFG.oldGen,
     info: "When requesting a service, provide the following:\n• What game you're requesting for\n• What you want done\n• Your gamertag (cap and space sensitive)",
   },
   nextgen: {
-    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000064000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
+    label: 'Next Gen Services', slug: 'nextgen', oldSlugs: ['nextgenservices'], emoji: '<:PS:100000000000071000>', style: ButtonStyle.Secondary, hosters: CFG.nextGen,
     info: 'When requesting a service from Next Gen Services:\n• Please be specific in what you want\n• If you have any questions feel free to ask!',
   },
   general: {
-    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000091000>', style: ButtonStyle.Secondary, hosters: () => [],
+    label: 'General Support', slug: 'support', oldSlugs: ['generalsupport'], emoji: '<:Support:100000000000099000>', style: ButtonStyle.Secondary, hosters: () => [],
     info: 'General Support is here to assist you with a wide range of enquiries.',
   },
 };
@@ -43,13 +43,13 @@ const TYPES = {
 const STATUS = { pending: 'Pending', progress: 'In Progress', completed: 'Completed' };
 const REASONS = { completed: 'Order Completed', noresponse: 'No Response', cancelled: 'Cancelled' };
 
-// Ticket channels are named <service>-<user>-<number>, for example oldgen-alpha-0012. Tickets made before
+// Ticket channels are named <service>-<user>-<number>, for example oldgen-alpha-598. Tickets made before
 // v1.5.6 used the long names (oldgenservices-…); those are still recognised everywhere a name is read.
 const typeOfSlug = slug => Object.keys(TYPES).find(k => TYPES[k].slug === slug || TYPES[k].oldSlugs.includes(slug));
 const channelName = (typeKey, username, number) => `${TYPES[typeKey].slug}-${cleanName(username)}-${number}`;
 // Swaps a long old name for the short one. Names staff chose with /ticket rename are left alone.
 function shortName(name) {
-  const m = /^([a-z]+)-(.+)-(\d{4,})$/.exec(String(name || ''));
+  const m = /^([a-z]+)-(.+)-(\d+)$/.exec(String(name || ''));
   if (!m) return null;
   const typeKey = Object.keys(TYPES).find(k => TYPES[k].oldSlugs.includes(m[1]));
   return typeKey ? `${TYPES[typeKey].slug}-${m[2]}-${m[3]}` : null;
@@ -58,9 +58,14 @@ function shortName(name) {
 async function renameOldTickets(guild) {
   const d = load(); let renamed = 0; let changed = false;
   for (const [channelId, t] of Object.entries(d.tickets)) {
+    const ch = guild.channels.cache.get(channelId);
+    // The number moved on from Ticket Tool's count (carryOver): the channel follows, once.
+    if (t.oldName) {
+      if (ch && !t.closed && ch.name === t.oldName) { const ok = await ch.setName(t.name, 'Ticket numbers carry on from Ticket Tool').then(() => true).catch(() => false); if (!ok) continue; renamed++; }
+      delete t.oldName; changed = true;
+    }
     const next = shortName(t.name);
     if (!next) continue;
-    const ch = guild.channels.cache.get(channelId);
     if (!ch) continue;
     if (!t.closed) {
       if (ch.name === t.name) { const ok = await ch.setName(next, 'Shorter ticket names').then(() => true).catch(() => false); if (!ok) continue; renamed++; }
@@ -75,7 +80,7 @@ async function renameOldTickets(guild) {
 // Saved in storage/tickets.json (see utils/store.js): ticket numbers, open tickets and history survive restarts and updates.
 function load() {
   const d = store.read('tickets', () => ({}));
-  return { counters: d.counters || {}, tickets: d.tickets || {}, history: d.history || [], blacklist: d.blacklist || {}, panels: d.panels || [] };
+  return { counters: d.counters || {}, tickets: d.tickets || {}, history: d.history || [], blacklist: d.blacklist || {}, panels: d.panels || [], carried: d.carried || null };
 }
 function save(d) { store.write('tickets', d); }
 function getTicket(channelId) { return load().tickets[channelId] || null; }
@@ -117,7 +122,41 @@ function highestSaved(d, guildId, typeKey) {
 function nextNumber(guildId, typeKey) {
   const d = load(); const key = `${guildId}:${typeKey}`;
   d.counters[key] = highestSaved(d, guildId, typeKey) + 1; save(d);
-  return String(d.counters[key]).padStart(4, '0');
+  return String(d.counters[key]);
+}
+// Ticket numbers carry on from Ticket Tool (v1.6.6). Its last numbers (591 Old Gen, 79 Next Gen, 34 General Support)
+// are added once to each counter and to every saved ticket, so ticket 7 becomes 598 and the next one is 599.
+// Done once per saved file and remembered there; TICKET_TOOL_* in .env changes the numbers, 0 skips a service.
+const TOOL = { oldgen: ['TICKET_TOOL_OLDGEN', 591], nextgen: ['TICKET_TOOL_NEXTGEN', 79], general: ['TICKET_TOOL_SUPPORT', 34] };
+function toolCount(typeKey) {
+  const [name, fallback] = TOOL[typeKey] || [];
+  if (!name) return 0;
+  const raw = (process.env[name] || '').trim(); const n = Math.floor(Number(raw));
+  return raw !== '' && Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+function carryOver(guildId) {
+  const d = load();
+  if (d.carried) return null;
+  const added = {};
+  for (const typeKey of Object.keys(TYPES)) {
+    const extra = toolCount(typeKey);
+    if (!extra) continue;
+    const top = highestSaved(d, guildId, typeKey);
+    for (const t of [...Object.values(d.tickets), ...d.history]) {
+      if (t.type !== typeKey || (t.guildId && t.guildId !== guildId)) continue;
+      const n = parseInt(t.number, 10) || 0;
+      if (n <= 0) continue;
+      const old = String(t.number);
+      t.number = String(n + extra);
+      // An open ticket still carrying its old number in the name is renamed on the next start-up step.
+      if (typeof t.name === 'string' && t.name.endsWith(`-${old}`)) { t.oldName = t.name; t.name = `${t.name.slice(0, -old.length)}${t.number}`; }
+    }
+    d.counters[`${guildId}:${typeKey}`] = top + extra;
+    added[typeKey] = top + extra;
+  }
+  d.carried = { at: Date.now(), added };
+  save(d);
+  return added;
 }
 
 // Runs on every start. Looks at the server itself (ticket channels still open, and the files in the transcript
@@ -141,7 +180,7 @@ async function scanServer(guild) {
     if (typeKey && n > 0) found[typeKey] = Math.max(found[typeKey] || 0, n);
   };
   for (const ch of guild.channels.cache.values()) {
-    const m = String(ch.name || '').match(/^([a-z]+)-.*-(\d{4,})$/);
+    const m = String(ch.name || '').match(/^([a-z]+)-.*-(\d+)$/);
     if (m && (!CFG.category() || ch.parentId === CFG.category())) note(m[1], m[2]);
     const topic = String(ch.topic || '').match(/^(.+) ticket #(\d+) for /);
     if (topic) { const key = Object.keys(TYPES).find(k => TYPES[k].label === topic[1]); if (key) note(TYPES[key].slug, topic[2]); }
@@ -154,7 +193,7 @@ async function scanServer(guild) {
       if (!batch || batch.size === 0) break;
       for (const msg of batch.values()) {
         for (const file of msg.attachments?.values?.() || []) {
-          const m = String(file.name || '').match(/^transcript-([a-z]+)-.*-(\d{4,})\.html$/);
+          const m = String(file.name || '').match(/^transcript-([a-z]+)-.*-(\d+)\.html$/);
           if (m) note(m[1], m[2]);
         }
       }
@@ -449,7 +488,7 @@ function ticketOverwrites(guild, user, type) {
 
 module.exports = {
   CFG, TYPES, STATUS, REASONS, ChannelType, panelPayload, rememberPanel, refreshPanels,
-  P, load, save, getTicket, updateTicket, removeTicket, nextNumber, reconcileCounters, scanServer, counterReport, getCounter, setCounter, allTickets, setBlacklist, getBlacklist, botMissing, permNames, transcriptName,
+  P, load, save, getTicket, updateTicket, removeTicket, nextNumber, carryOver, toolCount, reconcileCounters, scanServer, counterReport, getCounter, setCounter, allTickets, setBlacklist, getBlacklist, botMissing, permNames, transcriptName,
   isStaff, isSenior, canUnclaim, isHosterFor, cleanName, channelName, shortName, renameOldTickets, typeOfSlug, openTicketOf, statusCard, refreshCard,
   participants, logAction, buildTranscript, sendTranscript, closeTicket, reopenTicket, ticketOverwrites,
 };

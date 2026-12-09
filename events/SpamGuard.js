@@ -42,7 +42,7 @@ async function check(message) {
   if (isTrap(message)) return; // the spam trap deals with its own channel
   const member = message.member || await message.guild.members.fetch(message.author.id).catch(() => null);
   if (!member) return;
-  if (member.permissions.has(P.ManageMessages) || member.permissions.has(P.Administrator)) return;
+  if (require('../utils/access').isMod(member, message.guild) || member.permissions.has(P.ManageMessages) || member.permissions.has(P.Administrator)) return;
   const now = Date.now();
   const strict = raidActive(message.guild.id);
 

@@ -1,6 +1,6 @@
 # Groovix Privacy Policy
 
-This policy explains what the Groovix Discord bot ("Groovix", "the bot"), version 1.6.5 and later, stores
+This policy explains what the Groovix Discord bot ("Groovix", "the bot"), version 1.6.6 and later, stores
 about you and why. Groovix is run by [@grvhy](https://github.com/grvhy).
 
 ## 1. What Groovix stores
@@ -13,6 +13,7 @@ about you and why. Groovix is run by [@grvhy](https://github.com/grvhy).
 | Vouch, invite, giveaway entry and poll vote records | To run those features and keep their counts |
 | Tickets: who opened and handled them, and a transcript when one is closed | Support and dispute handling |
 | Moderation records: warnings, timeouts, kicks, bans, their reasons and who gave them | Moderation history and audit reports |
+| Server Defence strikes: the times a scam, an explicit picture or a link you posted was removed, kept for 30 days | To decide between a warning, a timeout and a ban |
 | Temporary roles: which member, which role, when it ends and who set it | Ending a temp role on time |
 | Server log entries: joins, leaves, role and nickname changes, edits, deletions, voice activity, commands used | Server security and review by staff |
 | A copy of recent messages (author, channel, time, text and file names) | So the deleted-message log can show what was removed |

@@ -16,13 +16,21 @@ const COLOR = 0x5865f2;
 const DEFS = require('../data/notice-texts.json').notices;
 const env = (key, fallback = '') => (process.env[key] || fallback).trim();
 
-const servicesChannelId = () => env('XBOX_NOTICE_CHANNEL_ID', '100000000000092000');
-const threadId = () => env('XBOX_NOTICE_THREAD_ID', '100000000000159000');
-const announceChannelId = () => env('SERVER_UPDATES_CHANNEL_ID', '100000000000057000');
-const pingRoleId = () => env('NOTICE_PING_ROLE_ID', '100000000000058000');
+const servicesChannelId = () => env('XBOX_NOTICE_CHANNEL_ID', '100000000000100000');
+const threadId = () => env('XBOX_NOTICE_THREAD_ID', '100000000000168000');
+const announceChannelId = () => env('SERVER_UPDATES_CHANNEL_ID', '100000000000063000');
+const pingRoleId = () => env('NOTICE_PING_ROLE_ID', '100000000000064000');
 const enabled = () => env('NOTICES', 'on').toLowerCase() !== 'off';
 // Where each notice lives.
-const targetId = key => (key === 'xbox' ? threadId() : announceChannelId());
+const threatChannelId = () => env('THREAT_DEFENCE_CHANNEL_ID', '100000000000170000');
+const targetId = key => (key === 'xbox' ? threadId() : key === 'threat' ? threatChannelId() : announceChannelId());
+// The footer label. Threat Defence carries the running count of logged attempts: "Groovix | Server Defence #012".
+function areaOf(def) {
+  if (def.key !== 'threat') return def.area;
+  let count = 0;
+  try { count = require('./logbook').currentIn('defence'); } catch { count = 0; }
+  return `${def.area} #${String(count).padStart(3, '0')}`;
+}
 const list = () => DEFS.map(d => ({ key: d.key, name: d.name, area: d.area, channelId: targetId(d.key) }));
 const find = key => DEFS.find(d => d.key === key) || null;
 
@@ -30,10 +38,11 @@ function fill(text, guild) {
   const values = {
     guild: guild.id, ping:pingRoleId(),
     services: servicesChannelId(),
-    tickets: env('TICKET_PANEL_CHANNEL_ID', '100000000000040000'),
-    vouches: env('VOUCH_CHANNEL_ID', '100000000000041000'),
-    hoster: env('OLD_GEN_HOSTER_ROLE_ID', '100000000000039000'),
-    logo: env('NOTICE_LOGO_EMOJI', '<a:OGS_Logo:100000000000071000>'),
+    tickets: env('TICKET_PANEL_CHANNEL_ID', '100000000000044000'),
+    vouches: env('VOUCH_CHANNEL_ID', '100000000000045000'),
+    hoster: env('OLD_GEN_HOSTER_ROLE_ID', '100000000000042000'),
+    logo: env('NOTICE_LOGO_EMOJI', '<a:OGS_Logo:100000000000078000>'),
+    trap: env('HONEYPOT_CHANNEL_ID', '100000000000101000'),
   };
   return String(text).replace(/\{(\w+)\}/g, (whole, name) => (values[name] !== undefined ? values[name] : whole));
 }
@@ -52,7 +61,7 @@ async function payload(guild, key, { at = Date.now() } = {}) {
     if (part.title) embed.setTitle(part.title);
     embeds.push(embed);
   }
-  embeds.at(-1).setFooter(footer(guild.client, def.area)).setTimestamp(at);
+  embeds.at(-1).setFooter(footer(guild.client, areaOf(def))).setTimestamp(at);
   const role = guild.roles.cache.get(pingRoleId());
   return { content: role ? `<@&${role.id}>` : '', embeds, roleId: role ? role.id : null };
 }
@@ -77,7 +86,7 @@ async function existing(guild, ch, def) {
     return { message: null, entry };
   }
   const recent = await ch.messages.fetch({ limit: 50 }).catch(() => null);
-  const message = recent ? recent.find(m => m.author.id === guild.client.user.id && !m.webhookId && String(m.embeds.at(-1)?.footer?.text || '').startsWith(label(def))) || null : null;
+  const message = recent ? recent.find(m => m.author.id === guild.client.user.id && !m.webhookId && String(m.embeds.at(-1)?.footer?.text || '').startsWith(label(def)) && (!def.match || String(m.embeds[0]?.description || '').includes(def.match))) || null : null;
   return { message, entry: null };
 }
 
@@ -89,7 +98,7 @@ async function ensure(guild, key, { fresh = false, onlyIfPosted = false, auto = 
   const def = find(key);
   if (!def) return `There is no notice called "${key}".`;
   const ch = await channelFor(guild, key);
-  if (!ch || !ch.isTextBased?.()) return `${def.name}: I could not find ${key === 'xbox' ? 'the thread. Check XBOX_NOTICE_THREAD_ID' : 'the channel. Check SERVER_UPDATES_CHANNEL_ID'}.`;
+  if (!ch || !ch.isTextBased?.()) return `${def.name}: I could not find ${key === 'xbox' ? 'the thread. Check XBOX_NOTICE_THREAD_ID' : key === 'threat' ? 'the channel. Check THREAT_DEFENCE_CHANNEL_ID' : 'the channel. Check SERVER_UPDATES_CHANNEL_ID'}.`;
   if (lacking(guild, ch)) return `${def.name}: I can't post in <#${ch.id}>. Give me View Channel, ${ch.isThread?.() ? 'Send Messages in Threads' : 'Send Messages'}, Embed Links and Read Message History there.`;
   if (ch.isThread?.() && ch.archived) { try { await ch.setArchived(false, 'Groovix notice'); } catch { /* sending re-opens a thread that is not locked */ } }
   const { message, entry } = await existing(guild, ch, def);
@@ -117,4 +126,4 @@ async function ensureAll(guild, options = {}) {
   return notes;
 }
 
-module.exports = { DEFS, STORE, enabled, list, find, fill, payload, ensure, ensureAll, servicesChannelId, threadId, announceChannelId, pingRoleId, targetId };
+module.exports = { threatChannelId, areaOf, DEFS, STORE, enabled, list, find, fill, payload, ensure, ensureAll, servicesChannelId, threadId, announceChannelId, pingRoleId, targetId };
