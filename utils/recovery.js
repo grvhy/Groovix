@@ -49,8 +49,9 @@ let mapState = null;
 function state() {
   if (!mapState) {
     const s = store.exists(MAP_STORE) ? store.read(MAP_STORE, () => ({})) : {};
-    mapState = { guildId: null, map: {}, outsideAt: 0, rebuiltAt: 0, ...(s && typeof s === 'object' ? s : {}) };
+    mapState = { guildId: null, map: {}, spares: {}, outsideAt: 0, rebuiltAt: 0, ...(s && typeof s === 'object' ? s : {}) };
     if (!mapState.map || typeof mapState.map !== 'object') mapState.map = {};
+    if (!mapState.spares || typeof mapState.spares !== 'object') mapState.spares = {};
   }
   return mapState;
 }
@@ -273,19 +274,80 @@ const webStatus = () => ({ enabled: enabled(), listening, listenError, port: por
 // ---------- IDs after a rebuild ----------
 // A rebuilt channel or role has a new ID. Settings in .env still name the old one, so every old ID found in a
 // setting is swapped for its new one when the bot starts and straight after a rebuild.
-const KEEP_KEYS = new Set(['BOT_TOKEN', 'CLIENT_SECRET', 'CLIENT_ID', 'OPERATOR', 'RECOVERY_URL']);
+// The swap is only right when the rebuilt server is the one Groovix works in. Rebuilding the layout inside a
+// second server (a backup kept ready) while the home server is still there must change nothing: before v1.6.8
+// it pointed every setting at the backup server, and commands, panels and logs stopped working at home.
+// `active` in the saved list says whether the swap is in use; `settle` decides it before the bot logs in.
+const KEEP_KEYS = new Set(['BOT_TOKEN', 'CLIENT_SECRET', 'CLIENT_ID', 'OPERATOR', 'RECOVERY_URL', 'GUILD_ID']);
+const swapped = new Map(); // setting name -> value as written in .env
 function applyIdMap() {
-  const map = state().map;
-  if (!Object.keys(map).length) return 0;
+  const st = state();
+  const map = st.map;
+  // Saved before v1.6.8 there is no `active` mark: a list made in the home server itself counts as in use.
+  const legacyHome = st.active === undefined && !!st.guildId && st.guildId === String(process.env.GUILD_ID ?? require('./home').DEFAULT_HOME).trim();
+  if ((st.active !== true && !legacyHome) || !Object.keys(map).length) return 0;
   let changedKeys = 0;
   for (const [name, value] of Object.entries(process.env)) {
     if (KEEP_KEYS.has(name) || !/\d{15,22}/.test(String(value)) || !/^[A-Z][A-Z0-9_]*$/.test(name)) continue;
     const next = String(value).replace(/\d{15,22}/g, id => map[id] || id);
-    if (next !== value) { process.env[name] = next; changedKeys++; }
+    if (next !== value) { if (!swapped.has(name)) swapped.set(name, value); process.env[name] = next; changedKeys++; }
   }
   return changedKeys;
 }
-const mapId = id => state().map[String(id)] || String(id);
+// Puts every swapped setting back as it is written in .env.
+function revertIdMap() {
+  const count = swapped.size;
+  for (const [name, value] of swapped) process.env[name] = value;
+  swapped.clear();
+  return count;
+}
+const mapId = id => (state().active === true && state().map[String(id)]) || String(id);
+const mapInUse = () => state().active === true && Object.keys(state().map).length > 0;
+// Decides whether the saved ID list is in use, from the servers the bot is in. `guildIds` is that list.
+//   the rebuilt server is the home server ............ in use
+//   the home server is gone, the rebuilt one is here .. in use (the rebuilt server takes over)
+//   the home server is still here ..................... not in use (the rebuilt one is a spare)
+function decide(guildIds) {
+  const st = state();
+  const here = new Set((guildIds || []).map(String));
+  const homeWanted = String(process.env.GUILD_ID ?? require('./home').DEFAULT_HOME).trim();
+  const homeHere = !!homeWanted && here.has(homeWanted);
+  const before = st.active === true && Object.keys(st.map).length > 0;
+  let moved = null;
+  // A list made in another server while the home server is still here belongs to a spare server.
+  if (homeHere && st.guildId && st.guildId !== homeWanted && Object.keys(st.map).length) {
+    st.spares[st.guildId] = { ...(st.spares[st.guildId] || {}), ...st.map };
+    moved = st.guildId; st.guildId = null; st.map = {}; st.active = false;
+  }
+  // The home server is gone and a spare server is here: the spare takes over.
+  if (!homeHere && !(st.guildId && here.has(st.guildId))) {
+    const spare = Object.keys(st.spares).find(id => here.has(id) && Object.keys(st.spares[id]).length);
+    if (spare) { st.guildId = spare; st.map = st.spares[spare]; delete st.spares[spare]; }
+  }
+  const use = !!st.guildId && here.has(st.guildId) && Object.keys(st.map).length > 0;
+  const changed = before !== use || moved !== null || st.active !== use;
+  st.active = use;
+  if (changed) saveState();
+  if (use) applyIdMap(); else revertIdMap();
+  try { require('./protect').loadOverrides(); } catch { /* settings load on demand */ }
+  return { use, changed: before !== use || moved !== null, spare: moved, rebuilt: st.guildId };
+}
+// Before logging in: asks Discord which servers the bot is in and settles the saved ID list. Never throws.
+async function settle(token, { rest } = {}) {
+  try {
+    if (!Object.keys(state().map).length && !Object.keys(state().spares).length) return null;
+    const { REST, Routes } = require('discord.js');
+    const api = rest || new REST({ version: '10' }).setToken(token);
+    const guilds = await api.get(Routes.userGuilds());
+    const out = decide((Array.isArray(guilds) ? guilds : []).map(g => g.id));
+    if (out && out.spare) botLog('WARN', 'Recovery: the saved layout was rebuilt in another server while the home server is still here. Settings point at the home server again; the other server keeps what was made.');
+    else if (out && out.changed && out.use) botLog('INFO', 'Recovery: settings now follow the rebuilt server.');
+    return out;
+  } catch (error) {
+    botLog('WARN', `Recovery: could not check which server the rebuilt layout belongs to: ${error.message}`);
+    return null;
+  }
+}
 
 // ---------- rebuild ----------
 const restoringUntil = new Map(); // guildId -> time; joins made by the bot are not treated as a raid meanwhile
@@ -294,10 +356,11 @@ const holdGuards = (guildId, ms) => restoringUntil.set(guildId, Date.now() + ms)
 let busy = false;
 const isBusy = () => busy;
 
+// The old ID -> new ID list of one server: the server Groovix works in, or a spare one.
+const mapFor = guildId => { const st = state(); return st.guildId === guildId ? st.map : st.spares[guildId] || {}; };
 function plan(guild, snap) {
-  const st = state();
   const same = snap.guildId === guild.id;
-  const map = st.guildId === guild.id ? st.map : {};
+  const map = mapFor(guild.id);
   const roleNow = old => (same && guild.roles.cache.has(old) ? old : (map[old] && guild.roles.cache.has(map[old]) ? map[old] : null));
   const channelNow = old => (same && guild.channels.cache.has(old) ? old : (map[old] && guild.channels.cache.has(map[old]) ? map[old] : null));
   return {
@@ -316,7 +379,12 @@ async function rebuild(guild, { progress = async () => {} } = {}) {
   const out = { roles: 0, channels: 0, rolesGiven: 0, failed: [], same: snap.guildId === guild.id, envKeys: 0 };
   try {
     const st = state();
-    if (st.guildId !== guild.id) { st.guildId = guild.id; st.map = {}; }
+    // In the server Groovix works in the list becomes the one settings follow. Anywhere else (a spare server
+    // made ready while the home server is still there) it is kept aside and no setting changes.
+    const atHome = require('./home').isHome(guild);
+    if (atHome && st.guildId !== guild.id) { st.guildId = guild.id; st.map = st.spares[guild.id] || {}; delete st.spares[guild.id]; }
+    if (!atHome && !st.spares[guild.id]) st.spares[guild.id] = {};
+    const made = atHome ? st.map : st.spares[guild.id];
     const p = plan(guild, snap);
     const me = guild.members.me;
     const admin = me.permissions.has(P.Administrator);
@@ -332,7 +400,7 @@ async function rebuild(guild, { progress = async () => {} } = {}) {
         // A gradient colour needs a boosted server: fall back to the first colour when Discord refuses it.
         const created = await guild.roles.create({ ...base, colors: r.colors || { primaryColor: r.color || 0 } })
           .catch(error => (r.colors ? guild.roles.create({ ...base, colors: { primaryColor: r.color || 0 } }) : Promise.reject(error)));
-        st.map[r.id] = created.id; out.roles++; saveState();
+        made[r.id] = created.id; out.roles++; saveState();
         if (out.roles % 10 === 0) await progress(`Roles: ${out.roles} of ${p.roles.length} made…`);
       } catch (error) { out.failed.push(`role ${r.name}: ${error.message}`); }
     }
@@ -342,10 +410,10 @@ async function rebuild(guild, { progress = async () => {} } = {}) {
     }
 
     const overwritesFor = c => (c.overwrites || []).map((o) => {
-      if (o.type === 0) { const id = o.id === snap.guildId ? guild.id : p.roleNow(o.id) || (st.map[o.id] && guild.roles.cache.has(st.map[o.id]) ? st.map[o.id] : null); return id ? { id, type: 0, allow: BigInt(o.allow), deny: BigInt(o.deny) } : null; }
+      if (o.type === 0) { const id = o.id === snap.guildId ? guild.id : p.roleNow(o.id) || (made[o.id] && guild.roles.cache.has(made[o.id]) ? made[o.id] : null); return id ? { id, type: 0, allow: BigInt(o.allow), deny: BigInt(o.deny) } : null; }
       return guild.members.cache.has(o.id) ? { id: o.id, type: 1, allow: BigInt(o.allow), deny: BigInt(o.deny) } : null;
     }).filter(Boolean);
-    const parentOf = c => (c.parentId ? p.channelNow(c.parentId) || (st.map[c.parentId] && guild.channels.cache.has(st.map[c.parentId]) ? st.map[c.parentId] : null) : null);
+    const parentOf = c => (c.parentId ? p.channelNow(c.parentId) || (made[c.parentId] && guild.channels.cache.has(made[c.parentId]) ? made[c.parentId] : null) : null);
     const make = async (c) => {
       const voice = c.type === ChannelType.GuildVoice || c.type === ChannelType.GuildStageVoice;
       const base = { name: c.name, type: c.type, parent: parentOf(c), permissionOverwrites: overwritesFor(c), reason,
@@ -365,7 +433,7 @@ async function rebuild(guild, { progress = async () => {} } = {}) {
     for (const c of ordered) {
       try {
         const created = await make(c);
-        st.map[c.id] = created.id; out.channels++; saveState();
+        made[c.id] = created.id; out.channels++; saveState();
         if (out.channels % 10 === 0) await progress(`Channels: ${out.channels} of ${ordered.length} made…`);
       } catch (error) { out.failed.push(`channel ${c.name}: ${error.message}`); }
     }
@@ -373,8 +441,11 @@ async function rebuild(guild, { progress = async () => {} } = {}) {
     // Same server: members are still here, so the roles that had to be made again are handed back to them.
     if (p.same && snap.members) out.rolesGiven = await giveRolesBack(guild, snap, out.failed);
 
+    // Settings follow the new IDs only when this is the server Groovix works in (see "IDs after a rebuild").
+    st.active = atHome ? true : st.active === true && !!st.guildId;
+    out.spare = !atHome;
     st.rebuiltAt = Date.now(); saveState();
-    out.envKeys = applyIdMap();
+    if (atHome) out.envKeys = applyIdMap();
     try { require('./protect').loadOverrides(); } catch { /* settings load on demand */ }
     return out;
   } finally { busy = false; holdGuards(guild.id, 60000); }
@@ -386,7 +457,7 @@ function rolesToGive(guild, snap, userId, { onlyRemade = false } = {}) {
   const top = guild.members.me.roles.highest.position;
   const out = [];
   for (const old of (snap.members && snap.members[userId]) || []) {
-    const id = guild.roles.cache.has(old) && snap.guildId === guild.id ? old : st.map[old];
+    const id = guild.roles.cache.has(old) && snap.guildId === guild.id ? old : mapFor(guild.id)[old];
     if (!id || (onlyRemade && id === old)) continue;
     const role = guild.roles.cache.get(id);
     if (!role || role.managed || role.position >= top) continue;
@@ -532,5 +603,5 @@ module.exports = {
   MAP_STORE, TOKEN_STORE, SCOPES, POWER, net, enabled, mode, baseUrl, redirectUri, port, state, reload,
   approved, approvedCount, remember, forget, passFor, makeState, readState, approvalUrl, approvalRow,
   handleCallback, startServer, stopServer, reachable, reachableNow, mustApprove, webStatus,
-  applyIdMap, mapId, plan, rebuild, rolesToGive, giveRolesBack, addMembers, restoring, holdGuards, isBusy,
+  applyIdMap, revertIdMap, mapId, mapInUse, decide, settle, plan, rebuild, rolesToGive, giveRolesBack, addMembers, restoring, holdGuards, isBusy,
 };

@@ -2,7 +2,7 @@
 // them alone: no start-up work, no panels, no log channels, no event handling, and only /recovery is registered
 // there. GUILD_ID names the home server. When the bot is not in that server at all (it was lost, or the ID was
 // never set for this bot), every server counts as home, so a rebuilt server works straight away.
-const DEFAULT_HOME = '100000000000040000';
+const DEFAULT_HOME = '100000000000042000';
 const wanted = () => (process.env.GUILD_ID ?? DEFAULT_HOME).trim();
 function homeId(client) {
   const id = wanted();

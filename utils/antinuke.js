@@ -138,7 +138,7 @@ async function trigger(guild, userId, record, headline) {
 }
 
 const EMOJI_WORK = new Set([AuditLogEvent.EmojiCreate, AuditLogEvent.EmojiUpdate, AuditLogEvent.EmojiDelete, AuditLogEvent.StickerCreate, AuditLogEvent.StickerUpdate, AuditLogEvent.StickerDelete]);
-const emojiRoles = () => { const raw = process.env.EMOJI_MANAGER_ROLE_IDS; return (raw === undefined ? '100000000000095000' : raw).split(',').map(s => s.trim()).filter(Boolean); };
+const emojiRoles = () => { const raw = process.env.EMOJI_MANAGER_ROLE_IDS; return (raw === undefined ? '100000000000097000' : raw).split(',').map(s => s.trim()).filter(Boolean); };
 async function emojiManager(guild, userId) {
   const roles = emojiRoles();
   if (!roles.length) return false;

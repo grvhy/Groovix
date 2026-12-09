@@ -16,3 +16,5 @@
 - A new default that must reach hosts keeping their own .env goes in `applyUpdateDefaults` (utils/protect.js), once, with an audit entry. Why: .env survives updates, so a changed default never arrives by itself.
 - Webhook pictures keep their real file type (`imageFileFor`), and pasted links pass `safeLink`. Why: a GIF saved as .png stops moving, and the host must not fetch private addresses.
 
+- Settings follow rebuilt IDs only through `decide`/`settle` in `utils/recovery.js`; a rebuild outside the home server is kept in `spares`. Why: a rebuild in the backup server once pointed every setting away from the home server.
+- Timeout appeals live in `utils/appeals.js`; the member side works in private messages only, and commands marked `dmOnly` are registered globally, never per server. Why: a timed-out member cannot use buttons or commands in the server.

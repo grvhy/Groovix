@@ -13,7 +13,7 @@ const { botLog } = require('../utils/logger');
 
 const P = PermissionsBitField.Flags;
 const num = (name, fallback, min, max) => { const raw = (process.env[name] || '').trim(); const n = Number(raw); return raw !== '' && Number.isFinite(n) && n >= min ? Math.min(n, max) : fallback; };
-const channelId = () => (process.env.TICKET_SUPPORT_CHANNEL_ID || '100000000000048000').trim();
+const channelId = () => (process.env.TICKET_SUPPORT_CHANNEL_ID || '100000000000050000').trim();
 const enabled = () => (process.env.TICKET_SUPPORT_REPLIES || 'on').trim().toLowerCase() !== 'off';
 const guardOn = () => (process.env.TICKET_SUPPORT_SPAM_GUARD || 'on').trim().toLowerCase() !== 'off';
 const cooldownMs = () => num('TICKET_SUPPORT_REPLY_SECONDS', 60, 0, 3600) * 1000;

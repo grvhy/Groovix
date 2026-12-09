@@ -64,7 +64,7 @@ Posts the Create-A-Ticket menu in the current channel.
 \`/giveaway preview\` shows a giveaway privately first, with Publish and Discard. \`/giveaway start\` posts a giveaway with an Enter button. \`/giveaway edit\`, \`end\`, \`reroll\`, \`cancel\` and \`list\` manage it. For Owner, Co-Owner, Admins, Moderators and the Giveaways role.
 ⚠️ __**Kick**__
 Kicks a user from the server. Add a reason: it is logged.
-⚠️ __**Warn / Warns / Lockdown / Unlock / Purge / Slowmode / Autorole**__
+⚠️ __**Warn / Warns / Lockdown / Unlock / Purge / Slowmode / Autorole / Appeals**__
 Owner, Co-Owner, Admin and Moderator only.
 ⚠️ __**Modhistory**__
 \`/modhistory user\`: private member warnings, removals, timeouts and bans with dates, reasons and pages. Staff only.

@@ -2,6 +2,15 @@
 
 Newest first. The bot posts the same entries in its updates channel.
 
+## v1.6.8 — Timeout appeals and a recovery fix
+
+- **Appeals:** a member who is timed out gets a private message from Groovix with an Appeal button, and explains what happened in a short form. One appeal per timeout.
+- **Appeals:** staff see each appeal with the member's record and answer it with Approve or Deny. A reason is asked for, logged, and sent to the member.
+- **Appeals:** approving lifts the timeout at once. /appeals list shows what is waiting, and /appeal works in a private chat with Groovix.
+- **Fixed:** running /recovery rebuild in a second server no longer pulls Groovix's settings away from Old Gen Services. Commands, panels and logs stay with the home server, and a server already affected is put right on the next start.
+- **Recovery:** a spare server made ready with /recovery rebuild takes over by itself only when the home server is gone.
+- **Commands:** 58 commands: /appeal and /appeals are new.
+
 ## v1.6.7 — Settings audit log, webhook upgrades and a home server
 
 - **Settings audit log:** /security audit shows who changed a protection limit, timeout or scam step, when, and the value before and after. Anti-raid and anti-nuke changes are listed too.
@@ -165,12 +174,12 @@ Newest first. The bot posts the same entries in its updates channel.
 - **Giveaways:** `/giveaway start` posts a blurple giveaway with one **Enter** button; pressing it again withdraws. When it ends the message turns dark slate, the button switches off and the winners are pinged
 - **Giveaway tools:** `/giveaway edit` (prize, time, winners, role), `/giveaway end`, `/giveaway reroll`, `/giveaway cancel` and `/giveaway list`; giveaways keep their entries and still end on time after a restart
 - **Giveaway footer:** shows the avatar and display name of whoever started it, then `| Giveaways` and the date
-- **Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000079000> role can use `/giveaway`
-- **Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000163000> with the Giveaway ID
+- **Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000081000> role can use `/giveaway`
+- **Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000165000> with the Giveaway ID
 - **Ticket names:** channels are now `oldgen-user-0001`, `nextgen-user-0001` and `support-user-0001`; open tickets are renamed on start and the numbers carry on
 - **Claims:** a hoster can unclaim their own ticket; only the Owner, Co-Owner, Admins and Moderators can unclaim someone else's
 - **Transfer:** `/transfer` hands your claimed ticket to another hoster, with the reason saved in the ticket logs
-- **Ticket logs:** now posted in <#100000000000159000>
+- **Ticket logs:** now posted in <#100000000000161000>
 - **Say:** `/say` shows custom emojis typed as `:name:`
 - **Polls:** the colour option has a list to pick from and still takes your own hex code; a poll picture no longer appears twice after a vote
 - **Status:** 50 rotating status lines
@@ -195,13 +204,13 @@ Newest first. The bot posts the same entries in its updates channel.
 - **Ping:** `/ping` now ends with the bot avatar and `Groovix | Ping Status`, with the date kept
 - **Rules:** admins can now change the rules message from Discord with `/rules edit`, `/rules add`, `/rules remove` and `/rules text`; `/rules reset` puts the original wording back
 - **Embed creator:** `/embedcreator` now follows the same access as `/webhook`
-- **Backups:** the saved-data backup in <#100000000000148000> is now posted through a webhook named **Groovix Backup**
+- **Backups:** the saved-data backup in <#100000000000150000> is now posted through a webhook named **Groovix Backup**
 - **Health check:** `/healthcheck` also checks the log channels
 - **Environment example:** every setting is filled in; only the bot token needs pasting
 
 ## v1.5.3 — Server Rules Panel
 
-- **Rules message:** a clean, numbered rules panel is kept in <#100000000000049000>, with clickable ticket and vouch channels
+- **Rules message:** a clean, numbered rules panel is kept in <#100000000000051000>, with clickable ticket and vouch channels
 - **Readable layout:** two matching embeds hold all twelve rules and the reminder without exceeding Discord's limits
 - **Groovix branding:** bot avatar and `Groovix | Rules` footer, refreshed automatically when the avatar changes
 - **Admin control:** `/rules panel` replaces the rules message with a fresh copy

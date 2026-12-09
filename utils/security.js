@@ -101,7 +101,7 @@ function logChannels(guild) {
   let backup = null;
   try {
     const B = require('./backup');
-    const id = env('BACKUP_CHANNEL_ID', '100000000000148000');
+    const id = env('BACKUP_CHANNEL_ID', '100000000000150000');
     backup = guild.channels.cache.get(id) || guild.channels.cache.find(c => c.name === B.CHANNEL_NAME) || null;
   } catch { /* reported below */ }
   if (!backup) out.push(item('warn', 'The backup channel was not found, so saved counts and settings are not copied anywhere.'));
@@ -124,7 +124,7 @@ function staff(guild) {
   });
   const known = new Set([...staffIds, guild.id]);
   // Everyone, Member and Unverified must hold nothing dangerous.
-  const open = [['@everyone', guild.id], ['Member', env('MEMBER_ROLE_ID', '100000000000043000')], ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000060000')]];
+  const open = [['@everyone', guild.id], ['Member', env('MEMBER_ROLE_ID', '100000000000045000')], ['Unverified', env('UNVERIFIED_ROLE_ID', '100000000000062000')]];
   const clean = [];
   for (const [label, id] of open) {
     const role = guild.roles.cache.get(id);

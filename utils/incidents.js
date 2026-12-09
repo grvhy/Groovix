@@ -72,7 +72,7 @@ const creating = new Map(); // guildId -> promise, so two incidents at once don'
 
 // Threat Defence: the channel every harmful attempt is logged in (THREAT_DEFENCE_CHANNEL_ID).
 const THREATS = new Set(['raid', 'spam', 'nuke', 'honeypot']);
-const defenceChannelId = () => { const raw = process.env.THREAT_DEFENCE_CHANNEL_ID; return (raw === undefined || raw.trim() === '' ? '100000000000173000' : raw.trim()); };
+const defenceChannelId = () => { const raw = process.env.THREAT_DEFENCE_CHANNEL_ID; return (raw === undefined || raw.trim() === '' ? '100000000000175000' : raw.trim()); };
 function defenceChannel(guild) {
   try {
     const ch = guild.channels.cache.get(defenceChannelId());
@@ -100,7 +100,7 @@ async function securityChannel(guild) {
   if (creating.has(guild.id)) return creating.get(guild.id);
 
   const job = (async () => {
-    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000062000').trim();
+    const categoryId = (process.env.SERVER_LOGS_CATEGORY_ID || '100000000000064000').trim();
     const category = guild.channels.cache.get(categoryId);
     const parent = category && category.type === ChannelType.GuildCategory ? category.id : null;
     let ch = guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === CHANNEL_NAME && (!parent || c.parentId === parent));

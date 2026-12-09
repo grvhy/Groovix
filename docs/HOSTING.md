@@ -160,7 +160,7 @@ How it works:
   From then on they stay.
 
 **Groovix Shield spam trap**
-- Channel `100000000000104000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
+- Channel `100000000000106000` (`HONEYPOT_CHANNEL_ID`). The bot keeps the "Spam Trap!" message there,
   with the footer "Groovix | Trapper" and a grey button that can't be pressed: `Trapped: 0`.
 - Any person or bot who writes there is banned for good at once. Their message is removed, along with anything they
   posted elsewhere in the last hour. The button counts only the bans made by the trap, and the number is saved.
@@ -231,7 +231,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000146000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000148000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -273,7 +273,7 @@ Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
 ## v1.5.3: server rules message
 
-- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000049000` from `.env.example` to your
+- Keep `.env` and `storage` when updating. Add `RULES_CHANNEL_ID=100000000000051000` from `.env.example` to your
   existing `.env`; if you leave it out, the bot still uses that channel by default.
 - On start, Groovix keeps one clean rules message in the rules channel. It contains two matching embeds so all
   twelve rules and the reminder fit Discord's limits. Ticket and vouch channel names are clickable.
@@ -539,6 +539,7 @@ is now. Messages and custom emojis are not part of it.
   same server, members get back the ordinary roles that had to be made again. Roles with staff powers are made but never
   handed out: give those by hand. Afterwards the bot's settings follow the new channel and role IDs by themselves
   (`storage/recoverymap.json`); restart the bot once so every panel is posted in its new place.
+  This happens only in the home server, or once the home server is gone: a rebuild in a spare server changes no setting.
 - `/recovery addmembers` (owner): adds every member who approved Groovix to the server, with the Member role and their
   ordinary roles. Discord sends each of them "An application, Groovix, has added you to the server". Banned people are
   skipped. Joins made this way never set off anti-raid and get no welcome message.
@@ -597,7 +598,7 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   Server Members Intent and Manage Channels. Names update within six minutes; unchanged names are not edited.
   Disable the old statistics bot's renaming so the two bots do not fight over channel names.
 - **Levels** uses all 100 distinct lines already included in v1.6.1, saving its place through restarts. New
-  announcements go to `100000000000166000`; Rankings `100000000000105000` is import history, not a destination.
+  announcements go to `100000000000168000`; Rankings `100000000000107000` is import history, not a destination.
   A legacy `.env` pointing announcements at that history channel is corrected without moving any role members.
   If introducing Groovix levels, run `/leveladmin import` and confirm its preview to carry Arcane progress across;
   the import only raises progress and does not change members' level roles. New messages are posted on an actual
@@ -631,9 +632,9 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   user without Manage Messages still needs a Discord command-permission override to see `/giveaway`; the bot cannot
   change that through its bot token. The health report no longer sends hosters to Integrations.
 
-**Hoster icons:** startup applies Cipher to role `100000000000092000`, xbG to `100000000000093000`,
-and the xbls emoji to XBLX role `100000000000094000`. A read-only Hoster Roles message is kept in
-`100000000000088000`; it does not grant hoster access. Existing role members, permissions, names and colours
+**Hoster icons:** startup applies Cipher to role `100000000000094000`, xbG to `100000000000095000`,
+and the xbls emoji to XBLX role `100000000000096000`. A read-only Hoster Roles message is kept in
+`100000000000090000`; it does not grant hoster access. Existing role members, permissions, names and colours
 stay unchanged. Groovix needs Manage Roles and must sit above these roles; custom role icons require Discord
 role-icon support. If unavailable, the emojis still appear in the message and `/healthcheck` explains why.
 Messages owned by another bot are left alone.
@@ -769,7 +770,7 @@ setting has the right value built in. The lines are in `.env.example` if you wan
 and is never a condition, whatever `VERIFY_APPROVAL` says in an older `.env`. The bot now answers Discord before it
 changes roles, so a slow moment can no longer end in "This interaction failed".
 
-**Threat Defence (`THREAT_DEFENCE_CHANNEL_ID`, `100000000000173000`).** Every harmful attempt is logged there:
+**Threat Defence (`THREAT_DEFENCE_CHANNEL_ID`, `100000000000175000`).** Every harmful attempt is logged there:
 anti-nuke, anti-raid, anti-spam, scams, removed links, explicit pictures and the spam trap. Each entry has the bot's
 avatar and `Groovix | Server Defence #012 | time`. An overview message sits in the channel (`/notice post` puts it
 back if it is deleted). Staff actions (`/ban`, `/timeout`, `/warn` and the rest) stay in the security log. The bot
@@ -809,7 +810,7 @@ still has `LEVELS_CHANNEL_ID` needs no change. The kept leaderboard message no l
 first start every reaction in the server's history is counted once in the background for the Reactions board
 (`LEVELS_REACTION_HISTORY`).
 
-**emoji.gg.** The role in `EMOJI_MANAGER_ROLE_IDS` (`100000000000095000`) can add, copy, rename, delete and back up
+**emoji.gg.** The role in `EMOJI_MANAGER_ROLE_IDS` (`100000000000097000`) can add, copy, rename, delete and back up
 emojis and stickers without setting off anti-nuke. Anything else that role does is still watched.
 
 **Updates feed.** Every line starts with its section in bold; the posts from v1.6.2 on are reposted that way.
@@ -831,7 +832,7 @@ update. The log is saved in `storage/settingsaudit.json` and is part of the back
 when you update, the bot raises an old `8` to `18` once on the first start and writes that in the audit log. Any
 other value you chose is left alone. Change it any time with `/antiraid set join_limit`.
 
-**Home server (`GUILD_ID`, `100000000000040000`).** Groovix works in Old Gen Services only. In any other server it is
+**Home server (`GUILD_ID`, `100000000000042000`).** Groovix works in Old Gen Services only. In any other server it is
 in, such as the backup server, it does nothing: no command sync, no panels, no log channels, no reaction to anything
 that happens there. Only `/recovery` is available there. If the home server is ever lost, every server counts as home,
 so a rebuilt server works straight away.
@@ -863,3 +864,33 @@ takes role IDs, `LINK_EXEMPT_USER_IDS` takes user IDs. Scams, fake Nitro links a
 The bot never adds or removes them.
 
 Owner: Discord `groovhy` — https://discord.gg/WKCKvXY4 ; GitHub https://github.com/grvhy/ ; Ko-fi https://ko-fi.com/grvhy . Required licence notices remain in LICENSE.
+
+## v1.6.8: timeout appeals and a recovery fix
+
+**What went wrong after `/recovery rebuild` in the backup server.** A rebuild writes down which new channel and role
+replaces each old one, and the bot's settings then follow the new ones. That is right when Old Gen Services itself is
+rebuilt. Run in the backup server while Old Gen Services was still there, it pointed every setting (staff roles,
+log channels, panels) at the backup server, so commands at home answered "staff only" or did nothing.
+
+**What changed.** A rebuild in a server that is not the home server (`GUILD_ID`) is kept aside and changes no setting.
+On every start the bot asks Discord which servers it is in: while the home server is there, settings stay with it; a
+list already saved by an older version is moved aside by itself, so **uploading v1.6.8 and restarting is the whole
+fix**. Nothing made in the backup server is deleted. If the home server is ever lost, the spare server takes over on
+the next start.
+
+**Timeout appeals.** A timed-out member cannot write, press buttons or use commands in the server, so the member side
+is a private message:
+
+1. When anyone is timed out, by staff or by the bot, Groovix sends them a private message: server, when it ends, the
+   reason, and an **Appeal** button. With private messages closed they can open a chat with Groovix and use `/appeal`.
+2. The button opens a short form ("What happened?"). One appeal per timeout, at most `APPEAL_LIMIT_PER_WEEK` a week.
+3. The appeal appears for staff in the security log (or `APPEALS_CHANNEL_ID`) with the member, the reason for the
+   timeout, who gave it, their explanation and their record, and three buttons: **Approve**, **Deny**, **History**.
+4. Approve and Deny ask for a reason. Approve lifts the timeout at once. Both are logged, appear in `/modhistory`,
+   and the member gets the answer in a private message.
+
+`/appeals list` shows what is waiting (or one member's appeals) and `/appeals view` shows one again. Staff means Owner,
+Co-Owner, Admin and Moderator. An appeal closes by itself when the timeout ends or is lifted another way.
+Appeals are saved in `storage/appeals.json` and are part of the backup.
+
+**Commands.** 58 commands: `/appeal` (private chat only, never listed in the server) and `/appeals` are new.

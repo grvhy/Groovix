@@ -17,8 +17,8 @@ process.env.BACKUP_INVITE_URL = '';
 
 const S = require('./fake-discord');
 const { IDS, GUILD_ID, BOT_ID, GENERAL, VOICE, GIVEAWAYS } = S;
-const HOSTER_TWO = '100000000000018000';
-const GIVEAWAY_HOST = '100000000000020000';
+const HOSTER_TWO = '100000000000020000';
+const GIVEAWAY_HOST = '100000000000022000';
 const noUser = (m) => { const { user, ...rest } = m; return rest; };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -423,7 +423,7 @@ S.onReady = async (client) => {
       const guild = S.client.guilds.cache.get(GUILD_ID);
       const before = Health.checkVerification(guild).map(i => i.text).join(' | ');
       if (!/No other bot is verifying members/.test(before)) S.problem(`With only Groovix verifying, the health check should say so: ${before}`);
-      const RIVAL = '100000000000022000'; const SECOND = '100000000000023000';
+      const RIVAL = '100000000000024000'; const SECOND = '100000000000025000';
       S.user(RIVAL, 'Verifier', { bot: true }); S.member(RIVAL, []);
       guild.members._add(S.clone(S.members.get(RIVAL)));
       S.user(SECOND, 'latecomer');
@@ -596,7 +596,7 @@ S.onReady = async (client) => {
       }
       const levelWrites=Object.entries(S.roleIconsByRole||{}).filter(([id])=>/Level \d+$/.test(S.roles.get(id)?.name||'')).reduce((n,[,count])=>n+count,0);
       if (levelWrites !== 20) S.problem(`All 20 level roles should get their badge icon; ${levelWrites} did.`);
-      if (levelRolesOf(IDS.HOSTER).join() !== '100000000000107000' || [IDS.MEMBER, IDS.MOD, IDS.TARGET].some(id => levelRolesOf(id).length)) S.problem('Setting the levels up changed who is in the level roles.');
+      if (levelRolesOf(IDS.HOSTER).join() !== '100000000000109000' || [IDS.MEMBER, IDS.MOD, IDS.TARGET].some(id => levelRolesOf(id).length)) S.problem('Setting the levels up changed who is in the level roles.');
       const aurora = roleNamed('Aurora | Level 90')[0]; const top = roleNamed('Prismatic | Level 100')[0];
       if (aurora && !aurora.colors.secondary_color) S.problem('Aurora (90) should be a gradient colour on a server with enhanced role colours.');
       if (top && top.colors.tertiary_color !== 16761760) S.problem('Prismatic (100) should be holographic on a server with enhanced role colours.');
@@ -615,7 +615,7 @@ S.onReady = async (client) => {
       for (const required of ['1,250 XP', '500,000 XP', 'gives you a slate name colour.', 'no special permissions.', 'x1.5 XP', 'x2.5 XP', '**opt-out**']) if (!text.includes(required)) S.problem(`The roadmap is missing: ${required}`);
       if ((text.match(/no special permissions\./g) || []).length !== 20) S.problem('The roadmap should list 20 colours.');
       const opt = map.components[0].components.find(c => c.custom_id === 'lv:opt');
-      if (!opt || !opt.emoji || opt.emoji.id !== '100000000000142000') S.problem('The Opt-Out button with the No_XP emoji is missing under the roadmap.');
+      if (!opt || !opt.emoji || opt.emoji.id !== '100000000000144000') S.problem('The Opt-Out button with the No_XP emoji is missing under the roadmap.');
       const boards = messagesIn('LEVELS_LEADERBOARD_CHANNEL_ID').filter(m => m.author.id === BOT_ID);
       if (boards.length !== 1 || boards[0].embeds.length !== 3 || label(boards[0].embeds.at(-1).footer) !== 'Groovix | Leaderboards' || !/^-# Reactions\n/.test(boards[0].embeds[1].description) || !/^-# Messages\n/.test(boards[0].embeds[2].description)) S.problem(`There should be one leaderboard message showing Overall XP, Reactions and Messages with the Groovix | Leaderboard footer, found ${boards.length}.`);
       return `5 roles, 5 badge emojis and 20 role icons made, nobody moved; roadmap: ${map.embeds.length} embeds + banner + ${map.components[0].components.length} buttons; leaderboard posted`;
@@ -638,11 +638,11 @@ S.onReady = async (client) => {
       Levels.setLevel(IDS.MEMBER, 4); Levels.addXp(IDS.MEMBER, Levels.xpFor(5) - Levels.xpFor(4) - 5); Levels.clearCooldowns();
       const before = xp(IDS.MEMBER);
       S.userMessage(GENERAL, IDS.MEMBER, 'one more message 🎉');
-      await until(() => S.members.get(IDS.MEMBER).roles.includes('100000000000106000'));
+      await until(() => S.members.get(IDS.MEMBER).roles.includes('100000000000108000'));
       await idle(300);
       const gained = xp(IDS.MEMBER) - before;
       if (gained < Math.round(15 * rate) || gained > Math.round(25 * rate)) S.problem(`A booster's message should earn ${Math.round(15 * rate)} to ${Math.round(25 * rate)} XP; it earned ${gained}.`);
-      if (!S.members.get(IDS.MEMBER).roles.includes('100000000000106000')) S.problem('Reaching Level 5 did not give the Slate role.');
+      if (!S.members.get(IDS.MEMBER).roles.includes('100000000000108000')) S.problem('Reaching Level 5 did not give the Slate role.');
       // Level-up messages are off since v1.6.6: the name colour is given and nothing is posted or pinged.
       if (levelMessages().length !== 0) S.problem(`Level-up messages are off; ${levelMessages().length} were posted.`);
       const everywhere = [...S.messages.values()].flat().filter(m => m.author.id === BOT_ID && (m.embeds || []).some(e => e.footer && /^Groovix \| Levels \|/.test(e.footer.text)));
@@ -761,11 +761,11 @@ S.onReady = async (client) => {
         'Direct Enforcement Portal:** https://enforcement.xbox.com/', `[Available Services](https://discord.com/channels/${GUILD_ID}/${process.env.XBOX_NOTICE_CHANNEL_ID})`, `[Open a Support Ticket](https://discord.com/channels/${GUILD_ID}/${process.env.TICKET_PANEL_CHANNEL_ID})`,
         'where permitted by Xbox’s enforcement rules', 'Our staff cannot remove, reverse or appeal enforcement actions on your behalf.']) if (!text.includes(required)) S.problem(`The Xbox notice is missing: ${required}`);
       if (/\{\w+\}/.test(text)) S.problem('The Xbox notice still has an unfilled {placeholder}.');
-      if (!text.includes('### __Account Suspensions & Bans__ <a:exclamation:100000000000125000>.\\n') || text.includes('Bans__ ⚠️')) S.problem('The Xbox notice headline should have one warning sign, in front.');
+      if (!text.includes('### __Account Suspensions & Bans__ <a:exclamation:100000000000127000>.\\n') || text.includes('Bans__ ⚠️')) S.problem('The Xbox notice headline should have one warning sign, in front.');
       if (xbox[0].content !== '' || vouch[0].content !== '' || JSON.stringify([xbox[0].mentions, xbox[0].mention_roles, vouch[0].mention_roles]).includes(role)) S.problem(`A notice should be posted without a ping; the contents are "${xbox[0].content}" and "${vouch[0].content}".`);
       const v = vouch[0].embeds[0];
       if (vouch[0].embeds.length !== 1 || !/^Groovix \| Updates \| /.test(v.footer.text)) S.problem(`The vouch reminder footer is "${v.footer.text}".`);
-      for (const required of ['<a:OGServices_Logo:100000000000073000>__**Update!**__ <a:OGServices_Logo:100000000000073000>', `<@&${process.env.OLD_GEN_HOSTER_ROLE_ID}>`, `https://discord.com/channels/${GUILD_ID}/${process.env.VOUCH_CHANNEL_ID}`, 'Your vouches help build trust and support in the community.']) if (!v.description.includes(required)) S.problem(`The vouch reminder is missing: ${required}`);
+      for (const required of ['<a:OGServices_Logo:100000000000075000>__**Update!**__ <a:OGServices_Logo:100000000000075000>', `<@&${process.env.OLD_GEN_HOSTER_ROLE_ID}>`, `https://discord.com/channels/${GUILD_ID}/${process.env.VOUCH_CHANNEL_ID}`, 'Your vouches help build trust and support in the community.']) if (!v.description.includes(required)) S.problem(`The vouch reminder is missing: ${required}`);
       const footerBefore = v.footer.text;
       const it = send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'notice', type: 1, options: [{ name: 'refresh', type: 1, options: [] }], resolved: {} });
       await settle(it, '/notice refresh'); await idle(300);
@@ -828,7 +828,7 @@ S.onReady = async (client) => {
       return `${shown.length} embeds: ${titles.slice(1).join(', ')}; "${shown[0].description.split('\n')[0]}"`;
     });
     await scenario('Perk roles: Pic Perms got Embed Links and /cmd got Use Application Commands on start, a GIF from the picker stays, and a /cmd holder uses the member commands', async () => {
-      const pic = S.roles.get(process.env.PIC_PERMS_ROLE_ID || '100000000000075000'); const cmd = S.roles.get(process.env.CMD_ROLE_ID || '100000000000076000');
+      const pic = S.roles.get(process.env.PIC_PERMS_ROLE_ID || '100000000000077000'); const cmd = S.roles.get(process.env.CMD_ROLE_ID || '100000000000078000');
       if (!pic || !(BigInt(pic.permissions) & (1n << 14n))) S.problem('The Pic Perms role was not given Embed Links, so GIFs from the picker would show as a plain link.');
       if (pic && !(BigInt(pic.permissions) & (1n << 15n))) S.problem('The Pic Perms role lost a permission it already had.');
       if (!cmd || !(BigInt(cmd.permissions) & (1n << 31n))) S.problem('The /cmd role was not given Use Application Commands.');
@@ -850,7 +850,7 @@ S.onReady = async (client) => {
     });
     await scenario('/autorole: a temp role ends on time, revoke ends one early, bulk add and remove ask first, staff roles are refused and only Owner, Co-Owner, Admin and Moderator may use it', async (trail) => {
       const A = require('../../utils/autorole');
-      const ROLE = '100000000000036000';
+      const ROLE = '100000000000038000';
       const has = id => S.members.get(id).roles.includes(ROLE);
       const said = it => { const m = it.reply || {}; return `${m.content || ''} ${JSON.stringify(m.embeds || [])}`; };
       const run = async (userId, options) => {
@@ -973,7 +973,7 @@ S.onReady = async (client) => {
       const embeds = panels[0].embeds;
       if (embeds.length !== 2) S.problem(`The rules message should have two embeds, found ${embeds.length}.`);
       const text = JSON.stringify(embeds);
-      for (const required of ['1. Services With Old Gen', '10. Report Rule-Breakers', '12. Follow Discord', '🧠 Reminder', '<#100000000000046000>', '<#100000000000047000>']) {
+      for (const required of ['1. Services With Old Gen', '10. Report Rule-Breakers', '12. Follow Discord', '🧠 Reminder', '<#100000000000048000>', '<#100000000000049000>']) {
         if (!text.includes(required)) S.problem(`The rules message is missing: ${required}`);
       }
       const footer = embeds.at(-1)?.footer;
@@ -1243,7 +1243,7 @@ S.onReady = async (client) => {
       await settle(it, '/say');
       await idle(150);
       const posted = [...S.messages.get(GENERAL)].reverse().find(m => m.author.id === BOT_ID && /^Welcome /.test(m.content));
-      if (!posted || !posted.content.includes('<a:OGServices_Logo:100000000000073000>')) S.problem(`/say did not turn :OGServices_Logo: into the emoji. It posted: ${posted ? posted.content : 'nothing'}`);
+      if (!posted || !posted.content.includes('<a:OGServices_Logo:100000000000075000>')) S.problem(`/say did not turn :OGServices_Logo: into the emoji. It posted: ${posted ? posted.content : 'nothing'}`);
       if (!/not_a_real_emoji/.test(String(it.reply && it.reply.content))) S.problem('/say did not tell the sender which emoji it could not find.');
       return posted ? `posted: "${posted.content}"` : '';
     });
@@ -1253,7 +1253,7 @@ S.onReady = async (client) => {
       await settle(it, '/say');
       await idle(150);
       const posted = [...S.messages.get(GENERAL)].reverse().find(m => m.author.id === BOT_ID && /^TESTING /.test(m.content));
-      if (!posted || posted.content !== 'TESTING <:CrowLove:100000000000172000>\n<:CrowLove:100000000000172000>') S.problem(`/say did not use the server's CrowLove emoji. It posted: ${posted ? posted.content : 'nothing'}`);
+      if (!posted || posted.content !== 'TESTING <:CrowLove:100000000000174000>\n<:CrowLove:100000000000174000>') S.problem(`/say did not use the server's CrowLove emoji. It posted: ${posted ? posted.content : 'nothing'}`);
       return posted ? `posted: "${posted.content.replace(/\n/g, ' ')}"` : '';
     });
 
@@ -1356,12 +1356,12 @@ S.onReady = async (client) => {
       const embed = () => message().embeds[0];
       const button = () => message().components[0].components[0];
       if (embed().color !== 0x5865f2) S.problem('A running giveaway is not blurple.');
-      if (embed().title !== '<a:DWC:100000000000123000> **Modded Account**') S.problem(`The giveaway title is wrong: ${embed().title}`);
-      for (const part of ['⏳ Ends: <t:', `<:pb_user:100000000000160000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000161000> Entries: **0**', '<a:Trophy:100000000000124000> Winners: 1']) {
+      if (embed().title !== '<a:DWC:100000000000125000> **Modded Account**') S.problem(`The giveaway title is wrong: ${embed().title}`);
+      for (const part of ['⏳ Ends: <t:', `<:pb_user:100000000000162000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000163000> Entries: **0**', '<a:Trophy:100000000000126000> Winners: 1']) {
         if (!embed().description.includes(part)) S.problem(`The giveaway message is missing "${part}".`);
       }
       if (/Verified giveaway|greentick|Role Required/.test(embed().description)) S.problem('A giveaway with no role should not show the green tick, Role Required or "Verified giveaway".');
-      if (!embed().description.endsWith('<a:Trophy:100000000000124000> Winners: 1')) S.problem('Winners should be the last line of the giveaway message.');
+      if (!embed().description.endsWith('<a:Trophy:100000000000126000> Winners: 1')) S.problem('Winners should be the last line of the giveaway message.');
       const foot = embed().footer || {};
       if (label(foot) !== 'Giveaway Gary | Giveaways') S.problem(`The giveaway footer should name the host ("Giveaway Gary | Giveaways") but says "${foot.text}".`);
       if (!String(foot.icon_url).includes(`/avatars/${GIVEAWAY_HOST}/`)) S.problem(`The giveaway footer should show the host's avatar, not ${foot.icon_url}.`);
@@ -1384,7 +1384,7 @@ S.onReady = async (client) => {
       if (G.get(g.id).entries.length !== 2) S.problem(`Two people are entered but ${G.get(g.id).entries.length} entries are saved.`);
 
       await slash(IDS.MOD, 'edit', [['id', 3, g.id], ['prize', 3, 'Modded Account + DLC'], ['add-time', 3, '30m'], ['winners', 4, 1]], 'a moderator edits the prize and adds 30 minutes');
-      if (embed().title !== '<a:DWC:100000000000123000> **Modded Account + DLC**') S.problem('/giveaway edit did not change the prize on the giveaway message.');
+      if (embed().title !== '<a:DWC:100000000000125000> **Modded Account + DLC**') S.problem('/giveaway edit did not change the prize on the giveaway message.');
       const logs = () => messagesIn('GIVEAWAY_LOG_CHANNEL_ID').map(m => m.embeds[0]).filter(Boolean);
       for (const title of ['Giveaway started', 'Giveaway edited']) {
         const hit = logs().find(e => e.title === title && e.fields.some(f => f.name === 'Giveaway ID' && f.value === `\`${g.id}\``));
@@ -1399,8 +1399,8 @@ S.onReady = async (client) => {
       const done = G.get(g.id);
       if (!done.ended || done.winnerIds.length !== 1 || ![IDS.MEMBER, IDS.MOD].includes(done.winnerIds[0])) S.problem('The giveaway did not end with one winner drawn from the people who entered.');
       if (embed().color !== 0x2b2d31) S.problem('An ended giveaway is not dark slate (#2B2D31).');
-      if (embed().title !== '**GIVEAWAY ENDED** <a:DWC:100000000000123000>') S.problem(`The ended giveaway title is wrong: ${embed().title}`);
-      for (const part of ['Prize: **Modded Account + DLC**', `<a:Trophy:100000000000124000> Winner: <@${done.winnerIds[0]}>`, `<:pb_user:100000000000160000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000161000> Total Entries: **2**', '<a:midnight_time:100000000000162000> Ended: <t:']) {
+      if (embed().title !== '**GIVEAWAY ENDED** <a:DWC:100000000000125000>') S.problem(`The ended giveaway title is wrong: ${embed().title}`);
+      for (const part of ['Prize: **Modded Account + DLC**', `<a:Trophy:100000000000126000> Winner: <@${done.winnerIds[0]}>`, `<:pb_user:100000000000162000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000163000> Total Entries: **2**', '<a:midnight_time:100000000000164000> Ended: <t:']) {
         if (!embed().description.includes(part)) S.problem(`The ended giveaway is missing "${part}".`);
       }
       if (label(embed().footer) !== 'Giveaway Gary | Giveaways') S.problem('The ended giveaway lost the host footer.');
@@ -1428,7 +1428,7 @@ S.onReady = async (client) => {
         if (!it.ephemeral) S.problem('/giveaway preview was not private.');
         if (posted() !== beforeMessages || count() !== beforeSaved || logs().length !== beforeLogs) S.problem('/giveaway preview posted, saved or logged something before Publish was pressed.');
         const d = ((shown.embeds || [])[0] || {}).description || '';
-        if (!d.endsWith(`<a:greentick:100000000000164000> Role Required: <@&${roleId}>\n<a:Trophy:100000000000124000> Winners: 2`)) S.problem(`The preview should end with the green tick + Role Required, then Winners. It reads: ${d.replace(/\n/g, ' / ')}`);
+        if (!d.endsWith(`<a:greentick:100000000000166000> Role Required: <@&${roleId}>\n<a:Trophy:100000000000126000> Winners: 2`)) S.problem(`The preview should end with the green tick + Role Required, then Winners. It reads: ${d.replace(/\n/g, ' / ')}`);
         if (/Verified giveaway/.test(d)) S.problem('The preview still says "Verified giveaway".');
         const rows = (shown.components || []).map(r => r.components);
         const enter = rows[0] && rows[0][0];
@@ -1513,7 +1513,7 @@ S.onReady = async (client) => {
       await until(() => wave.every(id => !S.members.has(id)), 10000);
       const left = wave.filter(id => S.members.has(id));
       if (left.length) S.problem(`${left.length} of the ${wave.length} raiders are still in the server.`);
-      const late = '100000000000028000'; S.user(late, 'latecomer-raider'); S.join(late);
+      const late = '100000000000030000'; S.user(late, 'latecomer-raider'); S.join(late);
       await until(() => !S.members.has(late), 6000);
       if (S.members.has(late)) S.problem('An account that joined while raid mode was on was let in.');
       for (const id of before) if (!S.members.has(id)) S.problem(`A real member (${S.users.get(id).username}) was removed by the raid protection.`);
@@ -1568,7 +1568,7 @@ S.onReady = async (client) => {
       const limit = Protect.CFG.nukeActions();
       const log = () => JSON.stringify([...messagesIn('SECURITY_LOG_CHANNEL_ID'), ...messagesIn('THREAT_DEFENCE_CHANNEL_ID')].map(m => m.embeds));
       const addBot = (id, name) => { S.user(id, name, { bot: true }); S.member(id, []); guild.members._add(S.clone(S.members.get(id))); };
-      const ROGUE = '100000000000029000'; const BANNER = '100000000000030000';
+      const ROGUE = '100000000000031000'; const BANNER = '100000000000032000';
       addBot(ROGUE, 'FreeNitroBot');
       const modRolesBefore = [...S.members.get(IDS.MOD).roles];
       S.act('GuildAuditLogEntryCreate', { guild_id: GUILD_ID, id: S.snow(), user_id: IDS.MOD, target_id: ROGUE, action_type: 28, changes: [] });
@@ -1738,7 +1738,7 @@ S.onReady = async (client) => {
     await scenario('Server recovery: a new member must approve Groovix to finish verifying, the wrong account and a forged link are refused, and /recovery addmembers brings an approved member back without a raid alarm or a welcome', async (trail) => {
       const Recovery = require(path.join(ROOT, 'utils/recovery.js'));
       const guild = S.client.guilds.cache.get(GUILD_ID);
-      const APPROVER = '100000000000018000';
+      const APPROVER = '100000000000020000';
       const port = 20000 + Math.floor(Math.random() * 20000);
       Object.assign(process.env, { CLIENT_SECRET: 'sim-client-secret', VERIFY_APPROVAL: 'required', WEB_PORT: String(port), RECOVERY_URL: `http://127.0.0.1:${port}` });
       const real = { grant: Recovery.net.grant, me: Recovery.net.me };
@@ -1863,6 +1863,74 @@ S.onReady = async (client) => {
       return `${people.length - 1} members got one private message with ${LINK}; 1 with closed messages was counted; a second run sent nothing`;
     });
 
+    // --- timeout appeals ---
+    await scenario('Timeout appeals: a timed-out member gets a private message, appeals from there, a member cannot answer it, and a moderator approves it with a reason, which lifts the timeout', async (trail) => {
+      tidy(); S.dmClosed = new Set();
+      const WHO = IDS.MEMBER;
+      const got = () => (S.dmMessages && S.dmMessages.get(WHO)) || [];
+      const before = got().length;
+      const all = () => [...S.channels.values()].flatMap(c => S.messages.get(c.id) || []);
+      // A private-message interaction: no server, the user instead of a member.
+      const sendDm = (type, data, source) => {
+        const token = `itk${S.snow()}`; const id = S.snow();
+        const dmId = [...S.dms].find(([, u]) => u === WHO)[0];
+        const it = { id, type, channelId: dmId, at: Date.now(), source: source || null };
+        S.interactions.set(token, it);
+        S.act('InteractionCreate', { id, application_id: BOT_ID, type, token, version: 1, channel_id: dmId, channel: { id: dmId, type: 1, recipients: [{ ...S.users.get(WHO) }] },
+          user: { ...S.users.get(WHO) }, data, locale: 'en-GB', entitlements: [], authorizing_integration_owners: { 1: WHO }, context: 1, ...(source ? { message: { ...source } } : {}) });
+        return it;
+      };
+      const timeout = send(2, IDS.OWNER, GENERAL, { id: S.snow(), name: 'timeout', type: 1, options: [{ name: 'target', type: 6, value: WHO }, { name: 'duration', type: 3, value: '3600' }, { name: 'reason', type: 3, value: 'Arguing with a hoster' }],
+        resolved: { users: { [WHO]: { ...S.users.get(WHO) } }, members: { [WHO]: noUser(S.members.get(WHO)) } } });
+      await settle(timeout, '/timeout'); await idle(400);
+      await until(() => got().length > before, 5000);
+      const offer = got()[got().length - 1];
+      if (!S.members.get(WHO).communication_disabled_until) { S.problem(`/timeout did not time the member out: ${describe(timeout)}`); return ''; }
+      if (!offer || got().length !== before + 1) { S.problem(`A timed-out member should get exactly one private message with an Appeal button; got ${got().length - before}.`); return ''; }
+      const e = offer.embeds[0]; const button = offer.components[0].components[0];
+      trail.push(`  private message → "${e.title}" with button "${button.label}"`);
+      if (!/Arguing with a hoster/.test(e.description)) S.problem(`The private message should carry the reason for the timeout: ${String(e.description).slice(0, 200)}`);
+      if (label(e.footer) !== 'Groovix | Appeals' || !stamped(e)) S.problem(`The appeal message footer should read "Groovix | Appeals | date time": "${(e.footer || {}).text}"`);
+      const pressed = sendDm(3, { custom_id: button.custom_id, component_type: 2 }, offer); await settle(pressed, 'Appeal button');
+      if (!pressed.modal) { S.problem(`The Appeal button should open a form: ${describe(pressed)}`); return ''; }
+      trail.push(`  Appeal → ${describe(pressed)}`);
+      const formData = text => ({ custom_id: pressed.modal.custom_id, components: [{ type: 1, components: [{ type: 4, custom_id: 'text', value: text }] }] });
+      const sent = sendDm(5, formData('We disagreed about a price, I was rude and I am sorry. It will not happen again.')); await settle(sent, 'Appeal form'); await idle(400);
+      trail.push(`  form sent → ${describe(sent)}`);
+      const staffMessage = () => all().find(m => m.author.id === BOT_ID && m.embeds[0] && /^Timeout appeal #\d+$/.test(m.embeds[0].title || ''));
+      const posted = staffMessage();
+      if (!posted) { S.problem('The appeal was not posted for staff.'); return ''; }
+      const where = S.channels.get(posted.channel_id);
+      const field = name => (posted.embeds[0].fields.find(f => f.name === name) || {}).value || '';
+      if (!/disagreed about a price/.test(field('Their explanation')) || !/Arguing with a hoster/.test(field('Reason for the timeout')) || !field('Timed out by').includes(IDS.OWNER)) S.problem(`The staff message should show the explanation, the reason and who gave the timeout: ${JSON.stringify(posted.embeds[0].fields).slice(0, 400)}`);
+      if (posted.components[0].components.map(c => c.label).join(',') !== 'Approve,Deny,History') S.problem('The staff message needs Approve, Deny and History buttons.');
+      const again = sendDm(3, { custom_id: button.custom_id, component_type: 2 }, offer); await settle(again, 'Appeal button (again)');
+      if (again.modal || !/already sent appeal/.test((again.reply || {}).content || '')) S.problem('A second appeal for the same timeout must be refused.');
+      const idOf = l => posted.components[0].components.find(c => c.label === l).custom_id;
+      const nosy = send(3, IDS.HOSTER, where.id, { custom_id: idOf('Approve'), component_type: 2 }, posted); await settle(nosy, 'Approve as a hoster');
+      if (nosy.modal || !/answered by staff/.test((nosy.reply || {}).content || '')) S.problem('Someone who is not staff could answer an appeal.');
+      const history = send(3, IDS.MOD, where.id, { custom_id: idOf('History'), component_type: 2 }, posted); await settle(history, 'History');
+      trail.push(`  History → ${describe(history)}`);
+      const ask = send(3, IDS.MOD, where.id, { custom_id: idOf('Approve'), component_type: 2 }, posted); await settle(ask, 'Approve');
+      if (!ask.modal) { S.problem(`Approve should ask for a reason: ${describe(ask)}`); return ''; }
+      const dmsBefore = got().length;
+      const done = send(5, IDS.MOD, where.id, { custom_id: ask.modal.custom_id, components: [{ type: 1, components: [{ type: 4, custom_id: 'reason', value: 'Apologised, first time' }] }] }, posted);
+      await settle(done, 'Approve form'); await idle(500);
+      trail.push(`  Approve → ${describe(done)}`);
+      if (S.members.get(WHO).communication_disabled_until) S.problem('Approving the appeal did not lift the timeout.');
+      const after = staffMessage();
+      if (!after.components[0].components.slice(0, 2).every(c => c.disabled)) S.problem('Approve and Deny should be switched off once the appeal is answered.');
+      if (!/Approved: timeout lifted/.test(after.embeds[0].description)) S.problem('The staff message should show the appeal as approved.');
+      const told = got()[got().length - 1];
+      if (got().length !== dmsBefore + 1 || !/approved/.test(told.embeds[0].title) || !/Apologised, first time/.test(told.embeds[0].description)) S.problem('The member should be told the outcome and the staff note in a private message.');
+      const logged = all().some(m => m.author.id === BOT_ID && (m.embeds || []).some(x => /Appeal #\d+ approved: timeout lifted/.test(x.title || '') && JSON.stringify(x.fields || []).includes('Apologised, first time')));
+      if (!logged) S.problem('The approval and its reason were not logged.');
+      const list = send(2, IDS.MOD, GENERAL, { id: S.snow(), name: 'appeals', type: 1, options: [{ name: 'list', type: 1, options: [{ name: 'user', type: 6, value: WHO }] }], resolved: { users: { [WHO]: { ...S.users.get(WHO) } } } });
+      await settle(list, '/appeals list');
+      if (!/Approved: timeout lifted/.test(((list.reply || {}).embeds || [{}])[0].description || '')) S.problem('/appeals list should show the answered appeal for that member.');
+      return `private message with the reason, form sent, posted in #${where.name}, hoster refused, moderator approved with a reason: timeout lifted, member told, logged`;
+    });
+
     await scenario('Server statistics update the five existing counters without changing member roles',async()=>{
       const guild=client.guilds.cache.get(GUILD_ID), Stats=require('../../utils/serverStats');
       const before=JSON.stringify([...S.members.values()].map(m=>[m.user.id,m.roles]));
@@ -1950,7 +2018,7 @@ S.onReady = async (client) => {
       return `"${text.slice(0, 70)}…"`;
     });
     await scenario('Scam drill: a crypto scam is removed and the sender timed out for a day, the same message in two channels is removed everywhere, a moderator is left alone, and Threat Defence carries its overview', async () => {
-      const SCAMMER = '100000000000025000'; const CROSSER = '100000000000026000';
+      const SCAMMER = '100000000000027000'; const CROSSER = '100000000000028000';
       S.user(SCAMMER, 'scammer'); S.member(SCAMMER, [process.env.MEMBER_ROLE_ID]);
       S.user(CROSSER, 'crosser'); S.member(CROSSER, [process.env.MEMBER_ROLE_ID]);
       const defence = () => messagesIn('THREAT_DEFENCE_CHANNEL_ID');
@@ -1982,7 +2050,7 @@ S.onReady = async (client) => {
       return `scam removed (${hoursOut(SCAMMER).toFixed(0)}h timeout), cross-post removed in 2 channels, moderator untouched, ${numbered} numbered entries in Threat Defence`;
     });
     await scenario('Saved protection controls: admin changes link limits, member is timed out at that limit, moderators review warnings/removals/timeouts and bans privately', async () => {
-      const REVIEWED = '100000000000027000';
+      const REVIEWED = '100000000000029000';
       S.user(REVIEWED, 'reviewed-member'); S.member(REVIEWED, [process.env.MEMBER_ROLE_ID]);
       const security = async (who, sub, setting, value) => {
         const options = setting ? [{ name: 'setting', type: 3, value: setting }, ...(value !== undefined ? [{ name: 'value', type: 4, value }] : []), { name: 'reason', type: 3, value: 'Protection tuning rehearsal' }] : [];

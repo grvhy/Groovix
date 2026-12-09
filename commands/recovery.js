@@ -136,6 +136,7 @@ module.exports = {
       await logModeration(guild, { action: 'settings', type: 'mod', title: 'Server layout rebuilt', color: 0x5865f2, moderator: interaction.user, reason: 'Server recovery',
         fields: [{ name: 'Roles made', value: out.roles }, { name: 'Channels made', value: out.channels }, { name: 'Roles handed back', value: out.rolesGiven }] }).catch(() => {});
       const lines = [`Rebuilt: **${out.roles}** role(s) and **${out.channels}** channel(s) made${out.rolesGiven ? `, **${out.rolesGiven}** role(s) handed back to members` : ''}.`,
+        out.spare ? 'This is not the server I work in, so **none of my settings changed**: commands, panels and logs stay with the home server. If the home server is ever lost, I switch to this one on my next start.' : '',
         out.envKeys ? `My settings now point at the new channels and roles (${out.envKeys} setting(s)). **Restart me once** so every message and panel is posted in its new place.` : '',
         'Roles with staff powers were made but not handed out: give those by hand. New roles sit below my role; drag them where they belong.',
         out.failed.length ? `⚠️ Could not make ${out.failed.length}: ${out.failed.slice(0, 8).join('; ')}` : '',

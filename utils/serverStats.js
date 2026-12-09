@@ -3,13 +3,13 @@
 // channel-name rate limit. Counts are derived from Discord, not stored member/XP/ticket state.
 const {PermissionsBitField}=require('discord.js');
 const intervalMs=6*60000;
-const categoryId=()=>process.env.STATS_CATEGORY_ID||'100000000000057000';
+const categoryId=()=>process.env.STATS_CATEGORY_ID||'100000000000059000';
 const definitions=()=>[
-  {key:'members',label:'Members',channel:process.env.STATS_MEMBERS_CHANNEL_ID||'100000000000100000'},
-  {key:'oldgen',label:'Old Gen Hoster',channel:process.env.STATS_OLD_GEN_CHANNEL_ID||'100000000000098000',role:process.env.OLD_GEN_HOSTER_ROLE_ID||'100000000000044000'},
-  {key:'nextgen',label:'Next Gen Hoster',channel:process.env.STATS_NEXT_GEN_CHANNEL_ID||'100000000000101000',role:process.env.NEXT_GEN_HOSTER_ROLE_ID||'100000000000054000'},
-  {key:'bots',label:'Bots',channel:process.env.STATS_BOTS_CHANNEL_ID||'100000000000099000'},
-  {key:'unverified',label:'Unverified',channel:process.env.STATS_UNVERIFIED_CHANNEL_ID||'100000000000097000',role:process.env.UNVERIFIED_ROLE_ID||'100000000000060000'},
+  {key:'members',label:'Members',channel:process.env.STATS_MEMBERS_CHANNEL_ID||'100000000000102000'},
+  {key:'oldgen',label:'Old Gen Hoster',channel:process.env.STATS_OLD_GEN_CHANNEL_ID||'100000000000100000',role:process.env.OLD_GEN_HOSTER_ROLE_ID||'100000000000046000'},
+  {key:'nextgen',label:'Next Gen Hoster',channel:process.env.STATS_NEXT_GEN_CHANNEL_ID||'100000000000103000',role:process.env.NEXT_GEN_HOSTER_ROLE_ID||'100000000000056000'},
+  {key:'bots',label:'Bots',channel:process.env.STATS_BOTS_CHANNEL_ID||'100000000000101000'},
+  {key:'unverified',label:'Unverified',channel:process.env.STATS_UNVERIFIED_CHANNEL_ID||'100000000000099000',role:process.env.UNVERIFIED_ROLE_ID||'100000000000062000'},
 ];
 function counts(members, defs=definitions()) {
   const all=[...members.values()];

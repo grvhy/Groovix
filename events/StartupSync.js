@@ -17,6 +17,7 @@ module.exports = {
         catch (error) { botLog('WARN', `[${guild.name}] ${label} skipped: ${error.message}`); }
       };
       await step('Update defaults', () => require('../utils/protect').applyUpdateDefaults(guild.id).join(' ') || null);
+      await step('Timeout appeals', async () => { const n = await require('../utils/appeals').sweep(guild); return n ? `Closed ${n} appeal(s) whose timeout ended while I was offline.` : null; });
       await step('Ticket number check', async () => {
         const carried = require('../utils/tickets').carryOver(guild.id);
         const raised = await require('../utils/tickets').reconcileCounters(guild);

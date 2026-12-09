@@ -6,11 +6,11 @@ const path=require('path'),fs=require('fs'),crypto=require('crypto');
 const {EmbedBuilder,PermissionsBitField,ActionRowBuilder,ButtonBuilder,ButtonStyle}=require('discord.js');
 const store=require('./store'),B=require('./branding');
 const definitions=require('../data/hoster-icons.json');
-const channelId=()=>process.env.HOSTER_ROLES_CHANNEL_ID||'100000000000088000';
+const channelId=()=>process.env.HOSTER_ROLES_CHANNEL_ID||'100000000000090000';
 const key=guild=>`HOSTER_ICONS_${guild.id}`;
 const settings=()=>store.read('settings',()=>({}))||{};
 function save(guild,state) {const all=settings();all[key(guild)]=state;store.write('settings',all);}
-const roleId=d=>{const remap=store.read('recoverymap',()=>({}));return remap?.map?.[d.roleId]||d.roleId;};
+const roleId=d=>require('./recovery').mapId(d.roleId);
 const reports=new Map();
 async function ensureIcons(guild) {
   const out={set:[],failed:[],unsupported:!guild.features?.includes('ROLE_ICONS')};
@@ -80,7 +80,7 @@ async function syncPanel(guild,{onlyIfPosted=false}={}) {
 // Who may use the buttons: every hoster role (Owner, Co-Owner, Admin, Moderator, Old Gen Hoster, Next Gen Hoster, Ticket Support).
 const list=name=>String(process.env[name]||'').split(',').map(x=>x.trim()).filter(Boolean);
 const hosterRoles=()=>[...new Set([...list('HOSTER_ROLE_ID'),...list('OLD_GEN_HOSTER_ROLE_ID'),...list('NEXT_GEN_HOSTER_ROLE_ID'),
-  ...(list('HOSTER_ROLE_ID').length?[]:['100000000000064000','100000000000082000','100000000000055000','100000000000096000','100000000000044000','100000000000054000','100000000000056000'])])];
+  ...(list('HOSTER_ROLE_ID').length?[]:['100000000000066000','100000000000084000','100000000000057000','100000000000098000','100000000000046000','100000000000056000','100000000000058000'])])];
 function isHoster(member) {
   if(!member)return false;
   if(member.id===member.guild?.ownerId || member.permissions?.has?.(PermissionsBitField.Flags.Administrator))return true;
