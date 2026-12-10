@@ -8,10 +8,11 @@ Newest first. The bot posts the same entries in its updates channel.
 - **Commands:** every command is now checked against Discord's rules before it is sent. One with a fault is left out and named in the console, and all the others still update.
 - **Appeals:** /appeals channel lets staff choose the channel where timeout appeals are reviewed. Groovix first posts a test message with buttons there, changes it and removes it, and saves the channel only when that works.
 - **Appeals:** /appeals channel with nothing chosen tests the current channel, and a channel that members can see is refused, because appeals are private.
-- **Tickets:** every hoster role can close, reopen and delete a ticket, with the button or with /ticket close. Before, /ticket close answered only staff and the hoster who had claimed the ticket.
+- **Tickets:** Owner, Co-Owner, Admin, Moderator and Ticket Support see and manage all three ticket types. Old Gen hosters only see and manage Old Gen tickets; Next Gen hosters only Next Gen tickets. Neither group sees General Support tickets.
 - **Tickets:** once a ticket is closed, the red button reads Delete, not Close. Tickets already closed get the new button on the next start.
 - **Logs:** a change of appeal channel is logged with who, when and why, and appears in /security audit.
 - **Health check:** /healthcheck now says whether Discord accepted the commands on the last start.
+- **Tickets:** existing ticket role access is repaired on start without changing customer or individually added member access. Wrong-service hosters cannot use ticket buttons or commands.
 
 ## v1.6.8 — Timeout appeals and a recovery fix
 

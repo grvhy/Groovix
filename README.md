@@ -25,6 +25,7 @@
 
 ### Tickets and vouches
 - Ticket panel with Old Gen, Next Gen and General Support, short channel names (`oldgen-user-0001`), claim, unclaim, transfer, transcripts and ticket logs.
+- Ticket access is separated: staff and Ticket Support see every ticket, Old Gen hosters only Old Gen tickets, and Next Gen hosters only Next Gen tickets. Existing channels are repaired on start.
 - Vouch tracking with a leaderboard and a sticky "How To Vouch" note.
 - Ticket and vouch counts are saved, backed up and checked against the server on every start, so they never reset.
 - `/counts` compares saved totals with the server and lets admins correct, undo and review every change.

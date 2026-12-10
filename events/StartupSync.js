@@ -34,6 +34,10 @@ module.exports = {
         if (r.mode === 'caught-up') return r.added ? `Counted ${r.added} vouch(es) posted while I was offline.` : 'Vouch counts are up to date.';
         return null;
       });
+      await step('Ticket access', async () => {
+        const n = await require('../utils/tickets').repairTicketAccess(guild);
+        return n ? `Repaired role access in ${n} ticket channel(s).` : null;
+      });
       await step('Ticket buttons', async () => {
         // Open tickets get the newest set of buttons (the Manage button) without anyone having to press something first.
         const T = require('../utils/tickets');

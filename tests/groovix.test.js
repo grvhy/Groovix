@@ -5082,19 +5082,57 @@ test('v1.6.9 appeals channel: the saved choice wins over the settings file, is o
   }
 });
 
-test('v1.6.9 tickets: every hoster role may close any ticket, /ticket close follows the same rule, and a closed ticket shows Delete', () => {
+test('v1.6.9 revised tickets: each hoster group handles only its service, while staff and Ticket Support handle all three', async () => {
   fresh();
   const T = bot('utils/tickets.js');
   const member = roles => ({ id: 'm1', permissions: { has: () => false }, roles: { cache: new Collection(roles.map(id => [id, { id }])) } });
-  const nextGen = member(T.CFG.nextGen());
-  assert.strictEqual(T.isHosterFor(nextGen, 'oldgen'), false, 'claiming and status stay with the hosters of that kind');
-  assert.strictEqual(T.isAnyHoster(nextGen), true);
-  assert.strictEqual(T.isAnyHoster(member(T.CFG.oldGen())), true);
-  assert.strictEqual(T.isAnyHoster(member(['100000000000045000'])), false, 'a normal member cannot close');
-  assert.deepStrictEqual(T.closedControls().toJSON().components.map(c => [c.label, c.custom_id]), [['Transcript', 'tk:transcript'], ['Open', 'tk:reopen'], ['Delete', 'tk:delete']]);
-  const command = fs.readFileSync(path.join(ROOT, 'commands/ticket.js'), 'utf8');
-  assert.doesNotMatch(command, /assigned to this ticket can close it/);
-  assert.match(command, /T\.isAnyHoster\(interaction\.member\)/);
-  const buttons = fs.readFileSync(path.join(ROOT, 'events/Tickets.js'), 'utf8');
-  for (const name of ['confirm', 'reason', 'reopen', 'delete']) assert.match(buttons, new RegExp(`case '${name}': \\{\\n      if \\(!needCloser\\(interaction\\)\\) return;`));
+  for (const [roles, expected] of [[T.CFG.oldGen(), [true, false, false]], [T.CFG.nextGen(), [false, true, false]], [[], [false, false, false]]]) {
+    assert.deepStrictEqual(['oldgen', 'nextgen', 'general'].map(type => T.isHosterFor(member(roles), type)), expected);
+  }
+  for (const role of [...T.CFG.staff(), ...T.CFG.senior()]) {
+    assert.deepStrictEqual(['oldgen', 'nextgen', 'general'].map(type => T.isHosterFor(member([role]), type)), [true, true, true]);
+  }
+  const event = bot('events/Tickets.js');
+  for (const type of ['oldgen', 'nextgen', 'general']) {
+    T.save({ tickets: { c1: { type, ownerId: 'customer', closed: false } } });
+    const stranger = type === 'nextgen' ? member(T.CFG.oldGen()) : member(T.CFG.nextGen());
+    for (const action of ['close', 'confirm', 'reason:completed', 'transcript', 'reopen', 'delete', 'manage', 'status:completed']) {
+      let refused = false;
+      await event.execute({ guild: { id: 'guild1' }, customId: `tk:${action}`, channelId: 'c1', channel: {}, member: stranger, user: { id: 'stranger' }, isButton: () => true, isUserSelectMenu: () => false, isModalSubmit: () => false, reply: async payload => { refused = /Only staff/.test(payload.content); } });
+      assert.strictEqual(refused, true, `${type}: wrong-service hoster must be refused ${action}`);
+      assert.strictEqual(T.getTicket('c1').closed, false);
+    }
+  }
+});
+
+test('v1.6.9 revised ticket access: new tickets grant only the matching hosters and all staff roles', () => {
+  fresh(); const T = bot('utils/tickets.js'); const guild = fakeGuild();
+  for (const id of [...T.CFG.staff(), ...T.CFG.senior(), ...T.CFG.oldGen(), ...T.CFG.nextGen()]) guild.roles.cache.set(id, { id });
+  for (const type of ['oldgen', 'nextgen', 'general']) {
+    const rules = T.ticketOverwrites(guild, { id: 'customer' }, type);
+    for (const id of [...T.CFG.staff(), ...T.CFG.senior()]) assert.ok(rules.find(o => o.id === id).allow.includes(T.P.ViewChannel));
+    for (const [group, service] of [[T.CFG.oldGen(), 'oldgen'], [T.CFG.nextGen(), 'nextgen']]) {
+      for (const id of group) {
+        const rule = rules.find(o => o.id === id);
+        if (type === service) assert.ok(rule.allow.includes(T.P.SendMessages));
+        else assert.ok(rule.deny.includes(T.P.ViewChannel) && rule.deny.includes(T.P.SendMessages));
+      }
+    }
+  }
+});
+
+test('v1.6.9 revised ticket repair: customer and added-member permissions survive, including closed restrictions', async () => {
+  fresh(); const T = bot('utils/tickets.js'); const guild = fakeGuild();
+  for (const id of [...T.CFG.staff(), ...T.CFG.senior(), ...T.CFG.oldGen(), ...T.CFG.nextGen()]) guild.roles.cache.set(id, { id });
+  const customer = { id: 'customer', type: 1, allow: 1024n, deny: 2048n };
+  const guest = { id: 'guest', type: 1, allow: 3072n, deny: 0n };
+  let saved;
+  guild.channels.cache.set('c1', { permissionOverwrites: { cache: new Collection([['customer', customer], ['guest', guest], ['wrong', { id: 'wrong', type: 0, allow: 1024n, deny: 0n }]]), set: async rules => { saved = rules; } } });
+  T.save({ tickets: { c1: { type: 'oldgen', ownerId: 'customer', closed: true }, missing: { type: 'general' } } });
+  assert.strictEqual(await T.repairTicketAccess(guild), 1);
+  assert.deepStrictEqual(saved.find(o => o.id === 'customer'), customer);
+  assert.deepStrictEqual(saved.find(o => o.id === 'guest'), guest);
+  assert.strictEqual(saved.some(o => o.id === 'wrong'), false);
+  assert.ok(saved.find(o => o.id === T.CFG.nextGen()[0]).deny.includes(T.P.ViewChannel));
+  assert.strictEqual(T.getTicket('c1').closed, true);
 });

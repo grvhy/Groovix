@@ -1008,6 +1008,29 @@ S.onReady = async (client) => {
     });
     const ticket = commands.find(c => c.name === 'ticket');
     if (ticketChannel && ticket) {
+      await scenario('Ticket service separation: repair existing access and refuse a wrong-service hoster', async (trail) => {
+        const T = require(path.join(ROOT, 'utils/tickets.js'));
+        const ch = guild.channels.cache.get(ticketChannel);
+        const type = T.getTicket(ticketChannel).type;
+        const wrongRole = type === 'nextgen' ? process.env.OLD_GEN_HOSTER_ROLE_ID : process.env.NEXT_GEN_HOSTER_ROLE_ID;
+        const outsider = '999999999999999999';
+        S.user(outsider, 'wrong.service'); S.restore(outsider, [wrongRole, process.env.MEMBER_ROLE_ID]);
+        await ch.permissionOverwrites.edit(wrongRole, { ViewChannel: true, SendMessages: true });
+        await ch.permissionOverwrites.edit(IDS.TARGET, { ViewChannel: true, SendMessages: true });
+        await ch.fetch();
+        await T.repairTicketAccess(guild);
+        await ch.fetch();
+        const wrong = ch.permissionOverwrites.cache.get(wrongRole);
+        if (!wrong || !wrong.deny.has(T.P.ViewChannel) || wrong.allow.has(T.P.ViewChannel)) S.problem('Repair left the wrong-service hoster able to view the ticket.');
+        const guest = ch.permissionOverwrites.cache.get(IDS.TARGET);
+        if (!guest || !guest.allow.has(T.P.ViewChannel) || !guest.allow.has(T.P.SendMessages)) S.problem('Repair removed an individually added member.');
+        const card = [...S.messages.get(ticketChannel)].reverse().find(m => (m.components || []).some(r => r.components.some(c => c.custom_id === 'tk:claim')));
+        const it = send(3, outsider, ticketChannel, { custom_id: 'tk:close', component_type: 2 }, card);
+        await settle(it, 'Wrong-service hoster presses Close');
+        if (!/Only staff/.test(String(it.reply?.content || '')) || T.getTicket(ticketChannel).closed) S.problem('Wrong-service hoster was not refused Close.');
+        trail.push('  wrong-service hoster denied; individually added member kept');
+        return 'Existing ticket role access repaired; cross-service Close refused';
+      });
       await scenario('Staff press the buttons inside the ticket (claim and the rest, not close)', async (trail) => {
         const state = { done: new Set(), clicks: 0, limit: 8, depth: 2, trail, skip: /close|delete/i };
         for (const m of [...S.messages.get(ticketChannel)]) if (m.author.id === BOT_ID) await explore({ touchedMessages: [m] }, IDS.MOD, 'Ticket buttons', state);

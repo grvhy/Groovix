@@ -20,4 +20,4 @@
 - Timeout appeals live in `utils/appeals.js`; the member side works in private messages only, and commands marked `dmOnly` are registered globally, never per server. Why: a timed-out member cannot use buttons or commands in the server.
 - Slash commands are sent with `sync` in `utils/commandCheck.js`, never a bare `rest.put`. Why: Discord refuses the whole list for one faulty command, so a faulty one is left out and named.
 - The appeal review channel is read with `channelId()` in `utils/appeals.js` and changed only through `setChannel` after `testChannel` passes. Why: the channel chosen in Discord wins over `.env`, and an untested channel loses appeals.
-- Who may close, reopen or delete a ticket is `isAnyHoster` in `utils/tickets.js`, for buttons and `/ticket close` alike. Why: the two used different rules and hosters were refused.
+- Every ticket action uses `isHosterFor` in `utils/tickets.js`; `repairTicketAccess` replaces role overwrites on start while preserving member overwrites. Why: channel access and controls must enforce the same service boundary without losing invited customers.

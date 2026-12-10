@@ -256,7 +256,7 @@ async function refreshPanels(guild) {
 
 // ---- people ----
 const hasAny = (member, list) => !!member && member.roles.cache.some(r => list.includes(r.id));
-function isStaff(member) { return !!member && (member.permissions.has(P.Administrator) || hasAny(member, CFG.staff())); }
+function isStaff(member) { return !!member && (member.id === member.guild?.ownerId || member.permissions.has(P.Administrator) || hasAny(member, [...CFG.staff(), ...CFG.senior()])); }
 // Owner, Co-Owner, Admin, Moderator (or anyone with Administrator, and the server owner).
 function isSenior(member) { return !!member && (member.permissions.has(P.Administrator) || member.id === member.guild?.ownerId || hasAny(member, CFG.senior())); }
 // Who may take the claim off a ticket: the hoster who claimed it, or a senior role. Returns true or the reason why not.
@@ -266,7 +266,7 @@ function canUnclaim(member, t) {
   return `This ticket is claimed by <@${t.claimedBy}>. Only they, or an Owner, Co-Owner, Admin, Moderator or Ticket Support, can unclaim it.`;
 }
 function isHosterFor(member, type) { return isStaff(member) || hasAny(member, (TYPES[type]?.hosters() || [])); }
-// Who may close, reopen and delete a ticket of any kind: staff and every hoster role (Old Gen and Next Gen).
+// The service-specific isHosterFor check controls every ticket action; this helper is for overall stats only.
 function isAnyHoster(member) { return isStaff(member) || hasAny(member, [...CFG.oldGen(), ...CFG.nextGen()]); }
 function cleanName(s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'user'; }
 
@@ -494,18 +494,34 @@ async function reopenTicket(channel, byId) {
 
 function ticketOverwrites(guild, user, type) {
   const MEMBER = [P.ViewChannel, P.SendMessages, P.ReadMessageHistory, P.AttachFiles, P.EmbedLinks];
-  const roles = [...new Set([...CFG.staff(), ...TYPES[type].hosters()])].filter(id => guild.roles.cache.has(id));
+  const roles = [...new Set([...CFG.staff(), ...CFG.senior(), ...TYPES[type].hosters()])].filter(id => guild.roles.cache.has(id));
   return [
     { id: guild.id, deny: [P.ViewChannel] },
     { id: user.id, allow: MEMBER },
     { id: guild.client.user.id, allow: [...MEMBER, P.ManageChannels, P.ManageMessages] },
     ...roles.map(id => ({ id, allow: [...MEMBER, P.ManageMessages] })),
+    ...[...new Set([...CFG.oldGen(), ...CFG.nextGen()])].filter(id => !roles.includes(id) && guild.roles.cache.has(id)).map(id => ({ id, deny: [...MEMBER, P.ManageMessages] })),
   ];
+}
+
+// Replace role access only. Customer and individually added member overwrites, including closed-ticket
+// send restrictions, remain exactly as saved. Missing/deleted channels are left alone.
+async function repairTicketAccess(guild) {
+  let repaired = 0;
+  for (const [id, t] of Object.entries(load().tickets)) {
+    const channel = guild.channels.cache.get(id);
+    if (!channel || !TYPES[t.type] || !channel.permissionOverwrites) continue;
+    const members = [...channel.permissionOverwrites.cache.values()].filter(o => o.type === 1 && o.id !== guild.client.user.id);
+    const roles = ticketOverwrites(guild, { id: t.ownerId }, t.type).filter(o => o.id !== t.ownerId);
+    await channel.permissionOverwrites.set([...roles, ...members], 'Repair ticket service access');
+    repaired++;
+  }
+  return repaired;
 }
 
 module.exports = {
   CFG, TYPES, STATUS, REASONS, ChannelType, panelPayload, rememberPanel, refreshPanels,
   P, load, save, getTicket, updateTicket, removeTicket, nextNumber, carryOver, toolCount, reconcileCounters, scanServer, counterReport, getCounter, setCounter, allTickets, setBlacklist, getBlacklist, botMissing, permNames, transcriptName,
   isStaff, isSenior, canUnclaim, isHosterFor, isAnyHoster, relabelClosed, closedControls, cleanName, channelName, shortName, renameOldTickets, typeOfSlug, openTicketOf, statusCard, refreshCard,
-  participants, logAction, buildTranscript, sendTranscript, closeTicket, reopenTicket, ticketOverwrites,
+  participants, logAction, buildTranscript, sendTranscript, closeTicket, reopenTicket, ticketOverwrites, repairTicketAccess,
 };

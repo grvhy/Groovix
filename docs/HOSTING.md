@@ -922,10 +922,7 @@ members can see the channel, because appeals hold what members wrote in private.
 over `APPEALS_CHANNEL_ID`, is kept in `storage/appeals.json`, and the change is logged and listed in `/security audit`.
 Appeals already waiting stay in the channel where they were posted.
 
-**Tickets.** Every hoster role (Old Gen and Next Gen) can close, reopen and delete any ticket, with the buttons or
-with `/ticket close`. Before, `/ticket close` answered only staff and the hoster who had claimed the ticket, and the
-buttons answered only hosters of that ticket's own kind. Once a ticket is closed its buttons read Transcript, Open and
-**Delete**; tickets closed earlier get the new button on the next start.
+**Tickets (v1.6.9 revised).** Owner, Co-Owner, Admin, Moderator and Ticket Support see and manage all three ticket types. Old Gen hosters see and manage only Old Gen Services tickets; Next Gen hosters only Next Gen Services tickets. Neither hoster group sees General Support tickets. Buttons and commands enforce the same rule. Existing ticket role access is repaired on start, keeping customers and individually added members unchanged. A closed ticket still shows Transcript, Open and Delete. Keep `.env` and `storage` when installing this revision and restart once.
 
 **Other console lines.** `Recovery: the saved layout was rebuilt in another server ...` is printed once, on the start
 that puts the settings back on Old Gen Services; it is the v1.6.8 fix doing its work. The `npm warn deprecated` and
