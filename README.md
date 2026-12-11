@@ -2,7 +2,7 @@
 
 ![version](https://img.shields.io/badge/version-1.6.9-5865F2) ![node](https://img.shields.io/badge/node-%E2%89%A520.12-339933) ![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2) ![license](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey) [![Tests](https://github.com/grvhy/Groovix/actions/workflows/tests.yml/badge.svg)](https://github.com/grvhy/Groovix/actions/workflows/tests.yml)
 
-**Groovix** is an all-in-one Discord bot built for the **Old Gen / Next Gen Services** community: tickets, vouches, verification, levels, self roles, giveaways, polls, server logs and strong protection against raids, nukes and spam bots. It remembers everything it counts, repairs itself on start, and never needs its code edited to change a setting.
+**Groovix** is an all-in-one Discord bot built for the **Old Gen / Next Gen Services** community: tickets, vouches, verification, levels, self roles, giveaways, polls, server logs and strong protection against raids, nukes and spam bots. It remembers everything it counts, repairs itself on start, and never needs its code edited to change a setting. Please keep in mind that Groovix is updated regularly and constantly improving its features! 
 
 > Join the server: https://discord.gg/xb360
 
