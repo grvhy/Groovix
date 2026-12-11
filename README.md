@@ -170,7 +170,7 @@ No bot token is stored here, and every server, channel, role, user and emoji ID 
 
 ## Owner and license
 
-Groovix is made and maintained by **Groovhy** on Discord (`groovhy`) and **[Grvhy](https://github.com/grvhy/)** on GitHub.
+Groovix is made and maintained by **Groovhy** on Discord ( groovhy ) / **[Grvhy](https://github.com/grvhy/)** on GitHub.
 
 [Discord](https://discord.gg/WKCKvXY4) · [GitHub](https://github.com/grvhy/) · [Ko-fi](https://ko-fi.com/grvhy)
 
