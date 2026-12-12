@@ -14,7 +14,7 @@ const CFG = {
   transcript: () => process.env.TICKET_TRANSCRIPT_CHANNEL_ID || '100000000000079000',
   // Ticket logs moved to Ticket-Logs in v1.5.6. An .env written for an older version still names the old
   // channel, so that one value is read as the new channel; any other channel set by hand is respected.
-  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000065000' ? '100000000000161000' : set; },
+  log: () => { const set = (process.env.TICKET_LOG_CHANNEL_ID || '').trim(); return !set || set === '100000000000065000' ? '100000000000162000' : set; },
   blacklist: () => process.env.TICKET_BLACKLIST_ROLE_ID || '100000000000073000',
   vouch: () => process.env.VOUCH_CHANNEL_ID || '100000000000049000',
   staff: () => ids(process.env.STAFF_ROLE_IDS || '100000000000066000,100000000000084000,100000000000057000,100000000000098000,100000000000058000'),
@@ -89,9 +89,10 @@ function updateTicket(channelId, patch) {
   Object.assign(d.tickets[channelId], patch); save(d); return d.tickets[channelId];
 }
 // Deleted tickets are kept as a short summary so /ticket stats still counts them.
-function removeTicket(channelId) {
+function removeTicket(channelId, byId = null) {
   const d = load(); const t = d.tickets[channelId];
   if (t) {
+    require('./ticketStats').record('deleted', { type: t.type, number: t.number, channelId, by: byId, ownerId: t.ownerId });
     d.history.push({ channelId, type: t.type, number: t.number, ownerId: t.ownerId, claimedBy: t.claimedBy || null,
       createdAt: t.createdAt, closedAt: t.closedAt || Date.now(), closeReason: t.closeReason || null });
     if (d.history.length > 20000) d.history = d.history.slice(-20000);
@@ -268,6 +269,24 @@ function canUnclaim(member, t) {
 function isHosterFor(member, type) { return isStaff(member) || hasAny(member, (TYPES[type]?.hosters() || [])); }
 // The service-specific isHosterFor check controls every ticket action; this helper is for overall stats only.
 function isAnyHoster(member) { return isStaff(member) || hasAny(member, [...CFG.oldGen(), ...CFG.nextGen()]); }
+// A hoster of one service trying to act on a ticket of another: counted and logged (once a minute per person,
+// ticket and action), then refused by the caller. Customers and other members are not counted. Returns true when counted.
+const blockedLately = new Map();
+function noteBlocked(member, t, channelId, action) {
+  try {
+    if (!member || !t || isHosterFor(member, t.type) || !isAnyHoster(member)) return false;
+    const key = `${member.id}:${channelId}:${action}`;
+    const now = Date.now();
+    if (now - (blockedLately.get(key) || 0) < 60000) return false;
+    blockedLately.set(key, now);
+    if (blockedLately.size > 500) for (const [k, at] of blockedLately) if (now - at > 60000) blockedLately.delete(k);
+    require('./ticketStats').record('blocked', { type: t.type, number: t.number, channelId, by: member.id, ownerId: t.ownerId, action });
+    if (member.guild) logAction(member.guild, 'Access Blocked', [
+      { name: 'Ticket', value: `<#${channelId}>` }, { name: 'Service', value: TYPES[t.type]?.label || t.type }, { name: 'By', value: `<@${member.id}>` }, { name: 'Action', value: action },
+    ], 0xed4245).catch(() => {});
+    return true;
+  } catch { return false; }
+}
 function cleanName(s) { return String(s).toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 20) || 'user'; }
 
 function openTicketOf(guild, userId) {
@@ -329,6 +348,7 @@ async function logAction(guild, title, fields = [], color = 0x5865f2) {
     'Ticket Closed': `closed ${ticket}`, 'Ticket Reopened': `reopened ${ticket}`, 'Ticket Deleted': `deleted ${ticket}`,
     'Ticket Transferred': `transferred ${ticket} to ${val('To')}`, 'Ticket Renamed': `renamed ${ticket} to **${val('To')}**`,
     'Member Added': `added ${val('Member')} to ${ticket}`, 'Member Removed': `removed ${val('Member')} from ${ticket}`,
+    'Access Blocked': `tried to ${val('Action').toLowerCase() || 'use'} ${ticket}, which belongs to another service, and was stopped`,
     'Blacklist Added': `blocked ${val('Member')} from opening tickets`, 'Blacklist Removed': `allowed ${val('Member')} to open tickets again`,
   };
   const actorId = idIn(val('By')) || idIn(val('Closed by')) || (title === 'Ticket Opened' ? idIn(val('Customer')) : null) || (title === 'Ticket Claimed' ? idIn(val('Hoster')) : null)
@@ -343,10 +363,44 @@ function participants(messages) {
   for (const m of messages) { const u=counts.get(m.author.id)||{id:m.author.id,username:m.author.username,count:0}; u.count++; counts.set(u.id,u); }
   return [...counts.values()].sort((a,b)=>b.count-a.count || a.username.localeCompare(b.username));
 }
-function creatorHtml(guild,t,creator=null) {
+function creatorHtml(guild,t,creator=null,pictures=null) {
   const member=guild.members.cache.get(t.ownerId), user=creator || member?.user;
   const name=(user?.username || t.ownerTag || t.ownerId).replace(/#0$/,'');
-  return `${user?.displayAvatarURL ? `<img class="av" src="${esc(user.displayAvatarURL({size:64}))}" alt=""> ` : ''}${esc(name)}`;
+  const src=user ? (pictures?.get(user.id) || initialPicture(name)) : null;
+  return `${src ? `<img class="av" src="${esc(src)}" alt=""> ` : ''}${esc(name)}`;
+}
+// Avatars are put inside the transcript file itself. A link to Discord's picture server shows a broken picture
+// (a question mark) when the file is opened on a phone or after the member changes their avatar.
+const AVATAR_COLOURS = ['#9b59b6', '#5865f2', '#3ba55d', '#faa81a', '#ed4245', '#eb459e'];
+function initialPicture(name) {
+  const text = String(name || '?').trim();
+  const letter = (text.match(/[\p{L}\p{N}]/u) || ['?'])[0].toUpperCase();
+  const colour = AVATAR_COLOURS[[...text].reduce((n, c) => n + c.codePointAt(0), 0) % AVATAR_COLOURS.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="${colour}"/><text x="32" y="43" font-family="Arial,sans-serif" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">${esc(letter)}</text></svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;
+}
+const avatarLink = person => { try { return person.displayAvatarURL({ extension: 'png', forceStatic: true, size: 64 }); } catch { return null; } };
+let downloadAvatar = async (url) => {
+  const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = Buffer.from(await res.arrayBuffer());
+  if (!data.length || data.length > 400000) throw new Error('unusable picture');
+  return `data:${(res.headers.get('content-type') || 'image/png').split(';')[0]};base64,${data.toString('base64')}`;
+};
+// Tests swap the download for a pretend one.
+function setAvatarDownload(fn) { downloadAvatar = fn; }
+// Map(userId -> picture as data). people: [{ id, name, url }]. Never throws; a picture that cannot be fetched becomes the person's initial.
+async function avatarPictures(people) {
+  const out = new Map();
+  const unique = [...new Map(people.filter(p => p && p.id).map(p => [p.id, p])).values()];
+  for (let i = 0; i < unique.length; i += 8) {
+    await Promise.all(unique.slice(i, i + 8).map(async (p) => {
+      let src = null;
+      if (p.url && (process.env.TRANSCRIPT_AVATARS || 'on').trim().toLowerCase() !== 'off') src = await Promise.resolve().then(() => downloadAvatar(p.url)).catch(() => null);
+      out.set(p.id, src || initialPicture(p.name));
+    }));
+  }
+  return out;
 }
 
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -371,6 +425,10 @@ async function buildTranscript(channel, t, messages = null) {
   const guild = channel.guild;
   const msgs = messages || await fetchAll(channel);
   const creator=guild.members.cache.get(t.ownerId)?.user || (guild.client.users?.fetch ? await guild.client.users.fetch(t.ownerId).catch(()=>null) : null);
+  const pictures = await avatarPictures([
+    ...(creator ? [{ id: creator.id, name: creator.username, url: avatarLink(creator) }] : []),
+    ...msgs.map(m => ({ id: m.author.id, name: m.member?.displayName || m.author.username, url: avatarLink(m.member || m.author) })),
+  ]);
   const rows = msgs.map(m => {
     const embeds = m.embeds.map(e => `<div class="e" style="border-color:${e.hexColor || '#5865f2'}">
       ${e.title ? `<div class="et">${fmt(e.title, guild)}</div>` : ''}${e.description ? `<div>${fmt(e.description, guild)}</div>` : ''}
@@ -378,7 +436,7 @@ async function buildTranscript(channel, t, messages = null) {
     const files = [...m.attachments.values()].map(a => (a.contentType || '').startsWith('image/')
       ? `<a href="${esc(a.url)}"><img class="img" src="${esc(a.url)}" alt="${esc(a.name)}"></a>`
       : `<a class="file" href="${esc(a.url)}">${esc(a.name)}</a>`).join('');
-    return `<div class="msg"><img class="av" src="${esc(m.author.displayAvatarURL({ size: 64 }))}" alt="">
+    return `<div class="msg"><img class="av" src="${esc(pictures.get(m.author.id) || initialPicture(m.author.username))}" alt="">
       <div><div><span class="n">${esc(m.member?.displayName || m.author.username)}</span>${m.author.bot ? '<span class="bot">BOT</span>' : ''}
       <span class="ts">${esc(m.createdAt.toLocaleString('en-GB', { timeZone: 'UTC' }))} UTC</span></div>
       <div class="c">${fmt(m.content, guild)}</div>${embeds}${files}</div></div>`;
@@ -392,7 +450,7 @@ header p{margin:4px 0 0;color:#949ba4;font-size:13px}.msg{display:flex;gap:14px;
 .e{background:#2b2d31;border-left:4px solid;border-radius:4px;padding:10px 14px;margin-top:6px;max-width:520px}.et{font-weight:700;color:#f2f3f5;margin-bottom:4px}
 .ef{margin-top:6px}.img{max-width:400px;border-radius:6px;margin-top:6px;display:block}.file{display:inline-block;margin-top:6px;color:#00a8fc}
 code{background:#1e1f22;padding:1px 4px;border-radius:3px}</style></head><body>
-<header><h1>${creatorHtml(guild,t,creator)}</h1><p><b>Ticket Owner</b> ${fmt(`<@${t.ownerId}>`,guild)}<br><b>Ticket Name</b> ${esc(t.name || channel.name)}<br><b>Panel Name</b> ${esc(TYPES[t.type]?.label || '')}<br><b>Users in Transcript</b><br>${participants(msgs).map(u=>`${u.count} | ${fmt(`<@${u.id}>`,guild)} | ${esc(u.username)}`).join('<br>')}<br>${esc(TYPES[t.type]?.label || '')} • Ticket #${esc(t.number)} • ${msgs.length} messages • Generated ${esc(new Date().toUTCString())}</p></header>
+<header><h1>${creatorHtml(guild,t,creator,pictures)}</h1><p><b>Ticket Owner</b> ${fmt(`<@${t.ownerId}>`,guild)}<br><b>Ticket Name</b> ${esc(t.name || channel.name)}<br><b>Panel Name</b> ${esc(TYPES[t.type]?.label || '')}<br><b>Users in Transcript</b><br>${participants(msgs).map(u=>`${u.count} | ${fmt(`<@${u.id}>`,guild)} | ${esc(u.username)}`).join('<br>')}<br>${esc(TYPES[t.type]?.label || '')} • Ticket #${esc(t.number)} • ${msgs.length} messages • Generated ${esc(new Date().toUTCString())}</p></header>
 ${rows}</body></html>`;
   return new AttachmentBuilder(Buffer.from(html, 'utf8'), { name: transcriptName(t) });
 }
@@ -460,6 +518,7 @@ async function closeTicket(channel, reasonKey, byId) {
   const t = getTicket(channel.id); if (!t || t.closed) return null;
   const reason = REASONS[reasonKey] || reasonKey;
   updateTicket(channel.id, { closed: true, closeReason: reason, closedAt: Date.now() });
+  require('./ticketStats').record('closed', { type: t.type, number: t.number, channelId: channel.id, by: byId, ownerId: t.ownerId, reason, ms: t.createdAt ? Date.now() - t.createdAt : null });
   if (t.cardId) { const m = await channel.messages.fetch(t.cardId).catch(() => null); if (m) await m.delete().catch(() => {}); updateTicket(channel.id, { cardId: null }); }
   await channel.permissionOverwrites.edit(t.ownerId, { ViewChannel: true, ReadMessageHistory: true, SendMessages: false }).catch(() => {});
   await channel.setName(`closed-${t.number}`).catch(() => {});
@@ -480,6 +539,7 @@ async function closeTicket(channel, reasonKey, byId) {
 async function reopenTicket(channel, byId) {
   const t = getTicket(channel.id); if (!t || !t.closed) return null;
   updateTicket(channel.id, { closed: false, transcriptSent: false, closeReason: null, lastActivity: Date.now(), reminded: false });
+  require('./ticketStats').record('reopened', { type: t.type, number: t.number, channelId: channel.id, by: byId, ownerId: t.ownerId });
   await channel.permissionOverwrites.edit(t.ownerId, { ViewChannel: true, SendMessages: true, ReadMessageHistory: true, AttachFiles: true, EmbedLinks: true }).catch(() => {});
   await channel.setName(t.name).catch(() => {});
   for (const id of [t.closedMsgId, t.vouchMsgId]) { if (!id) continue; const m = await channel.messages.fetch(id).catch(() => null); if (m) await m.delete().catch(() => {}); }
@@ -522,6 +582,6 @@ async function repairTicketAccess(guild) {
 module.exports = {
   CFG, TYPES, STATUS, REASONS, ChannelType, panelPayload, rememberPanel, refreshPanels,
   P, load, save, getTicket, updateTicket, removeTicket, nextNumber, carryOver, toolCount, reconcileCounters, scanServer, counterReport, getCounter, setCounter, allTickets, setBlacklist, getBlacklist, botMissing, permNames, transcriptName,
-  isStaff, isSenior, canUnclaim, isHosterFor, isAnyHoster, relabelClosed, closedControls, cleanName, channelName, shortName, renameOldTickets, typeOfSlug, openTicketOf, statusCard, refreshCard,
-  participants, logAction, buildTranscript, sendTranscript, closeTicket, reopenTicket, ticketOverwrites, repairTicketAccess,
+  isStaff, isSenior, canUnclaim, isHosterFor, isAnyHoster, noteBlocked, relabelClosed, closedControls, cleanName, channelName, shortName, renameOldTickets, typeOfSlug, openTicketOf, statusCard, refreshCard,
+  participants, initialPicture, avatarPictures, setAvatarDownload, logAction, buildTranscript, sendTranscript, closeTicket, reopenTicket, ticketOverwrites, repairTicketAccess,
 };

@@ -40,6 +40,7 @@ async function openTicket(interaction, typeKey) {
       closed: false, createdAt: Date.now(), lastActivity: Date.now(), reminded: false, cardId: null,
     };
     T.save(d);
+    require('../utils/ticketStats').record('opened', { type: typeKey, number, channelId: channel.id, by: user.id, ownerId: user.id });
 
     const info = new EmbedBuilder().setColor(0x5865f2).setDescription(`${type.emoji} **${type.label}**\n${type.info}`);
     await channel.send({ content: `Hey <@${user.id}>, thanks for creating a ticket in ${type.label}, how can we help you?`, embeds: [info] });
@@ -61,8 +62,11 @@ function needTicket(interaction) {
   if (!t) interaction.reply({ content: 'This is not a ticket channel.', ...eph }).catch(() => {});
   return t;
 }
+const actionOf = interaction => ({ claim: 'Claim', unclaim: 'Unclaim', manage: 'Manage Ticket', m: 'Manage Ticket', rename: 'Rename', status: 'Change status', close: 'Close', confirm: 'Close', reason: 'Close',
+  transcript: 'Send transcript', reopen: 'Reopen', delete: 'Delete', details: 'Edit details', detailsmodal: 'Edit details', renamemodal: 'Rename' }[String(interaction.customId || '').split(':')[1]] || 'Use');
 function needHoster(interaction, t) {
   if (T.isHosterFor(interaction.member, t.type)) return true;
+  T.noteBlocked(interaction.member, t, interaction.channelId, actionOf(interaction));
   interaction.reply({ content: 'Only staff and hosters can do that.', ...eph }).catch(() => {});
   return false;
 }
@@ -70,6 +74,7 @@ function needHoster(interaction, t) {
 // Closing, reopening and deleting use the same service-specific access as every other action.
 function needCloser(interaction, t) {
   if (T.isHosterFor(interaction.member, t.type)) return true;
+  T.noteBlocked(interaction.member, t, interaction.channelId, actionOf(interaction));
   interaction.reply({ content: 'Only staff and hosters can do that.', ...eph }).catch(() => {});
   return false;
 }
@@ -131,6 +136,7 @@ async function handleButton(interaction) {
     }
     case 'details': {
       if (interaction.user.id !== t.ownerId && !T.isHosterFor(interaction.member, t.type)) {
+        T.noteBlocked(interaction.member, t, interaction.channelId, 'Edit details');
         return interaction.reply({ content: 'Only the ticket creator or staff can edit these details.', ...eph });
       }
       const modal = new ModalBuilder().setCustomId('tk:detailsmodal').setTitle('Order details').addComponents(
@@ -165,6 +171,7 @@ async function handleButton(interaction) {
     }
     case 'close': {
       if (!T.isHosterFor(interaction.member, t.type)) {
+        T.noteBlocked(interaction.member, t, interaction.channelId, 'Close');
         return interaction.reply({ content: 'Only staff or hosters can close tickets. A team member will close it once you are done.', ...eph });
       }
       if (t.closed) return interaction.reply({ content: 'This ticket is already closed.', ...eph });
@@ -212,7 +219,7 @@ async function handleButton(interaction) {
       await T.logAction(interaction.guild, 'Ticket Deleted', [
         { name: 'Ticket', value: `${label} #${t.number}` }, { name: 'Customer', value: `<@${t.ownerId}>` }, { name: 'By', value: `<@${interaction.user.id}>` },
       ], 0x99aab5);
-      setTimeout(async () => { T.removeTicket(ch.id); await ch.delete('Ticket deleted').catch(() => {}); }, 2000);
+      setTimeout(async () => { T.removeTicket(ch.id, interaction.user.id); await ch.delete('Ticket deleted').catch(() => {}); }, 2000);
       return;
     }
   }
@@ -221,6 +228,7 @@ async function handleButton(interaction) {
 async function handleModal(interaction) {
   const t = needTicket(interaction); if (!t) return;
   if (interaction.user.id !== t.ownerId && !T.isHosterFor(interaction.member, t.type)) {
+    T.noteBlocked(interaction.member, t, interaction.channelId, 'Edit details');
     return interaction.reply({ content: 'Only the ticket creator or staff can edit these details.', ...eph });
   }
   const gamertag = interaction.fields.getTextInputValue('gamertag').trim() || null;

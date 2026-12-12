@@ -32,12 +32,30 @@ function withFooterTime(json) {
     return { ...rest, footer: { ...json.footer, text: `${String(json.footer.text).replace(TIME_TAIL, '')} | ${time}`.slice(0, 2048) } };
   } catch { return json; }
 }
+// One colour for every embed: purple (EMBED_COLOR in .env changes it). It is applied as each embed is sent, so no
+// feature can drift from it. The only exception is a colour somebody picked in a command (/poll, /giveaway,
+// /webhook, /embedcreator): those embeds are marked with ownColor and keep the picked colour.
+const PURPLE = 0x9b59b6;
+const OLD_DEFAULT = 0x5865f2; // saved by older versions when no colour was picked
+function brandColor() {
+  const m = /^#?([0-9a-f]{6})$/i.exec((process.env.EMBED_COLOR || '').trim());
+  return m ? parseInt(m[1], 16) : PURPLE;
+}
+const KEEP = Symbol.for('groovix.ownColor');
+// Marks an embed as carrying a picked colour. A missing colour, or the old built-in default, is not a pick.
+function ownColor(embed, color) { if (embed && color !== null && color !== undefined && color !== OLD_DEFAULT) embed[KEEP] = true; return embed; }
+// A colour typed or chosen in a command. Blurple is nudged by one step (invisible) so it is told apart from the old default.
+const picked = color => (color === OLD_DEFAULT ? OLD_DEFAULT + 1 : color);
 const PATCHED = Symbol.for('groovix.footerTime');
 function installFooterTime() {
   const { EmbedBuilder } = require('discord.js');
   if (EmbedBuilder.prototype[PATCHED]) return;
   const original = EmbedBuilder.prototype.toJSON;
-  EmbedBuilder.prototype.toJSON = function toJSON(...args) { return withFooterTime(original.apply(this, args)); };
+  EmbedBuilder.prototype.toJSON = function toJSON(...args) {
+    const json = withFooterTime(original.apply(this, args));
+    try { if (json && !this[KEEP]) json.color = brandColor(); } catch { /* the embed is sent as it is */ }
+    return json;
+  };
   EmbedBuilder.prototype[PATCHED] = true;
 }
 installFooterTime();
@@ -99,4 +117,4 @@ async function onProfileChange(client) {
   return true;
 }
 
-module.exports = { look, personFooter, avatar, avatarPng, footer, footerTime, withFooterTime, refreshAll, onReady, onProfileChange };
+module.exports = { brandColor, ownColor, picked, PURPLE, look, personFooter, avatar, avatarPng, footer, footerTime, withFooterTime, refreshAll, onReady, onProfileChange };

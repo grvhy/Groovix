@@ -17,12 +17,12 @@ const DEFS = require('../data/notice-texts.json').notices;
 const env = (key, fallback = '') => (process.env[key] || fallback).trim();
 
 const servicesChannelId = () => env('XBOX_NOTICE_CHANNEL_ID', '100000000000105000');
-const threadId = () => env('XBOX_NOTICE_THREAD_ID', '100000000000173000');
+const threadId = () => env('XBOX_NOTICE_THREAD_ID', '100000000000174000');
 const announceChannelId = () => env('SERVER_UPDATES_CHANNEL_ID', '100000000000067000');
 const pingRoleId = () => env('NOTICE_PING_ROLE_ID', '100000000000069000');
 const enabled = () => env('NOTICES', 'on').toLowerCase() !== 'off';
 // Where each notice lives.
-const threatChannelId = () => env('THREAT_DEFENCE_CHANNEL_ID', '100000000000175000');
+const threatChannelId = () => env('THREAT_DEFENCE_CHANNEL_ID', '100000000000176000');
 const targetId = key => (key === 'xbox' ? threadId() : key === 'threat' ? threatChannelId() : announceChannelId());
 // The footer label. Threat Defence carries the running count of logged attempts: "Groovix | Server Defence #012".
 function areaOf(def) {

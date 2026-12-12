@@ -12,11 +12,11 @@ const ACTIVE_COLOR = 0x5865f2; // blurple while it is running
 const ENDED_COLOR = 0x2b2d31; // clear dark slate once it is over
 const E = {
   gift: '<a:DWC:100000000000125000>',
-  host: '<:pb_user:100000000000162000>',
-  entries: '<:pb_users:100000000000163000>',
+  host: '<:pb_user:100000000000163000>',
+  entries: '<:pb_users:100000000000164000>',
   trophy: '<a:Trophy:100000000000126000>',
-  ended: '<a:midnight_time:100000000000164000>',
-  tick: '<a:greentick:100000000000166000>',
+  ended: '<a:midnight_time:100000000000165000>',
+  tick: '<a:greentick:100000000000167000>',
 };
 const MIN_MS = 10 * 1000;
 const MAX_MS = 60 * 86400000;
@@ -26,7 +26,7 @@ const ids = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 // Who may use /giveaway: Owner, Co-Owner, Admin, Moderator and the Giveaways role.
 const roleIds = () => ids(process.env.GIVEAWAY_ROLE_IDS || '100000000000066000,100000000000084000,100000000000057000,100000000000098000,100000000000081000');
 const giveawaysRoleId = () => (process.env.GIVEAWAYS_ROLE_ID || '100000000000081000').trim();
-const logChannelId = () => (process.env.GIVEAWAY_LOG_CHANNEL_ID || '100000000000165000').trim();
+const logChannelId = () => (process.env.GIVEAWAY_LOG_CHANNEL_ID || '100000000000166000').trim();
 function canManage(member) {
   if (!member) return false;
   if (member.id === member.guild?.ownerId) return true;
@@ -79,7 +79,7 @@ function embedFor(g) {
     .setFooter({ text: `${String(g.hostName || 'Host').slice(0, 100)} | Giveaways`, ...(g.hostAvatar ? { iconURL: g.hostAvatar } : {}) })
     .setTimestamp(g.createdAt);
   if (!g.ended) {
-    return embed.setColor(Colors.drawable(g.color ?? ACTIVE_COLOR)).setTitle(`${E.gift} **${g.prize}**`.slice(0, 256)).setDescription([
+    return require('./branding').ownColor(embed, g.color).setColor(Colors.drawable(g.color ?? ACTIVE_COLOR)).setTitle(`${E.gift} **${g.prize}**`.slice(0, 256)).setDescription([
       `⏳ Ends: ${stamp(g.endsAt, 'R')} (${stamp(g.endsAt, 'f')})`,
       `${E.host} Hosted by: <@${g.hostId}>`,
       `${E.entries} Entries: **${g.entries.length}**`,

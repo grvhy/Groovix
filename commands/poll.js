@@ -54,7 +54,7 @@ async function create(interaction) {
   if (options.length < 2) return interaction.reply({ content: 'A poll needs at least two answers.', ...eph });
   if (unique.length !== options.length) return interaction.reply({ content: 'Two of the answers are the same. Each answer has to be different.', ...eph });
   const colourText = o.getString('colour');
-  const colour = colourText ? Polls.parseColor(colourText) : Polls.DEFAULT_COLOR;
+  const colour = colourText ? require('../utils/branding').picked(Polls.parseColor(colourText)) : Polls.DEFAULT_COLOR;
   if (colour === null) return interaction.reply({ content: 'I don\'t know that colour. Pick one from the list, or type a hex code with six characters like `#5865F2`.', ...eph });
 
   const postAt = Polls.parseWhen(o.getString('schedule'));
@@ -140,7 +140,7 @@ module.exports = {
     const poll = Polls.get(interaction.options.getInteger('id'));
     if (!poll || poll.guildId !== interaction.guildId) return interaction.reply({ content: 'I can\'t find a poll with that number. `/poll list` shows the open ones.', ...eph });
     if (sub === 'results') {
-      const embed = new EmbedBuilder().setColor(Polls.drawable(poll.color ?? Polls.DEFAULT_COLOR)).setTitle(`Poll #${poll.id} results`).setFooter(footer(interaction.client, 'Polls')).setTimestamp()
+      const embed = require('../utils/branding').ownColor(new EmbedBuilder(), poll.color).setColor(Polls.drawable(poll.color ?? Polls.DEFAULT_COLOR)).setTitle(`Poll #${poll.id} results`).setFooter(footer(interaction.client, 'Polls')).setTimestamp()
         .setDescription(`**${poll.question}**\n\n${Polls.breakdown(poll)}\n\n${poll.closed ? Polls.resultLine(poll) : `Still open · ${Polls.tally(poll).voters} voter(s) so far`}${poll.anonymous ? '\n-# This poll is anonymous, so names are not kept on show.' : ''}`);
       return interaction.reply({ embeds: [embed], ...eph });
     }

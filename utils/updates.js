@@ -13,7 +13,7 @@ const W = require('./webhooks');
 const FILE = path.join(__dirname, '..', 'data', 'changelog.json');
 const NAME = 'Groovix Updates';
 const COLOR = 0x5865f2;
-const channelId = () => (process.env.UPDATES_CHANNEL_ID || '100000000000152000').trim();
+const channelId = () => (process.env.UPDATES_CHANNEL_ID || '100000000000153000').trim();
 const enabled = () => (process.env.UPDATES_FEED || 'on').trim().toLowerCase() !== 'off';
 
 // [{ version, title, changes: [..] }] oldest first. A broken file posts nothing rather than rubbish.
@@ -86,15 +86,17 @@ async function sync(guild, { redraw = false, pause = 1200 } = {}) {
         const key = `${guild.id}:${entry.version}`;
         const message = found.get(entry.version);
         if (d.posted[key] || !message) continue;
-        d.posted[key] = { messageId: message.id, webhookId: message.webhookId, hash: '', at: message.createdTimestamp };
+        d.posted[key] = { messageId: message.id, webhookId: message.webhookId, hash: hashOf(entry, guild.client), at: message.createdTimestamp };
         adopted++;
       }
       if (adopted) store.write('updates', d);
     }
-    const rebuild=redraw || entries.some(e=>{const old=d.posted[`${guild.id}:${e.version}`];return old && old.hash!==hashOf(e,guild.client);});
-    for (const entry of entries) {
+    // A post whose wording changed is posted again as a fresh copy, and so is every post after it, so the feed stays in
+    // order. Posts before it are left alone: an update that only adds a version posts that one version and nothing else.
+    const firstChanged=redraw ? 0 : entries.findIndex(e=>{const old=d.posted[`${guild.id}:${e.version}`];return old && old.hash && old.hash!==hashOf(e,guild.client);});
+    for (const [index,entry] of entries.entries()) {
       const key=`${guild.id}:${entry.version}`, seen=d.posted[key], hash=hashOf(entry,guild.client);
-      if (seen && !rebuild) continue;
+      if (seen && (firstChanged<0 || index<firstChanged)) continue;
       let oldHook=null;
       if (seen) {
         oldHook=await guild.client.fetchWebhook(seen.webhookId).catch(()=>null);

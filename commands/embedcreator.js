@@ -425,6 +425,7 @@ module.exports = {
             const newColour = modalInteraction.fields.getTextInputValue('colour_input').trim();
             modalCache.colour = newColour;
             currentEmbed.setColor(newColour === "" ? null : newColour);
+            if (newColour !== "") require('../utils/branding').ownColor(currentEmbed, currentEmbed.data.color);
             await safeUpdate(modalInteraction, {
               content: messageContent || '*No message content*',
               embeds: [currentEmbed],
@@ -829,7 +830,7 @@ module.exports = {
             }
             try {
               const parsed = JSON.parse(rawJson);
-              currentEmbed = new EmbedBuilder(parsed);
+              currentEmbed = require('../utils/branding').ownColor(new EmbedBuilder(parsed), parsed && parsed.color);
             } catch (parseErr) {
               return safeReply(modalInteraction, { content: 'Invalid JSON provided.\nPlease check your syntax or use `/embedextract` to get the valid JSON for an existing embed to be edited.', flags: 64 });
             }

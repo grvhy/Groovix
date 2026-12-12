@@ -102,7 +102,7 @@ function health(guild) {
       if (pictures.length) out.push({ level: 'warn', text: `**${role.name}** holders may post pictures but not GIFs in ${names(pictures)}: **Embed Links** is off for them there. I switch it on at the next start when I have Manage Permissions in the channel.` });
     }
   }
-  for (const [label, key, fallback] of [['Nitro Booster', 'NITRO_BOOSTER_ROLE_ID', '100000000000068000'], ['Temp Nitro Booster', 'TEMP_NITRO_BOOSTER_ROLE_ID', '100000000000176000']]) {
+  for (const [label, key, fallback] of [['Nitro Booster', 'NITRO_BOOSTER_ROLE_ID', '100000000000068000'], ['Temp Nitro Booster', 'TEMP_NITRO_BOOSTER_ROLE_ID', '100000000000177000']]) {
     const id = env(key, fallback);
     if (!id) continue;
     const role = guild.roles.cache.get(id);

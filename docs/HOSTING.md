@@ -231,7 +231,7 @@ bottom of `.env.example` to your `.env` only if you want to change them; the def
 through a webhook (the first start posts the whole history, about 15 seconds). A deleted post is not sent again.
 Footer `Groovix | Updates`. Switch off with `UPDATES_FEED=off`.
 
-**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000148000>`. The message updates itself on start.
+**Spam trap:** the headline is now `### Spam Trap! <a:exclaim:100000000000149000>`. The message updates itself on start.
 
 ## v1.5.1: webhook preview and count check
 
@@ -598,7 +598,7 @@ No counts, incident records, ticket history, roles or saved approvals are includ
   Server Members Intent and Manage Channels. Names update within six minutes; unchanged names are not edited.
   Disable the old statistics bot's renaming so the two bots do not fight over channel names.
 - **Levels** uses all 100 distinct lines already included in v1.6.1, saving its place through restarts. New
-  announcements go to `100000000000168000`; Rankings `100000000000107000` is import history, not a destination.
+  announcements go to `100000000000169000`; Rankings `100000000000107000` is import history, not a destination.
   A legacy `.env` pointing announcements at that history channel is corrected without moving any role members.
   If introducing Groovix levels, run `/leveladmin import` and confirm its preview to carry Arcane progress across;
   the import only raises progress and does not change members' level roles. New messages are posted on an actual
@@ -770,7 +770,7 @@ setting has the right value built in. The lines are in `.env.example` if you wan
 and is never a condition, whatever `VERIFY_APPROVAL` says in an older `.env`. The bot now answers Discord before it
 changes roles, so a slow moment can no longer end in "This interaction failed".
 
-**Threat Defence (`THREAT_DEFENCE_CHANNEL_ID`, `100000000000175000`).** Every harmful attempt is logged there:
+**Threat Defence (`THREAT_DEFENCE_CHANNEL_ID`, `100000000000176000`).** Every harmful attempt is logged there:
 anti-nuke, anti-raid, anti-spam, scams, removed links, explicit pictures and the spam trap. Each entry has the bot's
 avatar and `Groovix | Server Defence #012 | time`. An overview message sits in the channel (`/notice post` puts it
 back if it is deleted). Staff actions (`/ban`, `/timeout`, `/warn` and the rest) stay in the security log. The bot
@@ -897,7 +897,7 @@ Appeals are saved in `storage/appeals.json` and are part of the backup.
 
 ### v1.6.8 revision: review channel
 
-Set `APPEALS_CHANNEL_ID=100000000000177000` in your kept `.env`, then restart. This is Groovix Review Log. If the setting is missing or empty, the bot uses this channel by default. An explicit setting is still respected. Keep this channel hidden from ordinary members and allow Groovix View Channel, Send Messages and Embed Links; `/healthcheck` checks this. Existing appeal messages stay where they were posted so their buttons still work.
+Set `APPEALS_CHANNEL_ID=100000000000179000` in your kept `.env`, then restart. This is Groovix Review Log. If the setting is missing or empty, the bot uses this channel by default. An explicit setting is still respected. Keep this channel hidden from ordinary members and allow Groovix View Channel, Send Messages and Embed Links; `/healthcheck` checks this. Existing appeal messages stay where they were posted so their buttons still work.
 
 ## v1.6.9: commands reach Discord again, and `/appeals channel`
 
@@ -927,3 +927,16 @@ Appeals already waiting stay in the channel where they were posted.
 **Other console lines.** `Recovery: the saved layout was rebuilt in another server ...` is printed once, on the start
 that puts the settings back on Old Gen Services; it is the v1.6.8 fix doing its work. The `npm warn deprecated` and
 `install-scripts` lines come from the packages Wispbyte installs on every start and can be ignored.
+
+## v1.7.0: ticket analytics, one purple look, and no more doubles
+
+Upload as usual, keeping `.env` and `storage`, then restart. Nothing needs adding to `.env`.
+
+- **Ticket analytics.** `/ticket stats` shows opened, closed, reopened and deleted tickets, blocked cross-service attempts and the average time to close. Pick Today, Last 7 Days, Last 30 Days or All Time, and a service. Tickets saved before this version are counted from their own dates. `/ticket blocked` (Owner, Co-Owner, Admin, Moderator, Ticket Support) lists who tried to use a ticket of another service, and each attempt is written to Ticket Logs.
+- **Log channels.** Groovix writes to the log channels you already have and never creates one. If it made its own earlier (`member-logs`, `role-logs`, `security-log` and so on), `/healthcheck` lists them under Server logs; delete them by hand.
+- **Doubles.** Everything being done twice means two copies of Groovix are logged in with the same bot token. On the same host the second copy now waits. A copy on another host cannot be stopped from here: `/healthcheck` and the console say when one is seen. To end it for certain, open the Discord Developer Portal, Bot, Reset Token, and paste the new token into `.env` on Wispbyte only. Every other copy stops working at once.
+- **Updates feed.** A new version posts one message. Older posts are only posted again when their own wording changed, or when the bot's avatar changes.
+- **Purple.** Every embed is purple (`EMBED_COLOR` changes the colour). A colour picked in `/poll`, `/giveaway`, `/webhook` or `/embedcreator` is kept. Panels, notices and other kept messages are redrawn on start; log entries already posted stay as they are.
+- **Verification.** No Approve Groovix button when verifying. Members see one small optional line pointing to the approval message in the Updates channel (`RECOVERY_APPROVAL_LINK`).
+- **Transcripts.** Avatars are saved inside the file. If a picture cannot be fetched, the person's initial is shown.
+- **Groovix Security Logs** (`GROOVIX_LOG_CHANNEL_ID`) receives the start-up health check report.

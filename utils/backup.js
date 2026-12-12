@@ -21,7 +21,7 @@ const HEADLINES = {
   updates: 'Updates Feed', counts: 'Count Corrections', polls: 'Polls and Votes', serverlogs: 'Server Log Channels', rules: 'Rules Message',
   giveaways: 'Giveaways and Entries', emojis: 'Emoji Copies', levels: 'Levels, XP, Messages and Reactions', selfroles: 'Self Roles', notices: 'Notices',
   verifywatch: 'Verification Watch', snapshot: 'Server Layout Snapshot', recoverymap: 'Server Recovery Map', logcounters: 'Log Event Counters',
-  roster: 'Leaderboard Members Who Left', warnings: 'Member Warnings', lockdown: 'Locked Channels', autorole: 'Temp Roles', threats: 'Server Defence Strikes', settingsaudit: 'Settings Audit Log', appeals: 'Timeout Appeals',
+  roster: 'Leaderboard Members Who Left', warnings: 'Member Warnings', lockdown: 'Locked Channels', autorole: 'Temp Roles', threats: 'Server Defence Strikes', settingsaudit: 'Settings Audit Log', appeals: 'Timeout Appeals', ticketstats: 'Ticket Analytics',
 };
 const headline = name => HEADLINES[name] || String(name).replace(/^./, c => c.toUpperCase());
 // The text of the backup message: the mark, the time, then one line per saved file in it.

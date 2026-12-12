@@ -49,6 +49,7 @@ const client = new Client({
 client.setMaxListeners(40);
 
 const home = require('./utils/home');
+const instance = require('./utils/instance');
 client.commands = new Collection();
 
 const commandsPath = path.join(__dirname, 'commands');
@@ -127,6 +128,7 @@ client.once(Events.ClientReady, async () => {
 
   // The rotating status, its live numbers and its alerts live in utils/status.js; the bio in utils/bio.js.
   status.start(client);
+  try { require('./utils/settingsAudit').attach(client); } catch { /* changes are still saved */ }
   // The small web page members come back to after approving Groovix (only with CLIENT_SECRET set).
   try { require('./utils/recovery').startServer(client); } catch (error) { botLog('WARN', `Recovery web page skipped: ${error.message}`); }
   bio.startTimer(client);
@@ -177,6 +179,7 @@ async function shutdown(signal) {
   try { require('./utils/levels').flush(); } catch { /* not fatal */ }
   if (client.isReady()) await Promise.race([backup.upload(client), new Promise(resolve => setTimeout(resolve, 4000))]).catch(() => {});
   await client.destroy().catch(() => {});
+  instance.release();
   process.exit(0);
 }
 process.on('SIGINT', () => shutdown('SIGINT'));
@@ -187,7 +190,8 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 backup.restoreIfNeeded(token).catch(error => botLog('WARN', `Backup check skipped: ${error.message}`))
   // A layout rebuilt in a spare server must not pull the settings away from the home server (utils/recovery.js).
   .then(() => { const R = require('./utils/recovery'); R.reload(); return R.settle(token); }).catch(() => null)
-  .then(() => client.login(token)).catch((error) => {
+  .then(() => instance.claim({ log: text => botLog('WARN', text) })).catch(() => null)
+  .then(() => { instance.watch(client, { log: text => botLog('ERROR', text) }); return client.login(token); }).catch((error) => {
   const text = String(error && error.message);
   if (/invalid token/i.test(text)) {
     botLog('ERROR', 'Discord rejected the bot token. Copy it again from the Developer Portal (Bot > Reset Token) into .env.');

@@ -111,7 +111,9 @@ function embedFor(client, p) {
     p.roleId ? `Only ${Mentions.role(p.roleId, p.guildId)} can vote` : null].filter(Boolean).join(' · ');
   const when = p.closed ? `**Closed** <t:${Math.floor((p.closedAt || Date.now()) / 1000)}:R>` : p.endsAt ? `Closes <t:${Math.floor(p.endsAt / 1000)}:R>` : 'Open until staff close it';
   const embed = new EmbedBuilder()
-    .setColor(p.closed ? 0x99aab5 : drawable(p.color ?? DEFAULT_COLOR))
+    .setColor(p.closed ? 0x99aab5 : drawable(p.color ?? DEFAULT_COLOR));
+  if (!p.closed) require('./branding').ownColor(embed, p.color);
+  embed
     .setTitle(p.question.slice(0, 256))
     .setDescription(`${p.closed ? 'Final results' : p.multiple ? 'Select one or more answers' : 'Select one answer'}\n\n${lines.join('\n\n')}\n\n${p.closed ? `${resultLine(p)}\n` : ''}${when} | **Vote Count:** ${t.total}${p.closed ? '' : `\n-# ${rules} · Poll #${p.id}`}`)
     .setFooter(personFooter(creatorOf(client, p), 'Polls', client))

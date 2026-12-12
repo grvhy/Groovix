@@ -146,7 +146,7 @@ function creatorOf(client, record) {
   return look(member,{name:record.creatorName,avatar:record.creatorAvatar});
 }
 function buildPayload(client, record, { preview = false } = {}) {
-  const embed = new EmbedBuilder().setColor(drawable(record.color ?? DEFAULT_COLOR)).setFooter(personFooter(creatorOf(client,record),FOOTER,client)).setTimestamp(record.createdAt||Date.now());
+  const embed = require('./branding').ownColor(new EmbedBuilder(), record.color).setColor(drawable(record.color ?? DEFAULT_COLOR)).setFooter(personFooter(creatorOf(client,record),FOOTER,client)).setTimestamp(record.createdAt||Date.now());
   // The headline is drawn as a heading inside the text, because Discord shows custom emojis there but not always in titles.
   const head = record.headline ? `## ${record.headline}` : '';
   const body = [head, record.text || ''].filter(Boolean).join('\n').slice(0, 4096);
@@ -197,7 +197,7 @@ function previewPayload(client, draft, id) {
   if (draft.buttonLabel && BUTTON_STYLES[draft.buttonStyle]) lines.push(`**Button:** ${draft.buttonStyle}. Pressing it shows the link privately to that person (Discord only draws link buttons in grey).`);
   if (draft.buttonEmoji && !buttonEmoji(draft.buttonEmoji)) lines.push('⚠️ I could not read the button emoji, so the button has none.');
   for (const note of draft.notes || []) lines.push(`⚠️ ${note}`);
-  const info = new EmbedBuilder().setColor(color).setDescription(lines.join('\n'))
+  const info = require('./branding').ownColor(new EmbedBuilder(), draft.color).setColor(color).setDescription(lines.join('\n'))
     .setAuthor({ name: String(draft.name).slice(0, 80), iconURL: draft.avatarUrl || avatarPng(client) });
   const real = buildPayload(client, { ...draft, image: false }, { preview: true });
   if (draft.imageUrl) real.embeds[0].setImage(draft.imageUrl);

@@ -27,8 +27,23 @@ function record(change) {
     d.entries.push(entry);
     if (d.entries.length > KEEP) d.entries = d.entries.slice(-KEEP);
     store.write(STORE, d);
+    announce(entry);
     return entry;
   } catch { return null; }
+}
+// Each change is also posted in Groovix Security Logs (GROOVIX_LOG_CHANNEL_ID), once the bot is logged in.
+let client = null;
+function attach(c) { client = c; }
+function announce(entry) {
+  try {
+    if (!client || !entry.guildId) return;
+    const guild = client.guilds.cache.get(entry.guildId);
+    const ch = guild && require('./health').reportChannel(guild);
+    if (!ch) return;
+    const { EmbedBuilder } = require('discord.js');
+    const embed = new EmbedBuilder().setTitle('Protection setting changed').setDescription(line(entry)).setFooter(require('./branding').footer(client, 'Settings Audit')).setTimestamp(entry.at);
+    Promise.resolve(ch.send({ embeds: [embed], allowedMentions: { parse: [] } })).catch(() => {});
+  } catch { /* the change is saved either way */ }
 }
 // Newest first. filter: { guildId, key, by, area }
 function list(filter = {}) {
@@ -48,4 +63,4 @@ const line = e => [
   `${e.by ? `<@${e.by}>` : `**${e.byName || 'Groovix'}**`} | <t:${Math.floor(e.at / 1000)}:f> | ${e.area}`,
   e.reason ? `-# Reason: ${e.reason}` : null,
 ].filter(Boolean).join('\n');
-module.exports = { record, list, page, line, PAGE };
+module.exports = { attach, announce, record, list, page, line, PAGE };

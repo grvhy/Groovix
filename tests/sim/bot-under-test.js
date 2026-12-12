@@ -330,7 +330,7 @@ S.onReady = async (client) => {
         const m = message();
         const button = m.components[0].components[0];
         if (!G.get(g.id).ended) S.problem('A giveaway whose time ran out was not ended.');
-        if (m.embeds[0].color !== 0x2b2d31 || !button.disabled || button.label !== 'Giveaway Ended') S.problem('The ended giveaway is not dark slate with its button switched off.');
+        if (m.embeds[0].color !== 0x9b59b6 || !button.disabled || button.label !== 'Giveaway Ended') S.problem('The ended giveaway is not purple with its button switched off.');
         const won = S.messages.get(GIVEAWAYS).find(x => x.author.id === BOT_ID && /^Congratulations <@\d+>! You won \*\*Restart Prize\*\*!$/.test(x.content));
         if (!won) S.problem('The winner was not announced under the giveaway.');
         return `entries kept: ${before}, ended by itself, ${won ? `"${won.content}"` : 'no announcement'}`;
@@ -1028,7 +1028,11 @@ S.onReady = async (client) => {
         const it = send(3, outsider, ticketChannel, { custom_id: 'tk:close', component_type: 2 }, card);
         await settle(it, 'Wrong-service hoster presses Close');
         if (!/Only staff/.test(String(it.reply?.content || '')) || T.getTicket(ticketChannel).closed) S.problem('Wrong-service hoster was not refused Close.');
-        trail.push('  wrong-service hoster denied; individually added member kept');
+        const Stats = require(path.join(ROOT, 'utils/ticketStats.js'));
+        const hit = Stats.recent('blocked')[0];
+        if (!hit || hit.by !== outsider || hit.action !== 'Close' || hit.type !== type) S.problem('The blocked cross-service Close was not recorded in the ticket analytics.');
+        if (Stats.summary().opened < 1) S.problem('The opened ticket is missing from the ticket analytics.');
+        trail.push('  wrong-service hoster denied and counted; individually added member kept');
         return 'Existing ticket role access repaired; cross-service Close refused';
       });
       await scenario('Staff press the buttons inside the ticket (claim and the rest, not close)', async (trail) => {
@@ -1278,7 +1282,7 @@ S.onReady = async (client) => {
       await settle(it, '/say');
       await idle(150);
       const posted = [...S.messages.get(GENERAL)].reverse().find(m => m.author.id === BOT_ID && /^TESTING /.test(m.content));
-      if (!posted || posted.content !== 'TESTING <:CrowLove:100000000000174000>\n<:CrowLove:100000000000174000>') S.problem(`/say did not use the server's CrowLove emoji. It posted: ${posted ? posted.content : 'nothing'}`);
+      if (!posted || posted.content !== 'TESTING <:CrowLove:100000000000175000>\n<:CrowLove:100000000000175000>') S.problem(`/say did not use the server's CrowLove emoji. It posted: ${posted ? posted.content : 'nothing'}`);
       return posted ? `posted: "${posted.content.replace(/\n/g, ' ')}"` : '';
     });
 
@@ -1380,9 +1384,9 @@ S.onReady = async (client) => {
       const message = () => S.messages.get(GENERAL).find(m => m.id === g.id);
       const embed = () => message().embeds[0];
       const button = () => message().components[0].components[0];
-      if (embed().color !== 0x5865f2) S.problem('A running giveaway is not blurple.');
+      if (embed().color !== 0x9b59b6) S.problem('A running giveaway is not purple.');
       if (embed().title !== '<a:DWC:100000000000125000> **Modded Account**') S.problem(`The giveaway title is wrong: ${embed().title}`);
-      for (const part of ['⏳ Ends: <t:', `<:pb_user:100000000000162000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000163000> Entries: **0**', '<a:Trophy:100000000000126000> Winners: 1']) {
+      for (const part of ['⏳ Ends: <t:', `<:pb_user:100000000000163000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000164000> Entries: **0**', '<a:Trophy:100000000000126000> Winners: 1']) {
         if (!embed().description.includes(part)) S.problem(`The giveaway message is missing "${part}".`);
       }
       if (/Verified giveaway|greentick|Role Required/.test(embed().description)) S.problem('A giveaway with no role should not show the green tick, Role Required or "Verified giveaway".');
@@ -1423,9 +1427,9 @@ S.onReady = async (client) => {
       await idle(400);
       const done = G.get(g.id);
       if (!done.ended || done.winnerIds.length !== 1 || ![IDS.MEMBER, IDS.MOD].includes(done.winnerIds[0])) S.problem('The giveaway did not end with one winner drawn from the people who entered.');
-      if (embed().color !== 0x2b2d31) S.problem('An ended giveaway is not dark slate (#2B2D31).');
+      if (embed().color !== 0x9b59b6) S.problem('An ended giveaway is not purple.');
       if (embed().title !== '**GIVEAWAY ENDED** <a:DWC:100000000000125000>') S.problem(`The ended giveaway title is wrong: ${embed().title}`);
-      for (const part of ['Prize: **Modded Account + DLC**', `<a:Trophy:100000000000126000> Winner: <@${done.winnerIds[0]}>`, `<:pb_user:100000000000162000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000163000> Total Entries: **2**', '<a:midnight_time:100000000000164000> Ended: <t:']) {
+      for (const part of ['Prize: **Modded Account + DLC**', `<a:Trophy:100000000000126000> Winner: <@${done.winnerIds[0]}>`, `<:pb_user:100000000000163000> Hosted by: <@${GIVEAWAY_HOST}>`, '<:pb_users:100000000000164000> Total Entries: **2**', '<a:midnight_time:100000000000165000> Ended: <t:']) {
         if (!embed().description.includes(part)) S.problem(`The ended giveaway is missing "${part}".`);
       }
       if (label(embed().footer) !== 'Giveaway Gary | Giveaways') S.problem('The ended giveaway lost the host footer.');
@@ -1453,7 +1457,7 @@ S.onReady = async (client) => {
         if (!it.ephemeral) S.problem('/giveaway preview was not private.');
         if (posted() !== beforeMessages || count() !== beforeSaved || logs().length !== beforeLogs) S.problem('/giveaway preview posted, saved or logged something before Publish was pressed.');
         const d = ((shown.embeds || [])[0] || {}).description || '';
-        if (!d.endsWith(`<a:greentick:100000000000166000> Role Required: <@&${roleId}>\n<a:Trophy:100000000000126000> Winners: 2`)) S.problem(`The preview should end with the green tick + Role Required, then Winners. It reads: ${d.replace(/\n/g, ' / ')}`);
+        if (!d.endsWith(`<a:greentick:100000000000167000> Role Required: <@&${roleId}>\n<a:Trophy:100000000000126000> Winners: 2`)) S.problem(`The preview should end with the green tick + Role Required, then Winners. It reads: ${d.replace(/\n/g, ' / ')}`);
         if (/Verified giveaway/.test(d)) S.problem('The preview still says "Verified giveaway".');
         const rows = (shown.components || []).map(r => r.components);
         const enter = rows[0] && rows[0][0];
@@ -1785,8 +1789,10 @@ S.onReady = async (client) => {
         const pick = send(3, APPROVER, panel.channel_id, { custom_id: right.custom_id, component_type: 2 }, start.reply);
         await settle(pick, 'Verify ➜ right emoji');
         trail.push(`  right emoji → ${describe(pick)}`);
-        const link = ((((pick.reply || {}).components || [])[0] || {}).components || [])[0];
-        if (!link || link.style !== 5 || link.label !== 'Approve Groovix') { S.problem(`After the check the member should get an Approve Groovix link button: ${describe(pick)}`); return ''; }
+        // v1.7.0: verifying shows no Approve button, only an optional pointer. The link itself is the one on the approval message.
+        if (((pick.reply || {}).components || []).length || !/Optional/.test(String((pick.reply || {}).content || ''))) S.problem(`After the check the member should see no Approve button, only the optional pointer: ${describe(pick)}`);
+        const link = require(path.join(ROOT, 'utils/recovery.js')).approvalRow(client, APPROVER, GUILD_ID, 'l').toJSON().components[0];
+        if (!link || link.style !== 5 || link.label !== 'Approve Groovix') { S.problem('The approval message has no Approve Groovix link button.'); return ''; }
         const url = new URL(link.url);
         if (url.origin + url.pathname !== 'https://discord.com/oauth2/authorize' || url.searchParams.get('scope') !== 'identify guilds.join' || url.searchParams.get('redirect_uri') !== `http://127.0.0.1:${port}/callback` || url.searchParams.get('response_type') !== 'code') S.problem(`The approval link is wrong: ${link.url}`);
         if (/sim-client-secret/.test(link.url)) S.problem('The approval link contains the client secret.');

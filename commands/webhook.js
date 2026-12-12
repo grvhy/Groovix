@@ -80,7 +80,7 @@ module.exports = {
     const sub = interaction.options.getSubcommand();
     const guild = interaction.guild;
     const colorText = interaction.options.getString('color');
-    const color = colorText ? W.parseColor(colorText) : null;
+    const color = colorText ? require('../utils/branding').picked(W.parseColor(colorText)) : null;
     if (colorText && color === null) {
       return interaction.reply({ content: `I don't know the colour \`${colorText}\`. Use a name (${W.COLORS.map(([name])=>name).join(', ')}) or a hex code such as \`#7b61ff\`.`, ...eph });
     }

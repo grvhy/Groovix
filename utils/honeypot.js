@@ -12,7 +12,7 @@ const P = PermissionsBitField.Flags;
 const SHIELD_FILE = 'groovix-shield.png';
 const SHIELD_PATH = path.join(__dirname, '..', 'assets', SHIELD_FILE);
 // The headline is the first line of the message text: Discord only draws "###" headings and custom emojis there.
-const TITLE = '### Spam Trap! <a:exclaim:100000000000148000>';
+const TITLE = '### Spam Trap! <a:exclaim:100000000000149000>';
 // The owner's wording. "-#" is Discord's small text; the link is the only one in the message.
 const SAFETY_URL = 'https://discord.com/safety';
 const TEXT = 'This channel is a **trap for spammers**. If you post `here`, you will be automatically **BANNED**!\n\n' +

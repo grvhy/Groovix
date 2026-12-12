@@ -72,7 +72,7 @@ const creating = new Map(); // guildId -> promise, so two incidents at once don'
 
 // Threat Defence: the channel every harmful attempt is logged in (THREAT_DEFENCE_CHANNEL_ID).
 const THREATS = new Set(['raid', 'spam', 'nuke', 'honeypot']);
-const defenceChannelId = () => { const raw = process.env.THREAT_DEFENCE_CHANNEL_ID; return (raw === undefined || raw.trim() === '' ? '100000000000175000' : raw.trim()); };
+const defenceChannelId = () => { const raw = process.env.THREAT_DEFENCE_CHANNEL_ID; return (raw === undefined || raw.trim() === '' ? '100000000000176000' : raw.trim()); };
 function defenceChannel(guild) {
   try {
     const ch = guild.channels.cache.get(defenceChannelId());
@@ -95,7 +95,7 @@ function panelSoon(guild) {
 async function securityChannel(guild) {
   const d = load();
   const usable = id => { const ch = id && guild.channels.cache.get(id); return ch && ch.isTextBased() ? ch : null; };
-  const fixed = usable((process.env.SECURITY_LOG_CHANNEL_ID || '').trim()) || usable(d.channels[guild.id]);
+  const fixed = usable((process.env.SECURITY_LOG_CHANNEL_ID || '').trim()) || usable('100000000000154000') || usable(d.channels[guild.id]);
   if (fixed) return fixed;
   if (creating.has(guild.id)) return creating.get(guild.id);
 
@@ -104,7 +104,7 @@ async function securityChannel(guild) {
     const category = guild.channels.cache.get(categoryId);
     const parent = category && category.type === ChannelType.GuildCategory ? category.id : null;
     let ch = guild.channels.cache.find(c => c.type === ChannelType.GuildText && c.name === CHANNEL_NAME && (!parent || c.parentId === parent));
-    if (!ch) {
+    if (!ch && require('./serverlogs').mayCreate()) {
       ch = await guild.channels.create({
         name: CHANNEL_NAME,
         type: ChannelType.GuildText,

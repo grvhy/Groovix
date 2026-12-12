@@ -8,7 +8,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'groovix-sim-'));
-const env = { ...process.env, DATA_DIR: path.join(work, 'storage'), LOG_DIR: path.join(work, 'logs'), DISCORD_BACKUP: 'on', SIM_STATE: path.join(work, 'pretend-server.json') };
+const env = { ...process.env, DATA_DIR: path.join(work, 'storage'), LOG_DIR: path.join(work, 'logs'), DISCORD_BACKUP: 'on', TRANSCRIPT_AVATARS: 'off', SIM_STATE: path.join(work, 'pretend-server.json') };
 const details = process.argv.includes('--details');
 
 function phase(mode) {

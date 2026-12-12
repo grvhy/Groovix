@@ -101,7 +101,7 @@ function logChannels(guild) {
   let backup = null;
   try {
     const B = require('./backup');
-    const id = env('BACKUP_CHANNEL_ID', '100000000000150000');
+    const id = env('BACKUP_CHANNEL_ID', '100000000000151000');
     backup = guild.channels.cache.get(id) || guild.channels.cache.find(c => c.name === B.CHANNEL_NAME) || null;
   } catch { /* reported below */ }
   if (!backup) out.push(item('warn', 'The backup channel was not found, so saved counts and settings are not copied anywhere.'));

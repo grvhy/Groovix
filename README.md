@@ -1,6 +1,6 @@
 # Groovix | by grvhy
 
-![version](https://img.shields.io/badge/version-1.6.9-5865F2) ![node](https://img.shields.io/badge/node-%E2%89%A520.12-339933) ![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2) ![license](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey) [![Tests](https://github.com/grvhy/Groovix/actions/workflows/tests.yml/badge.svg)](https://github.com/grvhy/Groovix/actions/workflows/tests.yml)
+![version](https://img.shields.io/badge/version-1.7.0-5865F2) ![node](https://img.shields.io/badge/node-%E2%89%A520.12-339933) ![discord.js](https://img.shields.io/badge/discord.js-v14-5865F2) ![license](https://img.shields.io/badge/license-BSD--3--Clause-lightgrey) [![Tests](https://github.com/grvhy/Groovix/actions/workflows/tests.yml/badge.svg)](https://github.com/grvhy/Groovix/actions/workflows/tests.yml)
 
 **Groovix** is an all-in-one Discord bot built for the **Old Gen / Next Gen Services** community: tickets, vouches, verification, levels, self roles, giveaways, polls, server logs and strong protection against raids, nukes and spam bots. It remembers everything it counts, repairs itself on start, and never needs its code edited to change a setting. Please keep in mind that Groovix is updated regularly and constantly improving its features! 
 
@@ -26,6 +26,7 @@
 ### Tickets and vouches
 - Ticket panel with Old Gen, Next Gen and General Support, short channel names (`oldgen-user-0001`), claim, unclaim, transfer, transcripts and ticket logs.
 - Ticket access is separated: staff and Ticket Support see every ticket, Old Gen hosters only Old Gen tickets, and Next Gen hosters only Next Gen tickets. Existing channels are repaired on start.
+- Ticket analytics: `/ticket stats` counts tickets opened, closed, reopened and deleted, blocked cross-service attempts and the average time to close; `/ticket blocked` lists who was stopped.
 - Vouch tracking with a leaderboard and a sticky "How To Vouch" note.
 - Ticket and vouch counts are saved, backed up and checked against the server on every start, so they never reset.
 - `/counts` compares saved totals with the server and lets admins correct, undo and review every change.
@@ -162,7 +163,7 @@ Both run without a bot token and without touching a real server. GitHub Actions 
 
 ## Updating
 
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each version. The current version is **v1.6.9**.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version. The current version is **v1.7.0**.
 
 ## Privacy of this repository
 

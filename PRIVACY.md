@@ -1,6 +1,6 @@
 # Groovix Privacy Policy
 
-This policy explains what the Groovix Discord bot ("Groovix", "the bot"), version 1.6.9 and later, stores
+This policy explains what the Groovix Discord bot ("Groovix", "the bot"), version 1.7.0 and later, stores
 about you and why. Groovix is run by [@grvhy](https://github.com/grvhy).
 
 ## 1. What Groovix stores
@@ -11,7 +11,7 @@ about you and why. Groovix is run by [@grvhy](https://github.com/grvhy).
 | Server, channel, role and message IDs | To know where its panels, tickets and logs are |
 | Level data: XP, level, message and reaction counts, opt-out choice | Levels and leaderboards |
 | Vouch, invite, giveaway entry and poll vote records | To run those features and keep their counts |
-| Tickets: who opened and handled them, and a transcript when one is closed | Support and dispute handling |
+| Tickets: who opened and handled them, a transcript when one is closed, ticket totals, and who was stopped from using a ticket of another service | Support and dispute handling |
 | Moderation records: warnings, confirmed message removals, timeouts, kicks, bans, timestamps, reasons and who acted | Private staff moderation history and audit reports |
 | Timeout appeals: the explanation a timed-out member writes, the timeout's reason and end time, the staff decision and its reason | Lets staff review and answer the appeal; shown to the member and the staff team only |
 | Server Defence strikes: the times a scam, an explicit picture or a link you posted was removed, kept for 30 days | To decide between a warning, a timeout and a ban |

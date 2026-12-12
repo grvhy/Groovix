@@ -77,6 +77,16 @@ async function verifyMember(member, reason) {
 
 const eph = { flags: 64 };
 
+// Approving Groovix (so a member can be added back after a raid) is optional and never part of verifying: no
+// button is shown here. Members who want it find the message in the server's Updates channel.
+const approvalLink = () => (process.env.RECOVERY_APPROVAL_LINK || 'https://discord.com/channels/100000000000042000/100000000000067000/100000000000178000').trim();
+function approvalHint(member) {
+  try {
+    if (Recovery.mode() === 'off' || Recovery.approved(member.id) || !approvalLink()) return '';
+    return `\n-# Optional, any time you like: approve Groovix here ${approvalLink()} so you can be added back if the server is ever lost.`;
+  } catch { return ''; }
+}
+
 async function handleButton(interaction) {
   const [, action, pick] = interaction.customId.split(':');
   const member = interaction.member;
@@ -86,13 +96,8 @@ async function handleButton(interaction) {
   if (member.roles.cache.has(CFG.memberRole())) {
     pending.delete(member.id);
     if (member.roles.cache.has(CFG.unverifiedRole())) await member.roles.remove(CFG.unverifiedRole(), 'Already verified').catch(() => {});
-    let text = '✅ You are already verified, so you can\'t verify again.';
+    const text = `✅ You are already verified, so you can't verify again.${approvalHint(member)}`;
     const components = [];
-    // A member who verified before the approval step existed can approve here, once.
-    if (Recovery.mode() !== 'off' && !Recovery.approved(member.id) && Recovery.reachableNow()) {
-      text += '\nOne thing you can still do: press **Approve Groovix** so I can add you back if the server ever has to be rebuilt.';
-      components.push(Recovery.approvalRow(interaction.client, member.id, interaction.guildId, 'l'));
-    }
     return action === 'pick' ? interaction.update({ content: text, components }) : interaction.reply({ content: text, components, ...eph });
   }
   if (raidActive(interaction.guildId)) {
@@ -131,10 +136,7 @@ async function handleButton(interaction) {
     const answer = payload => (held ? interaction.editReply(payload) : interaction.update(payload));
     const problem = await verifyMember(member, 'Passed verification');
     if (problem) return answer({ content: `⚠️ ${problem} Please tell a staff member.`, components: [] });
-    let offer = false;
-    try { offer = Recovery.mode() !== 'off' && !Recovery.approved(member.id) && Recovery.reachableNow(); } catch { offer = false; }
-    return answer({ content: `✅ You are verified. Welcome to Old Gen/Next Gen Services!${offer ? '\nOptional: press **Approve Groovix** so I can add you back if the server ever has to be rebuilt.' : ''}`,
-      components: offer ? [Recovery.approvalRow(interaction.client, member.id, interaction.guildId, 'l')] : [] });
+    return answer({ content: `✅ You are verified. Welcome to Old Gen/Next Gen Services!${approvalHint(member)}`, components: [] });
   }
 }
 
@@ -169,4 +171,4 @@ async function lockServer(guild) {
     (failed.length ? `\n⚠️ I couldn't change ${failed.length}: ${failed.slice(0, 15).join(', ')}${failed.length > 15 ? '…' : ''}. Give me access to those channels and run this again.` : '');
 }
 
-module.exports = { ensurePanel, giveUnverified, verifyMember, handleButton, lockServer, panelPayload, PANEL_TEXT, CHOICES };
+module.exports = { ensurePanel, giveUnverified, verifyMember, handleButton, approvalHint, approvalLink, lockServer, panelPayload, PANEL_TEXT, CHOICES };

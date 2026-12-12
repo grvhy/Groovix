@@ -166,7 +166,7 @@ function checkLogs(guild) {
   const fine = [];
   const need = [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.AttachFiles];
   for (const [, def, ch] of L.status(guild)) {
-    if (!ch) { out.push(item('fail', `**#${def.name}** (${def.holds.join(', ')} logs) does not exist. I create it on start; if it is still missing I need Manage Channels in the Server Logs category.`)); continue; }
+    if (!ch) { out.push(item('fail', `**#${def.name}** (${def.holds.join(', ')} logs) was not found. Put its channel ID after \`${def.env}=\` in \`.env\`. I never create log channels by myself.`)); continue; }
     const perms = ch.permissionsFor(guild.members.me);
     const lacks = need.filter(f => !perms || !perms.has(f)).map(f => FLAG_NAMES[String(f)]);
     if (lacks.length) out.push(item('fail', `**#${def.name}** (<#${ch.id}>): I am missing ${lacks.join(', ')}.`));
@@ -174,6 +174,7 @@ function checkLogs(guild) {
     if (ch.permissionsFor(guild.roles.everyone)?.has(P.ViewChannel)) out.push(item('warn', `<#${ch.id}> can be seen by everyone. Logs should be private to staff.`));
   }
   if (fine.length) out.unshift(item('ok', `Log channels ready: ${fine.join(', ')}.`));
+  try { const spare = L.leftovers(guild); if (spare.length) out.push(item('warn', `Left over from an earlier version and no longer used: ${spare.map(c => `<#${c.id}>`).join(', ')}. You can delete ${spare.length === 1 ? 'it' : 'them'}; I will not make ${spare.length === 1 ? 'it' : 'them'} again.`)); } catch { /* shown without this row */ }
   const me = guild.members.me;
   if (!me.permissions.has(P.ViewAuditLog)) out.push(item('warn', 'Without **View Audit Log** the logs can\'t say who made a change.'));
   if (!me.permissions.has(P.ManageGuild)) out.push(item('warn', 'Without **Manage Server** the member log can\'t show which invite a new member used.'));
@@ -367,6 +368,7 @@ function checkFeatures(guild) {
   for (const ch of memes) need('Memes', ch, [P.ViewChannel, P.SendMessages, P.EmbedLinks, P.ManageMessages, P.ReadMessageHistory]);
   if (memes.length && !me.permissions.has(P.ModerateMembers)) out.push(item('fail', 'I need Timeout Members to time out a member who posts an explicit picture in Memes.'));
   const guard = G.status(); out.push(item(guard.level, guard.text));
+  try { const one = require('./instance').health(); out.push(item(one.level, one.text)); } catch { /* shown without this row */ }
   try { const appeals = require('./appeals').health(guild); out.push(item(appeals.level, appeals.text)); } catch { /* shown without the appeals row */ }
   try { const sync = require('./commandCheck').health(guild.id); if (sync) out.push(item(sync.level, sync.text)); } catch { /* shown without the command sync row */ }
   const linkMode = (process.env.LINK_GUARD || 'on').trim().toLowerCase();
@@ -452,6 +454,9 @@ function toText(result) {
 }
 
 // Start-up: problems are posted in the server logs, once per set of problems, so a healthy server stays quiet.
+// Groovix's own reports (the start-up health check) go to the Groovix Security Logs channel; without it, the security log.
+const reportChannelId = () => (process.env.GROOVIX_LOG_CHANNEL_ID || '100000000000148000').trim();
+function reportChannel(guild) { const ch = guild.channels.cache.get(reportChannelId()); return ch && ch.isTextBased() ? ch : null; }
 async function reportOnStart(guild) {
   await prepare(guild);
   const result = run(guild);
@@ -460,11 +465,11 @@ async function reportOnStart(guild) {
   const seen = store.read('settings', () => ({})) || {};
   const key = `HEALTH_SEEN_${guild.id}`;
   if (problems.length && seen[key] !== hash) {
-    const ch = await require('./incidents').securityChannel(guild).catch(() => null);
+    const ch = reportChannel(guild) || await require('./incidents').securityChannel(guild).catch(() => null);
     if (ch) { const embed=toEmbed(guild.client,result,{problemsOnly:true}); await require('./serverlogs').sign(guild,embed,guild.client.user,{group:'health',kind:'Health Check',type:'Health Check'}); await ch.send({embeds:[embed]}).catch(()=>{}); }
   }
   if (seen[key] !== hash) require('./protect').setSetting(key, problems.length ? hash : '');
   return `Health check: ${verdict(result)}${result.fail || result.warn ? ' Run /healthcheck in Discord for the list.' : ''}`;
 }
 
-module.exports = { checkCommands, checkFeatures, prepare, run, toEmbed, toText, verdict, reportOnStart, checkStorage, checkPermissions, checkRoles, checkVerification, checkChannels, checkLogs, checkLevels, checkProfile, checkRecovery };
+module.exports = { checkCommands, checkFeatures, prepare, run, toEmbed, toText, verdict, reportOnStart, reportChannel, reportChannelId, checkStorage, checkPermissions, checkRoles, checkVerification, checkChannels, checkLogs, checkLevels, checkProfile, checkRecovery };

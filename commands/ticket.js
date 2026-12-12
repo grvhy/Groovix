@@ -1,4 +1,4 @@
-// /ticket panel | add | remove | rename | stats | list | blacklist | transfer | close | transcript
+// /ticket panel | add | remove | rename | stats | blocked | list | blacklist | transfer | close | transcript
 const { SlashCommandBuilder, PermissionsBitField, EmbedBuilder, MessageFlags } = require('discord.js');
 const { logModeration } = require('../utils/modlog');
 const T = require('../utils/tickets');
@@ -12,7 +12,11 @@ async function stats(interaction) {
   if (!isAnyHoster(interaction.member)) return interaction.reply({ content: 'Only staff and hosters can view ticket stats.', ...eph });
   const service = interaction.options.getString('service') || 'all';
   const timeframe = interaction.options.getString('timeframe') || 'all';
-  const since = timeframe === '7d' ? Date.now() - 7 * DAY : 0;
+  const days = { today: 1, '7d': 7, '30d': 30 }[timeframe] || 0;
+  const since = days ? Date.now() - (days === 1 ? DAY : days * DAY) : 0;
+  const period = { today: 'Today', '7d': 'Last 7 Days', '30d': 'Last 30 Days' }[timeframe] || 'All Time';
+  const S = require('../utils/ticketStats');
+  const activity = S.summary({ days, service });
   const rows = T.allTickets().filter(t => (service === 'all' || t.type === service) && (t.createdAt || 0) >= since);
   const open = rows.filter(t => !t.closed && !t.closedAt);
   const closed = rows.filter(t => t.closed || t.closedAt);
@@ -22,7 +26,7 @@ async function stats(interaction) {
   const top = Object.entries(hosters).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([id, n], i) => `${i + 1}. <@${id}> — ${n}`).join('\n') || 'None yet';
   const perType = Object.entries(T.TYPES).map(([k, ty]) => `${ty.label}: **${rows.filter(t => t.type === k).length}**`).join('\n');
   const embed = new EmbedBuilder().setColor(0x5865f2).setTitle('Ticket Stats').setTimestamp()
-    .setDescription(`${service === 'all' ? 'All Services' : T.TYPES[service].label} • ${timeframe === '7d' ? 'Last 7 Days' : 'All Time'}`)
+    .setDescription(`${service === 'all' ? 'All Services' : T.TYPES[service].label} • ${period}`)
     .addFields(
       { name: 'Total Opened', value: String(rows.length), inline: true },
       { name: 'Open Now', value: String(open.length), inline: true },
@@ -31,10 +35,26 @@ async function stats(interaction) {
       { name: T.REASONS.completed, value: String(by('completed')), inline: true },
       { name: T.REASONS.noresponse, value: String(by('noresponse')), inline: true },
       { name: T.REASONS.cancelled, value: String(by('cancelled')), inline: true },
+      { name: `Activity (${period})`, value: [`Opened: **${activity.opened}**`, `Closed: **${activity.closed}**`, `Reopened: **${activity.reopened}**`, `Deleted: **${activity.deleted}**`,
+        `Blocked cross-service attempts: **${activity.blocked}**`, `Average time to close: **${S.duration(activity.averageCloseMs)}**`].join('\n'), inline: false },
       { name: 'By Service', value: perType, inline: false },
       { name: 'Top Hosters (completed)', value: top, inline: false },
     );
   return interaction.reply({ embeds: [embed], ...eph });
+}
+
+// Staff only: the newest attempts by a hoster to act on a ticket of a service that is not theirs.
+async function blocked(interaction) {
+  if (!T.isStaff(interaction.member)) return interaction.reply({ content: 'Only staff can view blocked ticket attempts.', ...eph });
+  const S = require('../utils/ticketStats');
+  const service = interaction.options.getString('service') || 'all';
+  const rows = S.recent('blocked', { limit: 15, service });
+  const total = S.summary({ service }).blocked;
+  const lines = rows.map(e => `<t:${Math.floor(e.at / 1000)}:f> • <@${e.by}> tried **${e.action || 'an action'}** on ${T.TYPES[e.type]?.label || e.type} #${e.number}`);
+  const embed = new EmbedBuilder().setColor(0xed4245).setTitle(`Blocked Ticket Attempts (${total})`).setTimestamp()
+    .setDescription(lines.join('\n') || 'Nobody has tried to use a ticket of another service.')
+    .setFooter(require('../utils/branding').footer(interaction.client, 'Ticket Analytics'));
+  return interaction.reply({ embeds: [embed], allowedMentions: { parse: [] }, ...eph });
 }
 
 async function list(interaction) {
@@ -134,6 +154,7 @@ async function close(interaction, t) {
   const ch = interaction.channel;
   if (t.closed) return interaction.reply({ content: 'This ticket is already closed.', ...eph });
   if (!T.isHosterFor(interaction.member, t.type)) {
+    T.noteBlocked(interaction.member, t, ch.id, 'Close');
     return interaction.reply({ content: 'Only staff and hosters can close a ticket.', ...eph });
   }
   const missing = T.botMissing(interaction.guild, ch, [T.P.ManageChannels, T.P.EmbedLinks]);
@@ -163,7 +184,11 @@ module.exports = {
         { name: 'All Services', value: 'all' }, { name: 'Old Gen Services', value: 'oldgen' },
         { name: 'Next Gen Services', value: 'nextgen' }, { name: 'General Support', value: 'general' }))
       .addStringOption(o => o.setName('timeframe').setDescription('Time range').addChoices(
-        { name: 'All Time', value: 'all' }, { name: 'Last 7 Days', value: '7d' })))
+        { name: 'All Time', value: 'all' }, { name: 'Today', value: 'today' }, { name: 'Last 7 Days', value: '7d' }, { name: 'Last 30 Days', value: '30d' })))
+    .addSubcommand(s => s.setName('blocked').setDescription('Hosters stopped from using another service\'s ticket (staff only).')
+      .addStringOption(o => o.setName('service').setDescription('Service type').addChoices(
+        { name: 'All Services', value: 'all' }, { name: 'Old Gen Services', value: 'oldgen' },
+        { name: 'Next Gen Services', value: 'nextgen' }, { name: 'General Support', value: 'general' })))
     .addSubcommand(s => s.setName('list').setDescription('List open tickets (only you can see the reply).')
       .addStringOption(o => o.setName('filter').setDescription('Which tickets').addChoices(
         { name: 'All Open', value: 'all' }, { name: 'Unclaimed Only', value: 'unclaimed' }, { name: 'Claimed Only', value: 'claimed' }))
@@ -204,11 +229,15 @@ module.exports = {
 
     if (sub === 'stats') return stats(interaction);
     if (sub === 'list') return list(interaction);
+    if (sub === 'blocked') return blocked(interaction);
     if (sub === 'blacklist') return blacklist(interaction);
 
     const t = T.getTicket(ch.id);
     if (!t) return interaction.reply({ content: 'Use this inside a ticket channel.', ...eph });
-    if (!T.isHosterFor(interaction.member, t.type)) return interaction.reply({ content: 'Only staff and hosters can do that.', ...eph });
+    if (!T.isHosterFor(interaction.member, t.type)) {
+      T.noteBlocked(interaction.member, t, ch.id, { add: 'Add a member', remove: 'Remove a member', rename: 'Rename', transfer: 'Transfer', close: 'Close', transcript: 'Send transcript' }[sub] || 'Use');
+      return interaction.reply({ content: 'Only staff and hosters can do that.', ...eph });
+    }
 
     if (sub === 'transfer') return transfer(interaction, t);
     if (sub === 'close') return close(interaction, t);

@@ -121,6 +121,8 @@ function build() {
       S.messages.get(env('LEVELS_IMPORT_CHANNEL_ID')).push(mkMessage(env('LEVELS_IMPORT_CHANNEL_ID'), { content: `<:xbox:100000000000086000> | <@${id}> is climbing the leaderboard — **Level ${level}** unlocked! <a:siren:100000000000071000>` }, [], arcane));
     }
   }
+  // The owner's own log channels (v1.7.0): the bot uses them and never creates any.
+  for (const [key, name] of [['LOG_MEMBER_CHANNEL_ID', 'member-logs'], ['LOG_ROLE_CHANNEL_ID', 'role-logs'], ['LOG_MESSAGE_CHANNEL_ID', 'message-logs'], ['LOG_CHANNEL_CHANNEL_ID', 'channel-logs'], ['LOG_VOICE_CHANNEL_ID', 'voice-logs'], ['LOG_SERVER_CHANNEL_ID', 'server-logs'], ['LOG_COMMAND_CHANNEL_ID', 'command-logs'], ['GROOVIX_LOG_CHANNEL_ID', 'groovix-security-logs']]) { txt(key, name, logs); const made = S.channels.get(env(key)); if (made) made.permission_overwrites = [{ id: GUILD_ID, type: 0, allow: '0', deny: '1024' }]; }
   txt('SECURITY_LOG_CHANNEL_ID', 'security-log', logs); txt('BACKUP_CHANNEL_ID', 'groovix-backup', logs);
   // Notices: the server's updates channel, and the Xbox Enforcement Notice thread inside the services channel.
   txt('SERVER_UPDATES_CHANNEL_ID', 'updates', '100000000000034000'); txt('XBOX_NOTICE_CHANNEL_ID', 'old-gen-services', '100000000000034000');
@@ -142,7 +144,7 @@ const KNOWN_EMOJIS = new Map([[SHIELD_EMOJI, { name: 'Groovix_Shield', animated:
     for (const m of fs.readFileSync(full, 'utf8').matchAll(/<(a?):(\w{2,32}):(\d{17,20})>/g)) KNOWN_EMOJIS.set(m[3], { name: m[2], animated: m[1] === 'a' });
   }
 }(path.join(__dirname, '..', '..')));
-KNOWN_EMOJIS.set('100000000000174000', { name: 'CrowLove', animated: false }); // a plain server emoji no bot file mentions
+KNOWN_EMOJIS.set('100000000000175000', { name: 'CrowLove', animated: false }); // a plain server emoji no bot file mentions
 const EMOJIS = () => [...KNOWN_EMOJIS].map(([id, e]) => ({ id, name: e.name, animated: e.animated, available: true, roles: [], require_colons: true, managed: false }));
 const rawGuild = () => ({
   id: GUILD_ID, name: 'Old Gen / Next Gen Services', icon: null, owner_id: OWNER, features: ['VANITY_URL', 'ENHANCED_ROLE_COLORS', 'ROLE_ICONS'], vanity_url_code: 'xb360',

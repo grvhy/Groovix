@@ -178,7 +178,7 @@
       "**Ping:** `/ping` now ends with the bot avatar and `Groovix | Ping Status`, with the date kept",
       "**Rules:** admins can now change the rules message from Discord with `/rules edit`, `/rules add`, `/rules remove` and `/rules text`; `/rules reset` puts the original wording back",
       "**Embed creator:** `/embedcreator` now follows the same access as `/webhook`",
-      "**Backups:** the saved-data backup in <#100000000000150000> is now posted through a webhook named **Groovix Backup**",
+      "**Backups:** the saved-data backup in <#100000000000151000> is now posted through a webhook named **Groovix Backup**",
       "**Health check:** `/healthcheck` also checks the log channels",
       "**Environment example:** every setting is filled in; only the bot token needs pasting"
     ]
@@ -203,11 +203,11 @@
       "**Giveaway tools:** `/giveaway edit` (prize, time, winners, role), `/giveaway end`, `/giveaway reroll`, `/giveaway cancel` and `/giveaway list`; giveaways keep their entries and still end on time after a restart",
       "**Giveaway footer:** shows the avatar and display name of whoever started it, then `| Giveaways` and the date",
       "**Giveaway access:** only the Owner, Co-Owner, Admins, Moderators and the <@&100000000000081000> role can use `/giveaway`",
-      "**Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000165000> with the Giveaway ID",
+      "**Giveaway logs:** every start, edit, end, reroll and cancel is logged in <#100000000000166000> with the Giveaway ID",
       "**Ticket names:** channels are now `oldgen-user-0001`, `nextgen-user-0001` and `support-user-0001`; open tickets are renamed on start and the numbers carry on",
       "**Claims:** a hoster can unclaim their own ticket; only the Owner, Co-Owner, Admins and Moderators can unclaim someone else's",
       "**Transfer:** `/transfer` hands your claimed ticket to another hoster, with the reason saved in the ticket logs",
-      "**Ticket logs:** now posted in <#100000000000161000>",
+      "**Ticket logs:** now posted in <#100000000000162000>",
       "**Say:** `/say` shows custom emojis typed as `:name:`",
       "**Polls:** the colour option has a list to pick from and still takes your own hex code; a poll picture no longer appears twice after a vote",
       "**Status:** 50 rotating status lines",
@@ -432,6 +432,21 @@
       "**Logs:** a change of appeal channel is logged with who, when and why, and appears in /security audit.",
       "**Health check:** /healthcheck now says whether Discord accepted the commands on the last start.",
       "**Tickets:** existing ticket role access is repaired on start without changing customer or individually added member access. Wrong-service hosters cannot use ticket buttons or commands."
+    ]
+  },
+  {
+    "version": "1.7.0",
+    "title": "Ticket analytics, one purple look, and no more doubles",
+    "changes": [
+      "**Tickets:** ticket analytics. /ticket stats now shows tickets opened, closed, reopened and deleted, blocked cross-service attempts and the average time to close, for today, the last 7 days, the last 30 days or all time, per service.",
+      "**Tickets:** /ticket blocked (staff only) lists every time a hoster tried to use a ticket of a service that is not theirs: who, when, which ticket and which button or command. Each attempt is also written to Ticket Logs.",
+      "**Logs:** Groovix uses the log channels that already exist in the Server Logs category and never creates log channels by itself. /healthcheck names any left over from earlier so they can be deleted.",
+      "**Fixed:** doubles after an update. A second copy of Groovix on the same host now waits instead of starting, and a second copy running somewhere else with the same token is noticed and reported in the console and in /healthcheck.",
+      "**Updates:** an update posts its own version only. Older posts are left alone instead of the whole list being posted again.",
+      "**Look:** every embed Groovix sends is purple. A colour picked in /poll, /giveaway, /webhook or /embedcreator is still used. Kept messages such as the panels and notices turn purple on the next start.",
+      "**Verification:** verifying never shows the Approve Groovix button. Approval stays optional, and members who want it are pointed to the message in the Updates channel.",
+      "**Tickets:** transcript pictures. Every avatar is now saved inside the transcript file, so it shows the real picture instead of a question mark.",
+      "**Health check:** start-up health reports are posted in Groovix Security Logs."
     ]
   }
 ]

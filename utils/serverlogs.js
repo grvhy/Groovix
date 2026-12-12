@@ -20,13 +20,13 @@ const P = PermissionsBitField.Flags;
 const GREEN = 0x57f287; const RED = 0xed4245; const AMBER = 0xfee75c; const BLUE = 0x5865f2;
 
 const GROUPS = {
-  members: { name: 'member-logs', env: 'LOG_MEMBER_CHANNEL_ID', holds: ['New Member', 'User'], topic: 'Groovix: new members, leaves, kicks, bans, nicknames, usernames, avatars and timeouts.' },
-  roles: { name: 'role-logs', env: 'LOG_ROLE_CHANNEL_ID', holds: ['Role'], topic: 'Groovix: roles created, changed and deleted, and roles given to or taken from members.' },
-  messages: { name: 'message-logs', env: 'LOG_MESSAGE_CHANNEL_ID', holds: ['Message', 'Poll'], topic: 'Groovix: edited and deleted messages, bulk deletes and polls.' },
-  channels: { name: 'channel-logs', env: 'LOG_CHANNEL_CHANNEL_ID', holds: ['Channel', 'Thread'], topic: 'Groovix: channels and threads created, changed and deleted.' },
-  voice: { name: 'voice-logs', env: 'LOG_VOICE_CHANNEL_ID', holds: ['Voice Channel', 'Stage', 'Soundboard'], topic: 'Groovix: voice joins, leaves and moves, server mutes, stages and soundboard.' },
-  server: { name: 'server-logs', env: 'LOG_SERVER_CHANNEL_ID', holds: ['Invite', 'Webhook', 'Auto-Mod Update', 'Application', 'Event', 'Emoji & Sticker', 'Server Settings'], topic: 'Groovix: invites, webhooks, auto-mod rules, applications and bots, events, emojis, stickers and server settings.' },
-  commands: { name: 'command-logs', env: 'LOG_COMMAND_CHANNEL_ID', holds: ['Admin Command'], topic: 'Groovix: every slash command, who ran it, where and with what.' },
+  members: { id: '100000000000155000', name: 'member-logs', env: 'LOG_MEMBER_CHANNEL_ID', holds: ['New Member', 'User'], topic: 'Groovix: new members, leaves, kicks, bans, nicknames, usernames, avatars and timeouts.' },
+  roles: { id: '100000000000156000', name: 'role-logs', env: 'LOG_ROLE_CHANNEL_ID', holds: ['Role'], topic: 'Groovix: roles created, changed and deleted, and roles given to or taken from members.' },
+  messages: { id: '100000000000157000', name: 'message-logs', env: 'LOG_MESSAGE_CHANNEL_ID', holds: ['Message', 'Poll'], topic: 'Groovix: edited and deleted messages, bulk deletes and polls.' },
+  channels: { id: '100000000000158000', name: 'channel-logs', env: 'LOG_CHANNEL_CHANNEL_ID', holds: ['Channel', 'Thread'], topic: 'Groovix: channels and threads created, changed and deleted.' },
+  voice: { id: '100000000000159000', name: 'voice-logs', env: 'LOG_VOICE_CHANNEL_ID', holds: ['Voice Channel', 'Stage', 'Soundboard'], topic: 'Groovix: voice joins, leaves and moves, server mutes, stages and soundboard.' },
+  server: { id: '100000000000160000', name: 'server-logs', env: 'LOG_SERVER_CHANNEL_ID', holds: ['Invite', 'Webhook', 'Auto-Mod Update', 'Application', 'Event', 'Emoji & Sticker', 'Server Settings'], topic: 'Groovix: invites, webhooks, auto-mod rules, applications and bots, events, emojis, stickers and server settings.' },
+  commands: { id: '100000000000161000', name: 'command-logs', env: 'LOG_COMMAND_CHANNEL_ID', holds: ['Admin Command'], topic: 'Groovix: every slash command, who ran it, where and with what.' },
 };
 // Kept in #security-log by utils/incidents.js; listed here so /healthcheck and the docs show the whole picture.
 const SECURITY_HOLDS = ['Anti-Nuke', 'Anti-Raid', 'Anti-Bot', 'Anti-Spam', 'Spam Trap', 'Moderation'];
@@ -43,14 +43,18 @@ function saved() {
   return d;
 }
 
+// Log channels are the ones the owner made: the ID in .env, else the server's own channel (built in), else one
+// remembered or found by name. A channel is only ever created with LOG_CHANNELS_CREATE=on (off by default), so an
+// update can never add a second set of log channels next to the existing ones.
+const mayCreate = () => (process.env.LOG_CHANNELS_CREATE || 'off').trim().toLowerCase() === 'on';
 const creating = new Map();
-// Finds one log channel, or creates it in the Server Logs category. Returns null if it can't.
-async function channelFor(guild, group, { create = true } = {}) {
+// Finds one log channel. Returns null if there is none.
+async function channelFor(guild, group, { create = mayCreate() } = {}) {
   const def = GROUPS[group];
   if (!def) return null;
   const usable = id => { const ch = id && guild.channels.cache.get(id); return ch && ch.isTextBased() ? ch : null; };
   const d = saved();
-  const known = usable((process.env[def.env] || '').trim()) || usable((d.channels[guild.id] || {})[group]);
+  const known = usable((process.env[def.env] || '').trim()) || usable(def.id) || usable((d.channels[guild.id] || {})[group]);
   if (known) return known;
   const key = `${guild.id}:${group}`;
   if (creating.has(key)) return creating.get(key);
@@ -89,15 +93,25 @@ async function ensureChannels(guild) {
   for (const group of Object.keys(GROUPS)) { const ch = await channelFor(guild, group); if (ch) made.push(`#${ch.name}`); }
   rememberInvites(guild).catch(() => {});
   const missing = Object.keys(GROUPS).length - made.length;
-  return `Server logs: ${made.length} channel(s) ready${missing ? `, ${missing} could not be created (I need Manage Channels in the Server Logs category)` : ''}.`;
+  return `Server logs: ${made.length} channel(s) ready${missing ? `, ${missing} not found (set the channel IDs in .env; I do not create log channels)` : ''}.`;
 }
 
 // For /healthcheck: [group, definition, channel or null]
 const status = guild => Object.entries(GROUPS).map(([group, def]) => {
-  const id = (process.env[def.env] || '').trim() || (saved().channels[guild.id] || {})[group];
-  return [group, def, (id && guild.channels.cache.get(id)) || null];
+  const pick = [(process.env[def.env] || '').trim(), def.id, (saved().channels[guild.id] || {})[group]].find(id => id && guild.channels.cache.has(id));
+  return [group, def, (pick && guild.channels.cache.get(pick)) || null];
 });
 
+// Channels an earlier version made in the Server Logs category that are no longer written to (the owner's own
+// channels are used instead). Listed by /healthcheck so they can be deleted by hand; the bot never deletes them.
+function leftovers(guild) {
+  const inUse = new Set(status(guild).map(([, , ch]) => ch && ch.id).filter(Boolean));
+  try { const sec = (process.env.SECURITY_LOG_CHANNEL_ID || '').trim() || '100000000000154000'; if (guild.channels.cache.has(sec)) inUse.add(sec); } catch { /* none */ }
+  const names = new Set([...Object.values(GROUPS).map(g => g.name), 'security-log']);
+  const me = guild.client.user.id;
+  return [...guild.channels.cache.values()].filter(c => c.type === ChannelType.GuildText && c.parentId === categoryId() && names.has(c.name) && !inUse.has(c.id)
+    && c.permissionOverwrites?.cache?.has(me));
+}
 const inLogs = channel => !!channel && (channel.parentId === categoryId() || channel.parent?.parentId === categoryId());
 
 // A flood (raid, nuke, mass delete) must not bury the bot in its own log posts: after 25 entries in 10 seconds
@@ -721,4 +735,4 @@ function attach(client) {
   return n;
 }
 
-module.exports = { sign, sent, say, sentence, strip, box, GROUPS, SECURITY_HOLDS, enabled, categoryId, inLogs, channelFor, ensureChannels, status, post, entry, field, who, logCommand, attach, handlers: H };
+module.exports = { sign, sent, say, sentence, strip, box, GROUPS, SECURITY_HOLDS, enabled, categoryId, inLogs, channelFor, ensureChannels, status, leftovers, mayCreate, post, entry, field, who, logCommand, attach, handlers: H };

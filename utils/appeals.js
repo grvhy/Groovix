@@ -21,7 +21,7 @@ const env = (name, fallback = '') => String(process.env[name] ?? fallback).trim(
 const num = (name, fallback, min, max) => { const raw = env(name); const n = Number(raw); return raw !== '' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.floor(n))) : fallback; };
 const enabled = () => env('APPEALS', 'on').toLowerCase() !== 'off';
 // Where staff see the appeals: the channel chosen with /appeals channel, else APPEALS_CHANNEL_ID, else Groovix Review Log.
-const envChannelId = () => env('APPEALS_CHANNEL_ID') || '100000000000177000';
+const envChannelId = () => env('APPEALS_CHANNEL_ID') || '100000000000179000';
 function channelId() {
   const saved = load().channelId;
   if (!saved) return envChannelId();

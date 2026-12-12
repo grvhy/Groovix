@@ -56,7 +56,7 @@ function readDetails(interaction) {
   if (durationMs > G.MAX_MS) return { error: 'A giveaway can run for 60 days at most.' };
   const prize = o.getString('prize').trim();
   if (!prize) return { error: 'The prize can\'t be empty.' };
-  const typed=o.getString('colour'), color=typed ? Colors.parseColor(typed) : null;
+  const typed=o.getString('colour'), color=typed ? require('../utils/branding').picked(Colors.parseColor(typed)) : null;
   if (typed && color===null) return {error:'Pick a colour or type a six-digit hex code like #ff00ff.'};
   const chosen=o.getUser('host');
   const host=chosen ? o.getMember('host') : interaction.member;
@@ -132,7 +132,7 @@ module.exports = {
         if (!ms) return interaction.reply({ content: 'I can\'t read that time. Write it like `30m`, `2h` or `1d`, with `-` in front to shorten the giveaway.', ...eph });
         addMs = minus ? -ms : ms;
       }
-      const colorText=o.getString('colour'), color=colorText ? Colors.parseColor(colorText) : null;
+      const colorText=o.getString('colour'), color=colorText ? require('../utils/branding').picked(Colors.parseColor(colorText)) : null;
       if (colorText && color===null) return interaction.reply({content:'Pick a colour or type #RRGGBB.',...eph});
       const patch = { color, prize: o.getString('prize'), addMs, winners: o.getInteger('winners') };
       if (o.getBoolean('remove-role')) patch.roleId = null;
